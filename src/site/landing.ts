@@ -60,13 +60,13 @@ const hero = `
 <header class="nav">
   <a class="brand" href="#">${face(LIME)}Supportium</a>
   <nav aria-label="On this page"><a href="#how">How it works</a><a href="#team">Teams</a><a href="#skills">Skills</a><a href="#run">Run it</a></nav>
-  <a class="key small" href="#dashboard">Open the dashboard</a>
+  <a class="l-key small" href="#dashboard">Open the dashboard</a>
 </header>
 <section class="hero">
   <div class="say">
     <h1>Support that points at the answer</h1>
     <p>Supportium is an open source support bot for your website. It answers from your knowledge base, shows people where to press with a cursor of its own, and tells you what to write down next.</p>
-    <div class="acts"><button type="button" class="key" data-tour>Show me around</button><a class="ghost" href="#shop">Visit the example shop</a></div>
+    <div class="l-acts"><button type="button" class="l-key" data-tour>Show me around</button><a class="ghost" href="#shop">Visit the example shop</a></div>
     <span class="wave" aria-hidden="true">${cursor}<b>Supportium</b></span>
   </div>
   ${face(LIME, 'giant')}
@@ -74,18 +74,18 @@ const hero = `
 
 const scene = `
 <div class="scene" data-step="0" aria-hidden="true">
-  <div class="mini">
-    <div class="mast"><b>${boat}Nouka Prints</b><span>Orders</span><span data-at="1">Addresses</span></div>
-    <div class="page"><h4>Your orders</h4>
+  <div class="l-mini">
+    <div class="l-mast"><b>${boat}Nouka Prints</b><span>Orders</span><span data-at="1">Addresses</span></div>
+    <div class="l-page"><h4>Your orders</h4>
       <div class="ord"><i class="pic river"></i><div><b>Framed print, 8 × 10</b><small>Printing now</small><p><span>Track parcel</span></p></div></div>
       <div class="ord"><i class="pic tea"></i><div><b>Album, 24 pages</b><small>Delivered</small><p><span data-at="2">Gift receipt</span><span>Order again</span></p></div></div>
     </div>
   </div>
-  <div class="talk"><div class="who">${face(LIME)}<b>Nila</b></div>
+  <div class="l-talk"><div class="l-who">${face(LIME)}<b>Nila</b></div>
     <div class="msgs">${said.map(([q, a, from], i) => `<div data-in="${i}"><p class="me">${q}</p><p>${a}</p>${from ? `<small>${from}</small>` : ''}</div>`).join('')}</div>
   </div>
-  <div class="keep" data-in="3"><div class="who">${face(LIME)}<b>Nila solved this without an article</b></div>
-    <h4>Where is the gift receipt?</h4><p>Open Your orders and press “Gift receipt”.</p><span class="key small">Add to knowledge base</span></div>
+  <div class="keep" data-in="3"><div class="l-who">${face(LIME)}<b>Nila solved this without an article</b></div>
+    <h4>Where is the gift receipt?</h4><p>Open Your orders and press “Gift receipt”.</p><span class="l-key small">Add to knowledge base</span></div>
   <div class="hand">${cursor}<b>Nila</b><p><span data-in="1">Your saved addresses live here. Press Addresses.</span><span data-in="2">Here it is. Press “Gift receipt”.</span></p></div>
 </div>`;
 
@@ -98,20 +98,20 @@ const how = `
 
 const teams = `
 <section class="team" id="team">
-  <div class="lead"><h2>One bot, or a team that passes work on</h2>
+  <div class="l-lead"><h2>One bot, or a team that passes work on</h2>
     <p>Start with a single bot that does everything. When it gets busy, make a group: the first bot greets people and hands each question to whoever knows it best. Pick a question and see who takes it.</p></div>
   <div class="asks" role="group" aria-label="Questions to try">${team.map((b, i) => `<button type="button" aria-pressed="${i === 1}" data-ask="${i}">${b.ask}</button>`).join('')}</div>
-  <div class="cast">${team.map((b, i) => `<figure style="--c:${b.color}" ${i === 1 ? 'class="on"' : ''}>${face(b.color)}<figcaption><b>${b.name}</b>${b.job}</figcaption></figure>`).join('')}</div>
+  <div class="cast">${team.map((b, i) => `<figure style="--c:${b.color}" ${i === 1 ? 'class="l-on"' : ''}>${face(b.color)}<figcaption><b>${b.name}</b>${b.job}</figcaption></figure>`).join('')}</div>
   <p class="reply" role="status" style="--c:${team[1].color}"><b>${team[1].name}</b><span>${team[1].reply}</span></p>
 </section>`;
 
 const skills = `
 <section class="skills" id="skills">
-  <div class="lead"><h2>Teach it a job once</h2>
+  <div class="l-lead"><h2>Teach it a job once</h2>
     <p>A skill is a job written down: when to use it, and what to do. It can walk someone through your site, collect details in a short form, or call an address of yours. Skills are plain files, so you can share them and bring in other people’s.</p></div>
   <pre tabindex="0" aria-label="A skill file">${skill}\n\n<i>…then the three fields of the form</i></pre>
-  <div class="form" aria-hidden="true"><div class="who">${face(BLUE)}<b>Dak</b></div><p class="me">My album arrived damaged</p><p>Fill this in and the team will take it from here.</p>
-    <div class="fields"><b>Order number</b><i>N-1009</i><b>Email</b><i>&nbsp;</i><b>What went wrong?</b><i class="tall">The cover is bent at one corner.</i><span class="key small">Send</span></div></div>
+  <div class="l-form" aria-hidden="true"><div class="l-who">${face(BLUE)}<b>Dak</b></div><p class="me">My album arrived damaged</p><p>Fill this in and the team will take it from here.</p>
+    <div class="fields"><b>Order number</b><i>N-1009</i><b>Email</b><i>&nbsp;</i><b>What went wrong?</b><i class="tall">The cover is bent at one corner.</i><span class="l-key small">Send</span></div></div>
 </section>`;
 
 const row = (color: string, name: string, text: string, badge = '') => `<div>${face(color)}<p><b>${name}</b><small>${text}</small></p>${badge && `<em>${badge}</em>`}</div>`;
@@ -120,12 +120,12 @@ const doors = `
   <a href="#shop" class="cust"><h2>Be the customer</h2><p>Walk into Nouka Prints, a made-up photo lab, and ask its bots anything. Try “Where is the gift receipt?”</p>
     <div class="pics" aria-hidden="true"><i class="pic river"></i><i class="pic tea"></i><i class="pic night"></i></div><span class="go">Open the example shop</span></a>
   <a href="#dashboard" class="own"><h2>Be the owner</h2><p>See the same shop from behind the counter. Bots and visitors are listed like people you message.</p>
-    <div class="rows" aria-hidden="true">${row(LIME, 'Supportium', '3 things need you', '3')}${row(BLUE, 'Dak', 'Orders, delivery, damaged parcels')}${row(CORAL, 'Hishab', 'Payments, invoices, refunds')}</div><span class="go">Open the dashboard</span></a>
+    <div class="l-rows" aria-hidden="true">${row(LIME, 'Supportium', '3 things need you', '3')}${row(BLUE, 'Dak', 'Orders, delivery, damaged parcels')}${row(CORAL, 'Hishab', 'Payments, invoices, refunds')}</div><span class="go">Open the dashboard</span></a>
 </section>`;
 
 const setup = `
 <section class="run" id="run">
-  <div class="lead"><h2>Run it on your own server</h2>
+  <div class="l-lead"><h2>Run it on your own server</h2>
     <p>One small app, one database file, one line on your website. ${REPO ? `The code is on <a href="${REPO}">GitHub</a> under the Apache 2.0 licence.` : 'The licence is Apache 2.0. The code isn’t public yet.'}</p></div>
   <ol>${run.map(([t, p, c]) => `<li><h3>${t}</h3><p>${p}</p><div class="code"><pre tabindex="0"><code>${esc(c)}</code></pre><button type="button" data-copy aria-label="Copy: ${t}">Copy</button></div></li>`).join('')}</ol>
 </section>

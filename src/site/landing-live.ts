@@ -67,7 +67,7 @@ export const startLanding = (page: HTMLElement) => {
   const asks = $$('[data-ask]');
   asks.forEach((b, i) => b.addEventListener('click', () => {
     asks.forEach((x, k) => x.setAttribute('aria-pressed', String(k === i)));
-    cast.forEach((x, k) => x.classList.toggle('on', k === i));
+    cast.forEach((x, k) => x.classList.toggle('l-on', k === i));
     reply.style.setProperty('--c', team[i].color);
     reply.style.setProperty('--i', String(i));
     reply.replaceChildren(Object.assign(document.createElement('b'), { textContent: team[i].name }), Object.assign(document.createElement('span'), { textContent: team[i].reply }));

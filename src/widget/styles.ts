@@ -61,7 +61,7 @@ form.ask textarea{min-height:70px;resize:vertical}
 .away .panel{display:none}
 .guide{position:fixed;inset:0;z-index:2147483001;pointer-events:none;font-family:"Plus Jakarta Sans Variable","Plus Jakarta Sans",system-ui,"Noto Sans Bengali",sans-serif;font-size:15px;line-height:1.45;color:#071c21;--focus:#2d6e7e}
 .cursor,.ring,.note{position:fixed;left:0;top:0;will-change:transform}
-.cursor{display:flex;filter:drop-shadow(0 4px 8px rgba(7,28,33,.3))}
+.cursor{display:flex;filter:drop-shadow(0 0 1px #071c21) drop-shadow(0 0 1px #071c21) drop-shadow(0 4px 8px rgba(7,28,33,.3))}
 .cursor svg{display:block}
 .tag{margin:22px 0 0 -6px;height:26px;padding:0 10px;border-radius:4px 13px 13px 13px;background:var(--c);color:var(--on);font-weight:700;font-size:13px;line-height:26px;white-space:nowrap}
 .ring{border:3px solid var(--c);box-shadow:0 0 0 2px rgba(7,28,33,.55),inset 0 0 0 1px rgba(7,28,33,.35);opacity:0}

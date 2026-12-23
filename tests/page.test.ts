@@ -70,6 +70,13 @@ before(async () => {
 });
 after(() => dom.window.close());
 
+test('the landing page shares no class names with the shop or the dashboard', () => {
+  const names = (css: string) => new Set([...css.replace(/\{[^{}]*\}/g, '{}').matchAll(/\.([a-z][\w-]*)/gi)].map((m) => m[1]));
+  const others = names(['src/dashboard/styles.css', 'src/site/site.css', 'src/site/shop.ts'].map((f) => readFileSync(f, 'utf8')).join('\n'));
+  // The face is one drawing, used everywhere.
+  assert.deepEqual([...names(readFileSync('src/site/landing.css', 'utf8'))].filter((n) => others.has(n) && n !== 'face' && n !== 'eyes'), []);
+});
+
 test('the landing page has a bot of its own, and it shows people around', async () => {
   assert.match(text(d.querySelector('h1')), /points at the answer/);
   await press(() => d.querySelector('.hero')!, 'Show me around');
