@@ -1,6 +1,6 @@
 // Packs the website into one HTML file: the landing page, the example shop and its
 // dashboard. dist-site/index.html can be put on any static host.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { build } from 'vite';
 import { landing } from '../src/site/landing.ts';
@@ -16,12 +16,16 @@ const out = (await build({
 const files = out[0].output;
 const js = files.find((f) => f.fileName.endsWith('.js'))!.code!.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 const css = String(files.find((f) => f.fileName.endsWith('.css'))!.source);
+const icon = `data:image/svg+xml,${encodeURIComponent(readFileSync('public/favicon.svg', 'utf8').trim())}`;
 const html = `<!DOCTYPE html>
 <html lang="en" data-view="home">
 <head>
 <meta charset="utf-8">
 <title>Supportium</title>
 <meta name="description" content="An open source support bot for your website. It answers from your knowledge base, shows people where to press with a cursor of its own, and tells you what to write down next.">
+<meta property="og:title" content="Supportium">
+<meta property="og:description" content="An open source support bot that points at the answer.">
+<link rel="icon" type="image/svg+xml" href="${icon}">
 <meta name="theme-color" content="#071c21">
 <meta name="claude:search" content="Website and working demo of Supportium, an open source support chatbot. A dark teal and lime landing page with a large robot face, a scrolling scene that shows how a bot answers, points with a second cursor and learns, and a live bot in the corner. It opens an example photo print shop as a customer sees it, and the owner's dashboard with bots, visitors, knowledge base and skills. Similar to a help desk or live chat product page.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
