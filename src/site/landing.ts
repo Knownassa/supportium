@@ -120,7 +120,7 @@ const doors = `
   <a href="#shop" class="cust"><h2>Be the customer</h2><p>Walk into Nouka Prints, a made-up photo lab, and ask its bots anything. Try “Where is the gift receipt?”</p>
     <div class="pics" aria-hidden="true"><i class="pic river"></i><i class="pic tea"></i><i class="pic night"></i></div><span class="go">Open the example shop</span></a>
   <a href="#dashboard" class="own"><h2>Be the owner</h2><p>See the same shop from behind the counter. Bots and visitors are listed like people you message.</p>
-    <div class="l-rows" aria-hidden="true">${row(LIME, 'Supportium', '3 things need you', '3')}${row(BLUE, 'Dak', 'Orders, delivery, damaged parcels')}${row(CORAL, 'Hishab', 'Payments, invoices, refunds')}</div><span class="go">Open the dashboard</span></a>
+    <div class="l-rows" aria-hidden="true">${row(LIME, 'Supportium', '2 things need you', '2')}${row(BLUE, 'Dak', 'Orders, delivery, damaged parcels')}${row(CORAL, 'Hishab', 'Payments, invoices, refunds')}</div><span class="go">Open the dashboard</span></a>
 </section>`;
 
 const setup = `

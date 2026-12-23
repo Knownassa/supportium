@@ -18,7 +18,7 @@ The goal is a support bot that is simple to start and strong enough to keep: one
 ## Not tested yet
 
 - Real AI providers. The provider code is tested against stand-ins that answer the way the real ones do
-- Real browsers. The website, chat, guide and dashboard are tested in a simulated page
+- Most real browsers. The website, chat and dashboard have been looked at in one desktop browser, at a computer and a phone width. The automatic checks run in a simulated page
 - The Docker image
 - Screen readers
 - The Bangla labels, which need a native speaker's review
