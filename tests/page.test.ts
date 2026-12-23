@@ -1,5 +1,6 @@
-// Runs the built demo in a simulated page: the chat, the second cursor, the
-// dashboard, and the loop from a solved question to an approved article.
+// Runs the built website in a simulated page: the landing page and its bot, the example
+// shop, the second cursor, the dashboard, and the loop from a solved question to an
+// approved article.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
@@ -19,7 +20,12 @@ const until = async <T>(what: string, look: () => T | null | undefined | false) 
   }
   throw new Error(`Never saw: ${what}`);
 };
-const chat = () => d.querySelector('supportium-chat')!.shadowRoot!;
+const at = () => d.documentElement.dataset.view;
+const chat = () => d.querySelector(at() === 'home' ? '#landing supportium-chat' : '#app supportium-chat')!.shadowRoot!;
+const visit = async (where: 'home' | 'shop' | 'dashboard') => {
+  dom.window.location.hash = where === 'home' ? '' : where;
+  await until(`the ${where} page`, () => at() === where);
+};
 const button = (root: ParentNode, label: string) => [...root.querySelectorAll('button')].find((b) => text(b).startsWith(label));
 const press = async (root: () => ParentNode, label: string) => {
   const b = await until(`the button “${label}”`, () => button(root(), label));
@@ -43,7 +49,7 @@ before(async () => {
   const log = new VirtualConsole();
   log.on('jsdomError', (e) => errors.push(e.message));
   log.on('error', (...a) => errors.push(a.join(' ')));
-  dom = new JSDOM(readFileSync('dist-demo/index.html', 'utf8'), {
+  dom = new JSDOM(readFileSync('dist-site/index.html', 'utf8'), {
     runScripts: 'dangerously',
     url: 'https://demo.example/',
     pretendToBeVisual: true,
@@ -54,16 +60,35 @@ before(async () => {
       Object.defineProperty(w, 'crypto', { value: crypto });
       w.Element.prototype.scrollIntoView = () => {};
       w.Element.prototype.scrollTo = () => {};
+      w.scrollTo = () => {};
       const box = { x: 100, y: 200, left: 100, top: 200, right: 220, bottom: 240, width: 120, height: 40 };
       w.Element.prototype.getBoundingClientRect = () => ({ ...box, toJSON: () => box });
     },
   });
   d = dom.window.document;
-  await until('the chat', () => d.querySelector('supportium-chat'));
+  await until('the chat', () => d.querySelector('#landing supportium-chat'));
 });
 after(() => dom.window.close());
 
+test('the landing page has a bot of its own, and it shows people around', async () => {
+  assert.match(text(d.querySelector('h1')), /points at the answer/);
+  await press(() => d.querySelector('.hero')!, 'Show me around');
+  await comment('Start here');
+  for (const words of ['work as a team', 'whole example shop', 'run your own']) {
+    await press(() => chat().querySelector('.note')!, 'Next');
+    await comment(words);
+  }
+  await press(() => chat().querySelector('.note')!, 'Done');
+  assert.match(await ask('What does it cost?'), /free/);
+  assert.match(await ask('Do I need an AI key?'), /^No/);
+  assert.match(await ask('What can you see on my page?'), /never sees what someone typed/);
+  await press(() => d.querySelector('.asks')!, 'I need the invoice');
+  assert.match(text(d.querySelector('.reply')), /^Hishab/);
+});
+
 test('answers from the knowledge base and names the article', async () => {
+  await visit('shop');
+  await until('the shop chat', () => d.querySelector('#app supportium-chat'));
   assert.match(await ask('How long does delivery take?'), /2 working days/);
   assert.match(text([...chat().querySelectorAll('.src')].at(-1)), /How long delivery takes/);
 });
@@ -85,11 +110,11 @@ test('a question solved from the page becomes an article once the owner approves
   assert.match(await ask('Where is the gift receipt?'), /right here on this page/);
   await comment('Gift receipt');
   await press(() => chat().querySelector('.note')!, 'Done');
-  await press(() => d.querySelector('.strip')!, 'Your dashboard');
+  await visit('dashboard');
   const draft = await until('the draft', () => [...desk().querySelectorAll('.draft')].find((x) => x.querySelector('input')!.value.includes('gift receipt')));
   await press(() => draft, 'Add to knowledge base');
   await until('the notice', () => /Added to your knowledge base/.test(text(d.querySelector('.toast'))));
-  await press(() => d.querySelector('.strip')!, 'Customer');
+  await visit('shop');
   assert.match(await ask('Where is the gift receipt?'), /Open Your orders/);
   assert.match(text([...chat().querySelectorAll('.src')].at(-1)), /gift receipt/);
 });
@@ -107,7 +132,7 @@ const type = async (words: string) => {
 };
 
 test('the owner asks a bot, teaches it the answer, and it knows', async () => {
-  await press(() => d.querySelector('.strip')!, 'Your dashboard');
+  await visit('dashboard');
   await press(() => desk().querySelector('.roster')!, 'Dak');
   assert.match(await type('Can I collect my order at the shop?'), /do not have an answer/);
   await press(desk, 'Teach the answer');
@@ -116,9 +141,9 @@ test('the owner asks a bot, teaches it the answer, and it knows', async () => {
 });
 
 test('an unknown question is admitted, and every dashboard page opens', async () => {
-  await press(() => d.querySelector('.strip')!, 'Customer');
+  await visit('shop');
   assert.match(await ask('Do you print on wood?'), /do not have an answer/);
-  await press(() => d.querySelector('.strip')!, 'Your dashboard');
+  await visit('dashboard');
   const main = () => text(desk().querySelector('main'));
   for (const [name, seen] of [['Supportium', /wood|need/], ['Nouka help desk', /passes each question/], ['Hishab', /Payments/], ['Knowledge', /Matte or glossy/], ['Skills', /free reprint/], ['Settings', /AI model/]] as const) {
     await press(() => desk().querySelector('.roster')!, name);

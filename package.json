@@ -19,10 +19,10 @@
   "scripts": {
     "dev": "node --disable-warning=ExperimentalWarning scripts/dev.ts",
     "build": "tsc --noEmit && vite build && vite build --config vite.widget.config.ts",
-    "build:demo": "node --disable-warning=ExperimentalWarning scripts/build-demo.ts",
+    "build:site": "node --disable-warning=ExperimentalWarning scripts/build-site.ts",
     "start": "node --disable-warning=ExperimentalWarning src/server/index.ts",
     "test": "node --disable-warning=ExperimentalWarning --test tests/core.test.ts tests/server.test.ts",
-    "test:page": "npm run build:demo && node --disable-warning=ExperimentalWarning --test tests/page.test.ts",
+    "test:page": "npm run build:site && node --disable-warning=ExperimentalWarning --test tests/page.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

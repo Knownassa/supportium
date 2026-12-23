@@ -62,13 +62,16 @@ The provider charges you for what your bots use. Settings has a daily limit on A
 | `src/server` | The Node server, database, key storage and AI providers |
 | `src/widget` | The chat and the second cursor, in plain TypeScript |
 | `src/dashboard` | The owner's dashboard, in React |
-| `src/demo` | The example shop |
+| `src/site` | The website: landing page, example shop and a dashboard with sample data |
 
 ```sh
 npm run dev         # server and dashboard with live reload, on port 4101
 npm test            # the core and the server
-npm run test:page   # the chat, the guide and the dashboard in a simulated page
+npm run test:page   # the website, the chat, the guide and the dashboard in a simulated page
+npm run build:site  # the website as one file, dist-site/index.html, for any static host
 ```
+
+The website's words are in `src/site/landing.ts`. Set `REPO` there once the code is public, and the page links to it.
 
 ## Safety
 

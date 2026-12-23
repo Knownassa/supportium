@@ -1,0 +1,39 @@
+// The bot on the landing page. It is a real Supportium bot that knows about Supportium.
+
+import type { Store } from '../core/store.ts';
+import { REPO } from './landing.ts';
+
+const ARTICLES = [
+  ['What Supportium is', 'Supportium is an open source support bot for websites. It answers from your knowledge base, guides visitors with a second cursor, and tells you what to write down next.'],
+  ['What Supportium costs', 'Supportium is free. You pay for the server you run it on, and your AI provider if you connect one. A daily limit in the settings protects that bill.'],
+  ['Do I need an AI key or a model?', 'No. Without an AI model, Supportium quotes your articles, runs your skills and points at the page. That is how I am answering you right now.\n\nConnect a model and it understands any wording and solves new problems. It works with Anthropic and with providers that have an OpenAI-style address, including models on your own computer.'],
+  ['How to put it on your website', 'Make a bot in the dashboard, copy its line of code, and paste it before the end of the body on every page. Add your site’s address in Settings first, so that other sites are turned away.'],
+  ['What the bot can see on a page', 'It sees the page’s title, headings, and the names of buttons, links and fields. It never sees what someone typed into your page. You can mark any part of a page as private.'],
+  ['Where chats and data are stored', 'On your own server, in one database file. If you connect an AI provider, questions go to that provider together with the matching articles.'],
+  ['Bots and groups', 'One bot can do everything. In a group, the lead bot greets people and passes each question to the bot that knows it best.'],
+  ['How the knowledge base learns', 'When a bot solves something your knowledge base lacks, a draft article waits for you. Approve it, and every bot uses it from the next question. Nothing is added without you.'],
+  ['What a skill is', 'A skill is a job written down once: when to use it and what to do. It can walk a visitor through the page, collect details in a short form, or call an address of yours.'],
+  ['Is it open source, and where is the code?', REPO ? `Yes, under the Apache 2.0 licence. The code is at ${REPO}` : 'It is being made as open source, under the Apache 2.0 licence. The code is not public yet.'],
+];
+
+export const seedGuide = (store: Store) => {
+  const now = new Date().toISOString();
+  const t = { createdAt: now, updatedAt: now };
+  store.put('settings', { id: 'settings', company: 'Supportium', about: 'Supportium is an open source support bot for websites.', origins: [], theme: 'dark', provider: { kind: 'none', baseUrl: '', model: '', hasKey: false }, dailyLimit: 300 });
+  store.put('skills', {
+    id: 'skl_tour', name: 'Show me around', when: 'Someone wants a tour, to look around the page or to see how it works.', on: true, form: [], action: null, ...t,
+    steps: 'Follow my cursor. I will stop at four places.',
+    walkthrough: [
+      { target: '#how h2', say: 'Start here. Scroll on from this line and watch one bot answer, point and learn.' },
+      { target: '#team h2', say: 'Bots can work as a team. Pick a question below to see who takes it.' },
+      { target: '.doors .cust .go', say: 'This is a whole example shop. Go in as a customer and ask its bots anything.' },
+      { target: '#run h2', say: 'When you are ready, this is all it takes to run your own.' },
+    ],
+  });
+  store.put('bots', {
+    id: 'bot_guide', name: 'Supportium', role: 'Shows people around this page and answers questions about Supportium.', color: '#c6de41', instructions: '', beyond: 'careful', guide: true, skillIds: ['skl_tour'], ...t,
+    welcome: 'Hi, I am a Supportium bot, and this page is my example. Ask me about it, or let me show you around.',
+    quickReplies: ['Show me around', 'What does it cost?', 'Do I need an AI key?', 'What can you see on my page?'],
+  });
+  ARTICLES.forEach(([title, body], i) => store.put('articles', { id: `art_${i}`, title, body, url: '', source: 'written', live: true, used: 0, ...t }));
+};
