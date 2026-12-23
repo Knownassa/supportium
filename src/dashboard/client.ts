@@ -17,7 +17,9 @@ export interface State {
   aiToday: number;
 }
 export type Call = (method: string, path: string, body?: unknown) => Promise<any>;
-export type PageName = 'home' | 'inbox' | 'learning' | 'knowledge' | 'bots' | 'skills' | 'setup';
+export type PageName = 'home' | 'inbox' | 'knowledge' | 'bots' | 'skills' | 'setup';
+
+export type Look = 'dark' | 'light' | 'auto';
 
 export interface Desk {
   state: State;
@@ -26,6 +28,13 @@ export interface Desk {
   act: (what: () => Promise<any>, said?: string) => Promise<any>;
   go: (page: PageName, id?: string) => void;
   id?: string;
+  /** On a phone: back to the list. */
+  leave: () => void;
+  /** The details beside a chat. */
+  panel: boolean;
+  setPanel: (open: boolean) => void;
+  look: Look;
+  setLook: (look: Look) => void;
   tryBot: (door: string) => void;
   transport: Transport;
   /** Address of this install, for the script tag. Empty in the demo. */

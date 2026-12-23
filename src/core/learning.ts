@@ -84,4 +84,11 @@ export const addToKnowledge = (store: Store, id: Id, edit: { title?: string; bod
   return article;
 };
 
+/** The owner taught a bot something: a draft that asked for the same thing is done. */
+export const closeTaught = (store: Store, article: Article, now: string) => {
+  for (const s of store.list('suggestions'))
+    if (s.status === 'open' && (same(s.question, article.title) || same(s.title, article.title)))
+      store.put('suggestions', { ...s, status: 'added', articleId: article.id, updatedAt: now });
+};
+
 export const needsLearning = (basis: Basis) => basis === 'page' || basis === 'general' || basis === 'none';

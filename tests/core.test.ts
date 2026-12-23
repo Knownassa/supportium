@@ -247,3 +247,21 @@ test('skill files round-trip, and rich text never yields markup', () => {
   assert.deepEqual(rich('[x](javascript:alert(1))')[0], { t: 'p', in: [{ t: 'text', v: '[x](javascript:alert(1))' }] });
   assert.equal(scrub('call +880 1712 345 678'), 'call [number]');
 });
+
+test('the owner’s own chat with a bot stays out of visitors, reports and drafts', async () => {
+  const { owner, store } = setup();
+  const before = await owner('GET', 'state');
+  const asked = await owner('POST', 'desk/bot_dak/ask', { text: 'Can I collect my order at the shop?' });
+  assert.equal(asked.messages.at(-1).basis, 'none');
+  let after = await owner('GET', 'state');
+  assert.equal(after.conversations.length, before.conversations.length);
+  assert.equal(after.suggestions.length, before.suggestions.length);
+  assert.deepEqual(after.report, before.report);
+  await owner('POST', 'desk/bot_dak/teach', { question: 'Can I collect my order at the shop?', text: 'Yes, at 14 Lake Road.' });
+  const known = await owner('POST', 'desk/bot_dak/ask', { text: 'Can I collect my order at the shop?' });
+  assert.equal(known.messages.at(-1).basis, 'knowledge');
+  after = await owner('GET', 'state');
+  assert.equal(after.articles.length, before.articles.length + 1);
+  await owner('DELETE', 'desk/bot_dak');
+  assert.equal(store.get('conversations', 'own_bot_dak'), undefined);
+});

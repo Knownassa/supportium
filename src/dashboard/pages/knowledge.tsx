@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Article } from '../../core/types.ts';
 import { ago, count, useDesk } from '../client.ts';
-import { Button, Delete, Empty, Switch, Text, useDraft } from '../ui.tsx';
+import { Button, Delete, Empty, Switch, Text, Top, useDraft } from '../ui.tsx';
 
 const BLANK = { id: 'new', title: '', body: '', url: '', live: true, source: 'written' } as Article;
 const SOURCE = { written: 'Written by you', imported: 'Imported', learned: 'Learned from a chat' };
@@ -23,7 +23,7 @@ export const Knowledge = () => {
   return (
     <div className={`panes two ${picked ? 'picked' : ''}`}>
       <section className="list" aria-label="Articles">
-        <h1>Knowledge</h1>
+        <Top title="Knowledge" />
         <div className="row tools">
           <Button look="main" icon="plus" onClick={() => go('knowledge', 'new')}>Write</Button>
           <Button icon="link" onClick={() => setLink(link === null ? '' : null)}>Web page</Button>

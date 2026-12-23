@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FormField, Skill, WalkStep } from '../../core/types.ts';
 import { useDesk } from '../client.ts';
-import { Area, Button, Delete, Empty, Icon, Switch, Text, useDraft } from '../ui.tsx';
+import { Area, Button, Delete, Empty, Icon, Switch, Text, Top, useDraft } from '../ui.tsx';
 
 const BLANK: Skill = { id: 'new', name: '', when: '', steps: '', walkthrough: [], form: [], action: null, on: true, createdAt: '', updatedAt: '' };
 const can = (k: Skill) => [k.walkthrough.length && 'shows the way', k.form.length && 'collects details', k.action && 'does it for real'].filter(Boolean).join(', ') || 'explains';
@@ -18,7 +18,7 @@ export const Skills = () => {
   return (
     <div className={`panes two ${picked ? 'picked' : ''}`}>
       <section className="list" aria-label="Skills">
-        <h1>Skills</h1>
+        <Top title="Skills" />
         <div className="row tools"><Button look="main" icon="plus" onClick={() => go('skills', 'new')}>Skill</Button>
           <label className="btn plain">Import<input type="file" id="skillfile" accept=".md,text/markdown" hidden onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} /></label></div>
         {s.skills.map((k) => (

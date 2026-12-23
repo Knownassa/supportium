@@ -9,7 +9,8 @@ The goal is a support bot that is simple to start and strong enough to keep: one
 - Skills with walkthroughs, forms and calls to an address of yours
 - The second cursor with comments, and pointing at something on the page to ask about it
 - Drafts for the knowledge base from solved questions, from unanswered questions and from your own replies
-- Inbox with replies from a person
+- A dashboard laid out like a chat app, dark or light, where you ask a bot or teach it in its own chat
+- Replies to visitors from a person
 - Anthropic and OpenAI-style providers, a daily limit, and a mode without any model
 - Chat labels in English and Bangla
 

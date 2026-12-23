@@ -136,6 +136,8 @@ export interface Conversation {
   status: 'bot' | 'waiting' | 'person' | 'solved';
   page: string;
   messages: Message[];
+  /** The owner's own chat with a bot. Kept out of visitors, reports and drafts. */
+  own?: boolean;
   createdAt: string;
   updatedAt: string;
 }

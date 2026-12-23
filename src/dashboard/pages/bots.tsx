@@ -1,48 +1,95 @@
-import { useState } from 'react';
-import { inkOn } from '../../core/face.ts';
+import { useEffect, useRef, useState } from 'react';
 import { BOT_COLORS } from '../../core/seed.ts';
-import type { Bot, Group } from '../../core/types.ts';
-import { useDesk } from '../client.ts';
+import type { Bot, Group, Message } from '../../core/types.ts';
+import { ago, count, useDesk } from '../client.ts';
+import { Composer } from '../composer.tsx';
+import { Bubble, Draft, Room, Said, Waiting, Yours } from '../feed.tsx';
 import { Button, Choice, Delete, Empty, Face, Faces, Icon, Switch, Text, useDraft } from '../ui.tsx';
 
 const NEW_BOT: Bot = { id: 'new', name: '', role: '', instructions: '', color: BOT_COLORS[1], welcome: 'Hi! What can I help you with?', quickReplies: [], beyond: 'careful', guide: true, skillIds: [], createdAt: '', updatedAt: '' };
 const NEW_GROUP: Group = { id: 'new-group', name: '', leadId: '', memberIds: [], createdAt: '', updatedAt: '' };
 
 export const Bots = () => {
-  const { state: s, go, id } = useDesk();
-  const bot = id === 'new' ? NEW_BOT : s.bots.find((b) => b.id === id);
-  const group = id === 'new-group' ? NEW_GROUP : s.groups.find((g) => g.id === id);
-  const members = (g: Group) => g.memberIds.map((m) => s.bots.find((b) => b.id === m)!).filter(Boolean);
+  const { state: s, id } = useDesk();
+  const bot = s.bots.find((b) => b.id === id);
+  const group = s.groups.find((g) => g.id === id);
+  if (id === 'new') return <Fresh title="New bot"><BotEditor saved={NEW_BOT} /></Fresh>;
+  if (id === 'new-group') return <Fresh title="New group"><GroupEditor saved={NEW_GROUP} /></Fresh>;
+  if (!bot && !group) return <Empty title="This bot is not here any more">Pick another from the list.</Empty>;
+  return <Channel key={id} bot={bot} group={group} />;
+};
+
+const Fresh = ({ title, children }: { title: string; children: React.ReactNode }) => {
+  const { leave } = useDesk();
+  return <div className="page fresh"><div className="top"><Button className="narrow" icon="back" look="quiet" aria-label="Back to your bots" onClick={leave} /><h1>{title}</h1></div>{children}</div>;
+};
+
+/** A bot or a group as a chat: what it did, what it needs, and a place to ask or teach it. */
+const Channel = ({ bot, group }: { bot?: Bot; group?: Group }) => {
+  const { state: s, call, act, go, tryBot } = useDesk();
+  const door = (group ?? bot)!;
+  const members = group ? group.memberIds.map((m) => s.bots.find((b) => b.id === m)!).filter(Boolean) : [bot!];
+  const [own, setOwn] = useState<Message[]>([]);
+  const [saying, setSaying] = useState('');
+  const [mode, setMode] = useState<'ask' | 'teach'>('ask');
+  const [question, setQuestion] = useState('');
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let off = false;
+    call('GET', `desk/${door.id}`).then((r) => !off && setOwn(r.messages)).catch(() => {});
+    return () => { off = true; };
+  }, [call, door.id]);
+  useEffect(() => { if (own.length || saying) end.current?.scrollIntoView({ block: 'end' }); }, [own.length, saying]);
+
+  const visits = s.conversations.filter((c) => (group ? c.door === group.id : c.botId === bot!.id));
+  const calm = visits.filter((c) => c.status !== 'waiting');
+  const drafts = s.suggestions.filter((d) => members.some((m) => m.id === d.botId));
+  const send = async (text: string) => {
+    setSaying(text);
+    const r = await act(() => call('POST', `desk/${door.id}/${mode}`, { text, ...(mode === 'teach' && { question }) }));
+    setSaying('');
+    if (!r) return false;
+    setOwn(r.messages);
+    setQuestion('');
+    if (mode === 'teach') setMode('ask');
+    return true;
+  };
+  const teach = (q: string) => { setMode('teach'); setQuestion(q); document.getElementById('say')?.focus(); };
+  const last = own.at(-1);
+  const unsure = last?.from === 'bot' && last.basis === 'none' ? own.findLast((m) => m.from === 'visitor')?.text.slice(0, 160) : '';
+  const skills = bot?.skillIds.length ? bot.skillIds.length : s.skills.length;
+  const color = members[0]?.color;
   return (
-    <div className={`panes two ${bot || group ? 'picked' : ''}`}>
-      <section className="list" aria-label="Bots and groups">
-        <h1>Bots</h1>
-        <div className="row tools"><Button look="main" icon="plus" onClick={() => go('bots', 'new')}>Bot</Button><Button icon="plus" disabled={s.bots.length < 2} onClick={() => go('bots', 'new-group')}>Group</Button></div>
-        {s.groups.map((g) => (
-          <button key={g.id} type="button" className="botrow" aria-current={g.id === id} onClick={() => go('bots', g.id)}>
-            <Faces bots={members(g)} size={34} /><span><b>{g.name}</b><i>Group of {g.memberIds.length}, led by {s.bots.find((b) => b.id === g.leadId)?.name}</i></span>
-          </button>
-        ))}
-        {s.bots.map((b) => (
-          <button key={b.id} type="button" className="botrow" aria-current={b.id === id} onClick={() => go('bots', b.id)}>
-            <Face color={b.color} size={44} /><span><b>{b.name}</b><i>{b.role}</i></span>
-          </button>
-        ))}
-      </section>
-      {bot ? <BotEditor key={bot.id} saved={bot} /> : group ? <GroupEditor key={group.id} saved={group} /> : (
-        <section className="editor"><Empty title="One bot, or a team of them">A single bot can do everything. Make a group when jobs differ: its lead greets the visitor and passes the question to whoever knows it best.</Empty></section>
-      )}
-    </div>
+    <Room picture={group ? <Faces bots={members} size={36} /> : <Face color={bot!.color} size={34} />} title={door.name} tag={group && <span className="state">Group of {members.length}</span>}
+      tools={<Button className="wide" icon="eye" onClick={() => tryBot(door.id)}>View as a visitor</Button>}
+      side={group ? <GroupEditor key={group.id} saved={group} /> : <BotEditor key={bot!.id} saved={bot!} />}
+      foot={<Composer label={mode === 'teach' ? (question ? `The answer to “${question}”` : `Teach ${door.name} something`) : `Ask ${door.name} what a visitor would`}
+        before={<div className="mode" role="group" aria-label="What to do with your message">{(['ask', 'teach'] as const).map((m) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); setQuestion(''); }}>{m === 'ask' ? 'Ask' : 'Teach'}</button>)}</div>}
+        hint={mode === 'teach' ? 'It goes into your knowledge base, so every bot knows it.' : 'Only you see this. It stays out of your visitors and reports.'} send={send} />}>
+      <div className="intro">
+        {group ? <Faces bots={members} size={104} /> : <Face color={bot!.color} size={84} />}
+        <h2>{door.name}</h2>
+        <p>{group ? `${members[0]?.name} greets visitors and passes each question to whoever knows it best: ${members.slice(1).map((m) => m.name).join(', ')}.` : bot!.role}</p>
+        <div className="facts"><button type="button" onClick={() => go('knowledge')}><Icon name="knowledge" size={17} />{count(s.articles.filter((a) => a.live).length, 'article')}</button><button type="button" onClick={() => go('skills')}><Icon name="skills" size={17} />{count(skills, 'skill')}</button></div>
+      </div>
+      {!!calm.length && <Said wide bot={members[0]}>
+        <p>{group ? 'We' : 'I'} talked with {count(calm.length, 'visitor')} lately.</p>
+        <div className="slips">{calm.slice(0, 4).map((c) => <button key={c.id} type="button" className="slip" onClick={() => go('inbox', c.id)}><strong>{c.visitor}</strong><span>{c.last}</span><time>{ago(c.updatedAt)}</time></button>)}</div>
+      </Said>}
+      {visits.filter((c) => c.status === 'waiting').map((c) => <Waiting key={c.id} c={c} />)}
+      {drafts.map((d) => <Draft key={d.id} s={d} />)}
+      {!!own.length && <p className="note">Between you and {door.name} <button type="button" className="link" onClick={() => act(() => call('DELETE', `desk/${door.id}`)).then((r) => r && setOwn([]))}>Clear</button></p>}
+      {own.map((m) => <Bubble key={m.id} m={m} bots={s.bots} mine />)}
+      {unsure && !saying && <div className="row under"><Button look="main" onClick={() => teach(unsure)}>Teach the answer</Button></div>}
+      {saying && <><Yours color={color}>{saying}</Yours><div className="thinking" role="status"><Face color={color ?? '#c6de41'} size={30} />Looking</div></>}
+      <div ref={end} />
+    </Room>
   );
 };
 
-const Head = ({ title, door, save, ok }: { title: string; door?: string; save: () => void; ok: boolean }) => {
-  const { go, tryBot } = useDesk();
-  return (
-    <div className="bar"><Button className="narrow" icon="back" look="quiet" aria-label="Back to all bots" onClick={() => go('bots')} /><h2>{title}</h2>
-      {door && <Button onClick={() => tryBot(door)}>Try it</Button>}<Button look="main" disabled={!ok} onClick={save}>Save</Button></div>
-  );
-};
+const SaveBar = ({ save, ok, isNew }: { save: () => void; ok: boolean; isNew: boolean }) => (
+  <div className={`savebar ${ok || isNew ? 'on' : ''}`}><Button look="main" disabled={!ok} onClick={save}>{isNew ? 'Create' : 'Save changes'}</Button></div>
+);
 
 const Install = ({ door }: { door: string }) => {
   const { base, state, go } = useDesk();
@@ -83,10 +130,7 @@ const BotEditor = ({ saved }: { saved: Bot }) => {
     set('skillIds')(next.length === s.skills.length || !next.length ? [] : next);
   };
   return (
-    <section className="editor">
-      <Head title={isNew ? 'New bot' : saved.name} door={isNew ? undefined : saved.id} save={save} ok={changed && !!d.name.trim() && !!d.role.trim()} />
-      <div className="form withpreview">
-        <div>
+      <div className="form">
           <Text label="Name" value={d.name} set={set('name')} max={40} />
           <fieldset className="choice"><legend>Colour</legend><p className="hint">Its face, its chat and its cursor wear this.</p>
             <div className="colors">{[...new Set([...BOT_COLORS, saved.color])].map((c) => <button key={c} type="button" aria-pressed={d.color === c} aria-label={`Colour ${c}`} onClick={() => set('color')(c)}><Face color={c} size={44} /></button>)}
@@ -100,25 +144,11 @@ const BotEditor = ({ saved }: { saved: Bot }) => {
           {!!s.skills.length && <fieldset className="choice"><legend>Skills</legend><p className="hint">{all ? 'It can use all of them, new ones too.' : `It can use ${d.skillIds.length}.`}</p>
             <div className="ticks">{s.skills.map((k) => { const on = all || d.skillIds.includes(k.id); return <button key={k.id} type="button" role="checkbox" aria-checked={on} onClick={() => toggle(k.id)}><i>{on && <Icon name="check" size={16} />}</i>{k.name}</button>; })}</div></fieldset>}
           {!isNew && <Install door={saved.id} />}
-          {!isNew && <Delete what="bot" run={() => act(() => call('DELETE', `bots/${saved.id}`), 'Deleted').then((r) => r && go('bots'))} />}
-        </div>
-        <Preview bot={d} company={s.settings.company} />
+          {!isNew && <Delete what="bot" run={() => act(() => call('DELETE', `bots/${saved.id}`), 'Deleted').then((r) => r && go('home'))} />}
+        <SaveBar save={save} ok={changed && !!d.name.trim() && !!d.role.trim()} isNew={isNew} />
       </div>
-    </section>
   );
 };
-
-/** The chat as visitors will first see it, live while you type. */
-const Preview = ({ bot, company }: { bot: Bot; company: string }) => (
-  <div className="preview" aria-hidden="true" style={{ '--c': bot.color, '--on': inkOn(bot.color) } as React.CSSProperties}>
-    <div className="ptop"><span className="pic"><Face color={bot.color} size={32} /></span><div><b>{bot.name || 'Your bot'}</b><span>{company || 'Online'}</span></div></div>
-    <div className="psheet">
-      <div className="pmsg"><span className="pic small"><Face color={bot.color} size={24} /></span><p>{bot.welcome || 'Hi!'}</p></div>
-      <div className="pquick">{bot.quickReplies.filter((q) => q.trim()).map((q, i) => <span key={i}>{q}</span>)}</div>
-      <div className="pbar"><span>Ask a question</span><i><Icon name="send" size={18} /></i></div>
-    </div>
-  </div>
-);
 
 const GroupEditor = ({ saved }: { saved: Group }) => {
   const { state: s, call, act, go } = useDesk();
@@ -134,8 +164,6 @@ const GroupEditor = ({ saved }: { saved: Group }) => {
       return { ...x, memberIds, leadId: memberIds.includes(x.leadId) ? x.leadId : (memberIds[0] ?? '') };
     });
   return (
-    <section className="editor">
-      <Head title={isNew ? 'New group' : saved.name} door={isNew ? undefined : saved.id} save={save} ok={changed && !!d.name.trim() && d.memberIds.length > 1} />
       <div className="form">
         <Text label="Name" hint="Visitors see this at the top of the chat." value={d.name} set={set('name')} max={40} />
         <fieldset className="choice"><legend>Who is in it</legend><p className="hint">Pick at least two. The lead greets everyone and passes questions on.</p>
@@ -150,8 +178,8 @@ const GroupEditor = ({ saved }: { saved: Group }) => {
             );
           })}</div></fieldset>
         {!isNew && <Install door={saved.id} />}
-        {!isNew && <Delete what="group" run={() => act(() => call('DELETE', `groups/${saved.id}`), 'Deleted').then(() => go('bots'))} />}
+        {!isNew && <Delete what="group" run={() => act(() => call('DELETE', `groups/${saved.id}`), 'Deleted').then(() => go('home'))} />}
+        <SaveBar save={save} ok={changed && !!d.name.trim() && d.memberIds.length > 1} isNew={isNew} />
       </div>
-    </section>
   );
 };

@@ -2,7 +2,7 @@
 
 ## Add the chat
 
-Paste the line from **Bots** before the end of the body. `data-bot` takes a bot or a group. The chat keeps to itself: its styles cannot touch your page, and your page's styles cannot touch it.
+Open a bot or group, copy the line from its **Details**, and paste it before the end of the body. `data-bot` takes a bot or a group. The chat keeps to itself: its styles cannot touch your page, and your page's styles cannot touch it.
 
 Add your site's address in **Settings** first. Other sites are turned away.
 

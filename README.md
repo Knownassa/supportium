@@ -10,8 +10,9 @@ This is version 0.1, the first working version. [What works and what is planned]
 - **Your knowledge base, always first.** Every question is looked up in your articles before a bot answers, and the answer names the article it came from. Write articles, import a web page, or add text files.
 - **Skills.** A skill is a job written down once: when to use it and what to do. It can walk a visitor through the page, collect details in a short form, or call an address of yours. Skills import and export as `SKILL.md` files.
 - **A guide on the page.** The bot's own cursor moves to the right button and leaves a comment beside it. It points, and the visitor does the pressing.
+- **A dashboard like a chat app.** Your bots, groups and visitors are listed like people you message. Open a bot to see what it needs from you, ask it what a visitor would, or teach it something new.
 - **Learning you approve.** When a bot solves something your knowledge base lacks, or has no answer, a draft article waits for you. Approve it and every bot uses it from the next question.
-- **People.** A visitor can ask for a person at any time. You reply from the inbox.
+- **People.** A visitor can ask for a person at any time. You reply from **Visitors**.
 
 Supportium works without an AI model: it then quotes your articles, runs your skills and points at the page. Connect a model and it understands any wording and solves new problems.
 
@@ -38,7 +39,7 @@ An example shop with the chat on it is at <http://localhost:4100/example.html> w
 ## Put it on your website
 
 1. In **Settings**, add your website's address to the list of sites that can show the chat.
-2. In **Bots**, open a bot or group and copy its line of code.
+2. Open a bot or group and copy its line of code from **Details**.
 3. Paste it before the end of the body on every page:
 
 ```html

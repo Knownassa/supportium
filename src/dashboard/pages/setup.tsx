@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import type { Settings } from '../../core/types.ts';
 import { useDesk } from '../client.ts';
-import { Button, Choice, Field, Text, useDraft } from '../ui.tsx';
+import { Button, Choice, Field, Text, Top, useDraft } from '../ui.tsx';
 
 const PLACES: [string, string][] = [
   ['OpenRouter', 'https://openrouter.ai/api/v1'], ['OpenAI', 'https://api.openai.com/v1'], ['Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai'], ['Groq', 'https://api.groq.com/openai/v1'], ['Ollama on this machine', 'http://localhost:11434/v1'],
 ];
 
 export const Setup = () => {
-  const { state, call, act, base, signOut } = useDesk();
+  const { state, call, act, base, signOut, look, setLook } = useDesk();
   const { draft: d, set, changed } = useDraft<Settings>(state.settings, JSON.stringify(state.settings));
   const [key, setKey] = useState('');
   const [models, setModels] = useState<string[]>([]);
@@ -21,13 +21,17 @@ export const Setup = () => {
   const dirty = changed || !!key;
   return (
     <div className="page setup">
-      <div className="head"><h1>Settings</h1><Button look="main" disabled={!dirty} onClick={save}>Save</Button></div>
+      <div className="head"><Top title="Settings" /><Button look="main" disabled={!dirty} onClick={save}>Save</Button></div>
       <section className="form">
         <h2>Your business</h2>
         <Text label="Name" value={d.company} set={set('company')} max={80} />
         <Text label="What every bot should know" hint="A few lines: what you sell, to whom, and from where." value={d.about} set={set('about')} rows={3} max={4000} />
         <Text label="Websites that can show the chat" hint="One on each line, such as https://nouka.example. Other sites are turned away." value={d.origins.join('\n')} set={(v) => set('origins')(v.split('\n'))} rows={2} />
         <Choice label="Chat colours" value={d.theme} set={set('theme')} options={[['auto', 'Follow the visitor'], ['light', 'Light'], ['dark', 'Dark']]} />
+      </section>
+      <section className="form">
+        <h2>This dashboard</h2>
+        <Choice label="Look" hint="Only on this device." value={look} set={setLook} options={[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Match my device']]} />
       </section>
       <section className="form">
         <h2>AI model</h2>

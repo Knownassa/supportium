@@ -86,8 +86,7 @@ test('a question solved from the page becomes an article once the owner approves
   await comment('Gift receipt');
   await press(() => chat().querySelector('.note')!, 'Done');
   await press(() => d.querySelector('.strip')!, 'Your dashboard');
-  await press(desk, 'Learning');
-  const draft = await until('the draft', () => [...desk().querySelectorAll('.draft')].find((x) => text(x).includes('gift receipt')));
+  const draft = await until('the draft', () => [...desk().querySelectorAll('.draft')].find((x) => x.querySelector('input')!.value.includes('gift receipt')));
   await press(() => draft, 'Add to knowledge base');
   await until('the notice', () => /Added to your knowledge base/.test(text(d.querySelector('.toast'))));
   await press(() => d.querySelector('.strip')!, 'Customer');
@@ -95,12 +94,41 @@ test('a question solved from the page becomes an article once the owner approves
   assert.match(text([...chat().querySelectorAll('.src')].at(-1)), /gift receipt/);
 });
 
+const type = async (words: string) => {
+  const box = await until('a place to write', () => desk().querySelector<HTMLTextAreaElement>('.compose textarea'));
+  const heard = desk().querySelectorAll('.said').length;
+  // React only notices a value set the way the browser sets it.
+  Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value')!.set!.call(box, words);
+  box.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  await until('Send to be ready', () => !desk().querySelector<HTMLButtonElement>('.sendit')!.disabled);
+  desk().querySelector<HTMLButtonElement>('.sendit')!.click();
+  await until(`an answer to “${words}”`, () => !desk().querySelector('.thinking') && desk().querySelectorAll('.said').length > heard);
+  return text([...desk().querySelectorAll('.said')].at(-1));
+};
+
+test('the owner asks a bot, teaches it the answer, and it knows', async () => {
+  await press(() => d.querySelector('.strip')!, 'Your dashboard');
+  await press(() => desk().querySelector('.roster')!, 'Dak');
+  assert.match(await type('Can I collect my order at the shop?'), /do not have an answer/);
+  await press(desk, 'Teach the answer');
+  assert.match(await type('Yes, at 14 Lake Road from Sunday to Thursday.'), /Got it/);
+  assert.match(await type('Can I collect my order at the shop?'), /14 Lake Road/);
+});
+
 test('an unknown question is admitted, and every dashboard page opens', async () => {
+  await press(() => d.querySelector('.strip')!, 'Customer');
   assert.match(await ask('Do you print on wood?'), /do not have an answer/);
   await press(() => d.querySelector('.strip')!, 'Your dashboard');
-  for (const [name, seen] of [['Home', /need/], ['Inbox', /Visitor/], ['Learning', /wood/], ['Knowledge', /Matte or glossy/], ['Bots', /Hishab/], ['Skills', /free reprint/], ['Settings', /AI model/]] as const) {
-    await press(() => desk().querySelector('nav')!, name);
-    await until(`the ${name} page`, () => seen.test(text(desk().querySelector('main'))));
+  const main = () => text(desk().querySelector('main'));
+  for (const [name, seen] of [['Supportium', /wood|need/], ['Nouka help desk', /passes each question/], ['Hishab', /Payments/], ['Knowledge', /Matte or glossy/], ['Skills', /free reprint/], ['Settings', /AI model/]] as const) {
+    await press(() => desk().querySelector('.roster')!, name);
+    await until(`the ${name} page`, () => seen.test(main()));
   }
+  await press(() => desk().querySelector('.tabs')!, 'Visitors');
+  await press(() => desk().querySelector('.lines')!, 'Visitor');
+  await until('the chat', () => /N-1009/.test(main()));
+  desk().querySelector<HTMLButtonElement>('.rhead .btn')!.click();
+  await press(desk, 'New bot');
+  await until('the new bot page', () => /What it is for/.test(main()));
   assert.deepEqual(errors, []);
 });

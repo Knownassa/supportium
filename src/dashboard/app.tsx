@@ -1,19 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DeskContext, count, type Call, type Desk, type PageName, type State } from './client.ts';
-import { Face, Icon } from './ui.tsx';
+import { DeskContext, ago, count, type Call, type Desk, type Look, type PageName, type State } from './client.ts';
+import type { Bot } from '../core/types.ts';
+import { Button, Face, Faces, Icon } from './ui.tsx';
 import { mountChat, type Chat, type Transport } from '../widget/chat.ts';
 import { Home } from './pages/home.tsx';
 import { Inbox } from './pages/inbox.tsx';
-import { Learning } from './pages/learning.tsx';
 import { Knowledge } from './pages/knowledge.tsx';
 import { Bots } from './pages/bots.tsx';
 import { Skills } from './pages/skills.tsx';
 import { Setup } from './pages/setup.tsx';
 
-const PAGES: [PageName, string][] = [
-  ['home', 'Home'], ['inbox', 'Inbox'], ['learning', 'Learning'], ['knowledge', 'Knowledge'], ['bots', 'Bots'], ['skills', 'Skills'], ['setup', 'Settings'],
-];
-const VIEWS = { home: Home, inbox: Inbox, learning: Learning, knowledge: Knowledge, bots: Bots, skills: Skills, setup: Setup };
+const VIEWS = { home: Home, inbox: Inbox, knowledge: Knowledge, bots: Bots, skills: Skills, setup: Setup };
 
 export interface DashboardProps {
   call: Call;
@@ -27,6 +24,16 @@ export interface DashboardProps {
   start?: PageName;
 }
 
+const LOOK = 'supportium:look';
+const savedLook = (): Look => {
+  try {
+    const v = localStorage.getItem(LOOK);
+    if (v === 'light' || v === 'auto') return v;
+  } catch { /* storage may be blocked */ }
+  return 'dark';
+};
+const roomy = () => matchMedia('(min-width: 1200px)').matches;
+
 const fromHash = (): [PageName, string?] => {
   const [p, id] = location.hash.slice(1).split('/');
   return p in VIEWS ? [p as PageName, id] : ['home'];
@@ -37,6 +44,10 @@ export const Dashboard = ({ call, transport, base, hash, signOut, tick, start = 
   const [[page, id], setPlace] = useState<[PageName, string?]>(() => (hash ? fromHash() : [start]));
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
   const [trying, setTrying] = useState<string | null>(null);
+  const [look, chooseLook] = useState(savedLook);
+  const [panel, setPanel] = useState(roomy);
+  // On a phone, the list and the open page take turns.
+  const [inside, setInside] = useState(() => !!hash && location.hash.length > 1);
   const sheet = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => setState(await call('GET', 'state')), [call]);
@@ -47,7 +58,7 @@ export const Dashboard = ({ call, transport, base, hash, signOut, tick, start = 
   }, [load, tick]);
   useEffect(() => {
     if (!hash) return;
-    const on = () => setPlace(fromHash());
+    const on = () => { setPlace(fromHash()); setInside(location.hash.length > 1); };
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, [hash]);
@@ -60,6 +71,8 @@ export const Dashboard = ({ call, transport, base, hash, signOut, tick, start = 
   const go = useCallback((p: PageName, to?: string) => {
     if (hash) location.hash = to ? `${p}/${to}` : p;
     setPlace([p, to]);
+    setInside(true);
+    if (!roomy()) setPanel(false);
     sheet.current?.scrollTo(0, 0);
   }, [hash]);
 
@@ -81,7 +94,12 @@ export const Dashboard = ({ call, transport, base, hash, signOut, tick, start = 
   }, [trying, transport, load]);
 
   const desk = useMemo<Desk | null>(() => state && ({
-    state, call, go, id, base, transport, signOut,
+    state, call, go, id, base, transport, signOut, panel, setPanel, look,
+    leave: () => { setInside(false); if (hash) history.replaceState(null, '', location.pathname); },
+    setLook: (v) => {
+      chooseLook(v);
+      try { localStorage.setItem(LOOK, v); } catch { /* it still holds until the page is closed */ }
+    },
     tryBot: (door) => { setTrying(null); setTimeout(() => setTrying(door)); },
     act: async (what, said) => {
       try {
@@ -94,25 +112,14 @@ export const Dashboard = ({ call, transport, base, hash, signOut, tick, start = 
         return null;
       }
     },
-  }), [state, call, go, id, base, transport, signOut, load]);
+  }), [state, call, go, id, base, transport, signOut, load, panel, look, hash]);
 
   if (!desk || !state) return <div className="boot">{toast ? toast.text : <Face color="#c6de41" size={72} />}</div>;
-  const waiting = state.conversations.filter((c) => c.status === 'waiting').length;
-  const badge: Partial<Record<PageName, number>> = { inbox: waiting, learning: state.suggestions.length };
   const View = VIEWS[page];
-
   return (
     <DeskContext.Provider value={desk}>
-      <div className="desk">
-        <nav aria-label="Main">
-          {PAGES.map(([p, label]) => (
-            <button key={p} type="button" aria-current={p === page ? 'page' : undefined} onClick={() => go(p)}>
-              <Icon name={p} size={22} /><span>{label}</span>{!!badge[p] && <b aria-label={count(badge[p], 'item')}>{badge[p]}</b>}
-            </button>
-          ))}
-          <div className="brand"><Face color="#c6de41" size={42} /><span>Supportium</span></div>
-        </nav>
-        <header><div className="biz">{state.settings.company || 'Your support desk'}</div><Finder state={state} go={go} /></header>
+      <div className={`desk ${look} ${inside ? 'inside' : ''}`}>
+        <Roster state={state} go={go} page={page} id={id} />
         <main ref={sheet}><View key={page} /></main>
         {toast && <div className={`toast ${toast.bad ? 'bad' : ''}`} role={toast.bad ? 'alert' : 'status'}><Icon name={toast.bad ? 'x' : 'check'} />{toast.text}</div>}
       </div>
@@ -120,24 +127,75 @@ export const Dashboard = ({ call, transport, base, hash, signOut, tick, start = 
   );
 };
 
-const Finder = ({ state: s, go }: { state: State; go: Desk['go'] }) => {
+interface Line { key: string; page: PageName; id?: string; picture: React.ReactNode; name: string; tag?: string; text: string; time?: string; badge?: number; strong?: boolean }
+
+/** Bots, groups and visitors, listed the way a messaging app lists people. */
+const Roster = ({ state: s, go, page, id }: { state: State; go: Desk['go']; page: PageName; id?: string }) => {
+  const [tab, setTab] = useState<'team' | 'visitors'>(page === 'inbox' ? 'visitors' : 'team');
   const [q, setQ] = useState('');
+  const [adding, setAdding] = useState(false);
+  useEffect(() => { if (page === 'inbox') setTab('visitors'); else if (page === 'bots' || page === 'home') setTab('team'); }, [page]);
+  const bot = (b: string) => s.bots.find((x) => x.id === b);
+  const waiting = s.conversations.filter((c) => c.status === 'waiting');
+  const need = waiting.length + s.suggestions.length;
+
+  const line = (b: Bot | undefined, door: string, inGroup?: string[]): Pick<Line, 'text' | 'time' | 'badge'> => {
+    const mine = s.conversations.filter((c) => (inGroup ? c.door === door : c.botId === door));
+    const now = mine[0];
+    return {
+      text: now ? `${now.visitor}: ${now.last}` : (b?.role ?? 'No visitors yet'),
+      time: now && ago(now.updatedAt),
+      badge: inGroup ? 0 : mine.filter((c) => c.status === 'waiting').length + s.suggestions.filter((d) => d.botId === door).length,
+    };
+  };
+  const home: Line = { key: 'home', page: 'home', picture: <Face color="#c6de41" size={46} />, name: 'Supportium', text: need ? `${count(need, 'thing')} ${need === 1 ? 'needs' : 'need'} you` : 'Nothing needs you right now', badge: need };
+  const groups: Line[] = s.groups.map((g) => ({ key: g.id, page: 'bots', id: g.id, name: g.name, tag: 'Group', picture: <Faces bots={g.memberIds.map((m) => bot(m)!).filter(Boolean)} />, ...line(undefined, g.id, g.memberIds) }));
+  const bots: Line[] = s.bots.map((b) => ({ key: b.id, page: 'bots', id: b.id, name: b.name, picture: <Face color={b.color} size={46} />, ...line(b, b.id) }));
+  const rank = { waiting: 0, person: 1, bot: 2, solved: 2 };
+  const visitors: Line[] = [...s.conversations].sort((a, b) => rank[a.status] - rank[b.status] || b.updatedAt.localeCompare(a.updatedAt)).map((c) => ({
+    key: c.id, page: 'inbox', id: c.id, name: c.visitor, picture: <Face color={bot(c.botId)?.color ?? '#c6de41'} size={46} />, tag: c.status === 'waiting' ? 'Waiting' : c.status === 'person' ? 'With you' : '', text: c.last, time: ago(c.updatedAt), strong: c.status === 'waiting',
+  }));
+
   const words = q.trim().toLowerCase();
-  const hit = (t: string) => t.toLowerCase().includes(words);
-  const found: [PageName, string, string, string][] = words ? [
-    ...s.articles.filter((a) => hit(a.title) || hit(a.body)).map((a) => ['knowledge', a.id, a.title, 'Article'] as [PageName, string, string, string]),
-    ...s.bots.filter((b) => hit(b.name) || hit(b.role)).map((b) => ['bots', b.id, b.name, 'Bot'] as [PageName, string, string, string]),
-    ...s.groups.filter((b) => hit(b.name)).map((b) => ['bots', b.id, b.name, 'Group'] as [PageName, string, string, string]),
-    ...s.skills.filter((b) => hit(b.name) || hit(b.when)).map((b) => ['skills', b.id, b.name, 'Skill'] as [PageName, string, string, string]),
-    ...s.conversations.filter((c) => hit(c.visitor) || hit(c.last)).map((c) => ['inbox', c.id, `${c.visitor}: ${c.last}`, 'Chat'] as [PageName, string, string, string]),
-  ].slice(0, 8) : [];
-  const pick = (f: (typeof found)[number]) => { setQ(''); go(f[0], f[1]); };
+  const hit = (...t: string[]) => t.some((x) => x.toLowerCase().includes(words));
+  const small = (name: string) => <span className="sq"><Icon name={name} size={22} /></span>;
+  const found: Line[] = words ? [
+    ...groups.filter((l) => hit(l.name)),
+    ...bots.filter((l) => hit(l.name, bot(l.id!)!.role)),
+    ...s.articles.filter((a) => hit(a.title, a.body)).map((a): Line => ({ key: a.id, page: 'knowledge', id: a.id, name: a.title, text: 'Article', picture: small('knowledge') })),
+    ...s.skills.filter((k) => hit(k.name, k.when)).map((k): Line => ({ key: k.id, page: 'skills', id: k.id, name: k.name, text: 'Skill', picture: small('skills') })),
+    ...visitors.filter((l) => hit(l.name, l.text)),
+  ].slice(0, 14) : [];
+
+  const row = (l: Line) => (
+    <button key={l.key} type="button" className="line" aria-current={l.page === page && l.id === id ? 'page' : undefined} onClick={() => { setQ(''); go(l.page, l.id); }}>
+      {l.picture}
+      <span><b><span>{l.name}</span>{l.tag && <em className={l.strong ? 'strong' : ''}>{l.tag}</em>}</b><i>{l.text}</i></span>
+      <small>{l.time && <time>{l.time}</time>}{!!l.badge && <strong aria-label={`${count(l.badge, 'thing')} to look at`}>{l.badge}</strong>}</small>
+    </button>
+  );
+  const add = (what: string) => { setAdding(false); go('bots', what); };
   return (
-    <search className="find">
-      <Icon name="search" />
-      <input id="find" type="search" placeholder="Search" aria-label="Search everything" value={q} onChange={(e) => setQ(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter' && found[0]) pick(found[0]); if (e.key === 'Escape') setQ(''); }} />
-      {words && <ul>{found.length ? found.map((f) => <li key={f[0] + f[1]}><button type="button" onClick={() => pick(f)}><span>{f[2]}</span><i>{f[3]}</i></button></li>) : <li className="none">Nothing matches “{q}”.</li>}</ul>}
-    </search>
+    <nav className="roster" aria-label="Bots and visitors">
+      <div className="rhead">
+        <search className="find"><Icon name="search" size={19} /><input id="find" type="search" placeholder="Search" aria-label="Search everything" value={q} onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && found[0]) { setQ(''); go(found[0].page, found[0].id); } if (e.key === 'Escape') setQ(''); }} /></search>
+        <Button icon="plus" aria-label="New bot or group" aria-expanded={adding} onClick={() => setAdding(!adding)} />
+        {adding && <div className="menu"><button type="button" onClick={() => add('new')}><Face color="#c6de41" size={30} /><span><b>New bot</b><i>One job, or everything</i></span></button>
+          <button type="button" disabled={s.bots.length < 2} onClick={() => add('new-group')}><Faces bots={s.bots.slice(0, 3)} size={30} /><span><b>New group</b><i>Bots that pass work on</i></span></button></div>}
+      </div>
+      {words ? <div className="lines">{found.map(row)}{!found.length && <p className="calm">Nothing matches “{q}”.</p>}</div> : <>
+        <div className="tabs" role="tablist" aria-label="What to list">
+          <button type="button" role="tab" aria-selected={tab === 'team'} onClick={() => setTab('team')}>Bots</button>
+          <button type="button" role="tab" aria-selected={tab === 'visitors'} onClick={() => setTab('visitors')}>Visitors{!!waiting.length && <strong>{waiting.length}</strong>}</button>
+        </div>
+        <div className="lines">
+          {tab === 'team' ? <>{row(home)}{!!groups.length && <h2>Groups</h2>}{groups.map(row)}<h2>Bots</h2>{bots.map(row)}</> : visitors.length ? visitors.map(row) : <p className="calm">No visitors yet. Every chat from your website shows up here.</p>}
+        </div>
+      </>}
+      <div className="rfoot">
+        {([['knowledge', 'Knowledge'], ['skills', 'Skills'], ['setup', 'Settings']] as [PageName, string][]).map(([p, label]) => <button key={p} type="button" aria-current={page === p ? 'page' : undefined} onClick={() => go(p)}><Icon name={p} size={21} />{label}</button>)}
+      </div>
+    </nav>
   );
 };

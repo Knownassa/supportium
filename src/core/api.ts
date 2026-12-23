@@ -3,7 +3,7 @@
 
 import { groupBots, runAgent, team, type Outcome, type TurnInput } from './agent.ts';
 import { runBuiltin } from './builtin.ts';
-import { addToKnowledge, confirmLearned, learn, needsLearning } from './learning.ts';
+import { addToKnowledge, closeTaught, confirmLearned, learn, needsLearning } from './learning.ts';
 import { ModelError, type Model } from './model.ts';
 import { parseSkill, printSkill } from './skillfile.ts';
 import { newId, newToken, type Store } from './store.ts';
@@ -159,7 +159,7 @@ export const createApp = (host: Host) => {
       .map((id) => store.get('articles', id))
       .filter((a): a is Article => !!a)
       .map((a) => {
-        store.put('articles', { ...a, used: a.used + 1 });
+        if (!c.own) store.put('articles', { ...a, used: a.used + 1 });
         return { id: a.id, title: a.title, url: a.url };
       });
     const form = o.formSkillId ? store.get('skills', o.formSkillId) : undefined;
@@ -175,7 +175,7 @@ export const createApp = (host: Host) => {
       ...(form && { form: { skillId: form.id, name: form.name, fields: form.form, sent: false } }),
       ...(confirm && { confirm: { skillId: confirm.id, name: confirm.name, input: o.confirm!.input, state: 'asking' as const } }),
     });
-    if (needsLearning(o.basis) && o.draft) {
+    if (needsLearning(o.basis) && o.draft && !c.own) {
       const s = learn(store, now(), {
         kind: o.basis === 'none' ? 'gap' : 'answer',
         ...o.draft,
@@ -186,7 +186,7 @@ export const createApp = (host: Host) => {
       });
       message.suggestionId = s.id;
     }
-    if (o.wantsPerson) c.status = 'waiting';
+    if (o.wantsPerson && !c.own) c.status = 'waiting';
   };
 
   const turn = async (c: Conversation, asked: string, page: PageMap | null, pin?: Message['pin']) => {
@@ -433,7 +433,7 @@ export const createApp = (host: Host) => {
 
   const report = () => {
     const since = new Date(Date.parse(now()) - 30 * 864e5).toISOString();
-    const recent = store.list('conversations').filter((c) => c.updatedAt >= since && c.messages.length);
+    const recent = store.list('conversations').filter((c) => c.updatedAt >= since && c.messages.length && !c.own);
     const by: Record<Basis | 'person', number> = { knowledge: 0, skill: 0, page: 0, general: 0, none: 0, chat: 0, person: 0 };
     for (const c of recent)
       for (const m of c.messages) {
@@ -459,6 +459,46 @@ export const createApp = (host: Host) => {
     };
   };
 
+  /** The owner talking to a bot or group: ask it what a visitor would, or teach it something. */
+  const desk = async (method: string, id: string, verb: string | undefined, body: Record<string, any>) => {
+    const { bot } = door(id);
+    const key = `own_${id}`;
+    const c: Conversation = store.get('conversations', key) ?? {
+      id: key, door: id, botId: bot.id, token: newToken(), visitor: 'You', status: 'bot', page: '', messages: [], own: true, createdAt: now(), updatedAt: now(),
+    };
+    if (method === 'DELETE') {
+      store.remove('conversations', key);
+      return { messages: [] };
+    }
+    if (method === 'POST') {
+      if (busy.has(key)) throw new Refuse(409, 'Still answering your last message.');
+      busy.add(key);
+      try {
+        // Only the latest part is kept: this is a place to try things, not a record.
+        c.messages = c.messages.slice(-60);
+        if (verb === 'ask') {
+          const said = text(body.text, 2000, 'Your message', true);
+          const before = structuredClone(c);
+          say(c, { from: 'visitor', text: said });
+          const { o, ai } = await turn(before, said, null);
+          settle(c, o, said, ai);
+        } else if (verb === 'teach') {
+          const said = text(body.text, 60000, 'What it should know', true);
+          const question = text(body.question, 160, 'The question');
+          const title = question || clip(said.split(/(?<=[.!?।])\s|\n/)[0].replace(/[.।]$/, ''), 120);
+          const article = store.put('articles', readArticle({ title, body: said, url: '', source: 'written', live: true }));
+          closeTaught(store, article, now());
+          say(c, { from: 'person', text: said });
+          say(c, { from: 'bot', botId: c.botId, basis: 'chat', text: 'Got it. Every bot answers with this from now on.', sources: [{ id: article.id, title: article.title, url: '' }] });
+        } else throw new Refuse(404, 'Nothing here.');
+        save(c);
+      } finally {
+        busy.delete(key);
+      }
+    }
+    return { messages: c.messages.map(({ ai: _a, ...m }) => m) };
+  };
+
   const owner = async (method: string, path: string[], body: Record<string, any>): Promise<unknown> => {
     const [table, id, verb] = path;
     if (table === 'state' && method === 'GET') {
@@ -471,7 +511,7 @@ export const createApp = (host: Host) => {
         suggestions: store.list('suggestions').filter((s) => s.status === 'open'),
         conversations: store
           .list('conversations')
-          .filter((c) => c.messages.length)
+          .filter((c) => c.messages.length && !c.own)
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
           .slice(0, 200)
           .map(row),
@@ -571,6 +611,7 @@ export const createApp = (host: Host) => {
       const { token: _t, ...rest } = store.get('conversations', id)!;
       return rest;
     }
+    if (table === 'desk' && id) return desk(method, id, verb, body);
     if (table === 'suggestions' && id && method === 'POST') {
       if (verb === 'add') {
         const article = addToKnowledge(store, id, { title: body.title && text(body.title, 160, 'Title'), body: body.body && text(body.body, 60000, 'Article') }, now());

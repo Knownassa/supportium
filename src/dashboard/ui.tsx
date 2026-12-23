@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type Rea
 import { faceSvg } from '../core/face.ts';
 import { rich, type Inline } from '../core/rich.ts';
 import type { Bot } from '../core/types.ts';
+import { useDesk } from './client.ts';
 
 const I: Record<string, ReactNode> = {
   home: <path d="M4 10.4 12 4l8 6.4V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7.6ZM12 15.5V17" />,
@@ -15,6 +16,8 @@ const I: Record<string, ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
   x: <path d="M6 6l12 12M18 6 6 18" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  panel: <path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5v-11A1.5 1.5 0 0 1 5 5ZM14.5 5v14" />,
+  eye: <path d="M3 12s3.2-6 9-6 9 6 9 6-3.2 6-9 6-9-6-9-6ZM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />,
   back: <path d="M14.5 5.5 8 12l6.5 6.5" />,
   copy: <path d="M9 9h10v10H9zM15 9V5H5v10h4" />,
   point: <path d="m5 4 5.9 14.7 2.1-6.5 6.5-2.1L5 4Z" />,
@@ -32,8 +35,9 @@ export const Face = ({ color, size = 40 }: { color: string; size?: number }) => 
   // faceSvg only accepts a checked #rrggbb colour, so this markup is fixed.
   <span className="facebox" style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: faceSvg(color) }} />
 );
-export const Faces = ({ bots, size = 32 }: { bots: Bot[]; size?: number }) => (
-  <span className="faces">{bots.slice(0, 4).map((b) => <Face key={b.id} color={b.color} size={size} />)}</span>
+/** A group's picture: its bots huddled together. */
+export const Faces = ({ bots, size = 46 }: { bots: Bot[]; size?: number }) => (
+  <span className={`faces n${Math.min(4, bots.length)}`} style={{ width: size, height: size }}>{bots.slice(0, 4).map((b) => <Face key={b.id} color={b.color} size={size * (bots.length > 1 ? 0.58 : 1)} />)}</span>
 );
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon?: string; look?: 'main' | 'plain' | 'quiet' | 'danger' };
@@ -98,6 +102,12 @@ export const Rich = ({ text }: { text: string }) => (
     ? b.t === 'ol' ? <ol key={i}>{b.items.map((x, j) => <li key={j}>{inlines(x)}</li>)}</ol> : <ul key={i}>{b.items.map((x, j) => <li key={j}>{inlines(x)}</li>)}</ul>
     : b.t === 'pre' ? <pre key={i}>{b.v}</pre> : <p key={i} className={b.t === 'h' ? 'head' : ''}>{inlines(b.in)}</p>)}</div>
 );
+
+/** The top of a page that has its own list. */
+export const Top = ({ title }: { title: string }) => {
+  const { leave } = useDesk();
+  return <div className="top"><Button className="narrow" icon="back" look="quiet" aria-label="Back to your bots" onClick={leave} /><h1>{title}</h1></div>;
+};
 
 /** Two presses to delete, so one slip costs nothing. */
 export const Delete = ({ what, run }: { what: string; run: () => void }) => {
