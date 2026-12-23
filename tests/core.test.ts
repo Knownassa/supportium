@@ -1,0 +1,249 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createApp, type VisitorConversation } from '../src/core/api.ts';
+import { STOP, type Model, type ModelRequest } from '../src/core/model.ts';
+import { rich } from '../src/core/rich.ts';
+import { seed } from '../src/core/seed.ts';
+import { parseSkill, printSkill } from '../src/core/skillfile.ts';
+import { MemoryStore } from '../src/core/store.ts';
+import { scrub, search, words } from '../src/core/text.ts';
+
+const PAGE = {
+  title: 'Orders',
+  path: '/orders',
+  headings: ['Your orders'],
+  items: [
+    { ref: 'e1', role: 'link', label: 'Addresses' },
+    { ref: 'e2', role: 'button', label: 'Gift receipt' },
+  ],
+};
+
+/** A model that plays back tool calls. Each call to run takes the next script. */
+const scripted = (...scripts: [string, Record<string, unknown>][][]) => {
+  const seen: ModelRequest[] = [];
+  const results: string[] = [];
+  const model: Model = {
+    async run(request) {
+      seen.push(request);
+      for (const [name, input] of scripts.shift() ?? []) {
+        if (name === 'text') return String(input.text);
+        const tool = request.tools.find((t) => t.name === name);
+        assert.ok(tool, `the bot was not offered ${name}`);
+        const r = await tool.run(input);
+        if (r === STOP) return '';
+        results.push(r);
+      }
+      return '';
+    },
+  };
+  return { model, seen, results };
+};
+
+const setup = (model: Model | null = null, extra: Partial<Parameters<typeof createApp>[0]> = {}) => {
+  const store = new MemoryStore();
+  seed(store, new Date().toISOString());
+  const app = createApp({ store, model: () => model, ...extra });
+  const visit = async (door = 'grp_front') => {
+    const r = (await app.handle({ method: 'POST', path: '/api/chat', body: { door }, owner: false })).body as any;
+    const post = async (what: string, body: unknown) => {
+      const res = await app.handle({ method: 'POST', path: `/api/chat/${r.conversation.id}/${what}`, body, owner: false, token: r.token });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      return res.body as VisitorConversation;
+    };
+    return { id: r.conversation.id as string, token: r.token as string, post, ask: (text: string, page: unknown = PAGE) => post('message', { text, page }) };
+  };
+  const owner = async (method: string, path: string, body?: unknown) => {
+    const res = await app.handle({ method, path: `/api/owner/${path}`, body, owner: true });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    return res.body as any;
+  };
+  return { store, app, visit, owner };
+};
+
+test('search matches word forms and keeps Bangla words whole', () => {
+  assert.deepEqual(words('deliveries'), words('delivery'));
+  assert.deepEqual(words('ডেলিভারি কত দিন'), ['ডেলিভারি', 'কত', 'দিন']);
+  const { store } = setup();
+  assert.equal(search(store.list('articles'), 'how long do deliveries take')[0].article.id, 'art_delivery');
+  assert.equal(search(store.list('articles'), 'zebra').length, 0);
+});
+
+test('without a model: answers from the knowledge base and names the source', async () => {
+  const { visit, store } = setup();
+  const v = await visit();
+  const c = await v.ask('How long does delivery take?');
+  const m = c.messages.at(-1)!;
+  assert.match(m.text, /2 working days/);
+  assert.equal(m.sources?.[0].id, 'art_delivery');
+  assert.equal(store.get('articles', 'art_delivery')!.used, 1);
+  assert.equal(store.list('suggestions').length, 0);
+});
+
+test('without a model: a group passes the question on and runs a walkthrough', async () => {
+  const { visit } = setup();
+  const v = await visit();
+  const c = await v.ask('I want to change my delivery address');
+  assert.match(c.messages.find((m) => m.from === 'note')!.text, /Nila passed this to Dak/);
+  assert.equal(c.messages.at(-1)!.guide?.steps.length, 3);
+});
+
+test('without a model: a damaged print opens the reprint form, and sending it reaches the inbox', async () => {
+  const { visit, store } = setup();
+  const v = await visit();
+  const c = await v.ask('My print arrived damaged');
+  const m = c.messages.at(-1)!;
+  assert.equal(m.form?.fields.length, 3);
+  const sent = await v.post('form', { messageId: m.id, values: { order: 'N-1042', email: 'a@b.co', what: 'Bent corner' } });
+  assert.equal(sent.status, 'waiting');
+  assert.match(store.get('conversations', v.id)!.messages.at(-2)!.text, /N-1042/);
+});
+
+test('solved from the page: the owner gets a draft, and approving it teaches the bot', async () => {
+  const { visit, owner, store } = setup();
+  const v = await visit();
+  const c = await v.ask('Where is the gift receipt?');
+  const m = c.messages.at(-1)!;
+  assert.equal(m.guide?.steps[0].target, 'e2|Gift receipt');
+  const [s] = (await owner('GET', 'state')).suggestions;
+  assert.equal(s.kind, 'answer');
+  assert.equal(s.basis, 'page');
+  await v.post('helped', { messageId: m.id, helped: true });
+  assert.equal(store.get('suggestions', s.id)!.confirmed, 1);
+
+  // Another visitor asks the same thing: one draft, asked twice.
+  await (await visit()).ask('where can I find a gift receipt');
+  assert.equal(store.list('suggestions').length, 1);
+  assert.equal(store.get('suggestions', s.id)!.asked, 2);
+
+  await owner('POST', `suggestions/${s.id}/add`, { body: 'Open the order and press Gift receipt.' });
+  const again = await (await visit()).ask('Where is the gift receipt?');
+  assert.equal(again.messages.at(-1)!.sources?.length, 1);
+  assert.equal(store.list('articles').find((a) => a.source === 'learned')!.used, 1);
+  assert.equal(store.list('suggestions').length, 1);
+});
+
+test('no answer anywhere becomes a gap, and a person’s reply becomes the draft', async () => {
+  const { visit, owner, store } = setup();
+  const v = await visit();
+  await v.ask('Do you print on wood?');
+  assert.equal(store.list('suggestions')[0].kind, 'gap');
+  await owner('POST', `conversations/${v.id}/reply`, { text: 'Not yet, but wood prints start in March.' });
+  await v.ask('Great, thanks');
+  assert.equal(store.get('conversations', v.id)!.messages.at(-1)!.from, 'visitor', 'the bot stays quiet while a person is in charge');
+  await owner('POST', `conversations/${v.id}/solve`);
+  const [s] = store.list('suggestions');
+  assert.equal(s.kind, 'answer');
+  assert.equal(s.basis, 'person');
+  assert.match(s.body, /March/);
+});
+
+test('with a model: knowledge is searched before the model is asked, and small talk teaches nothing', async () => {
+  const { model, seen } = scripted(
+    [['answer', { text: 'Two days, then the post.', based_on: 'knowledge', article_ids: ['art_delivery'] }]],
+    [['answer', { text: 'You are welcome!', based_on: 'chat' }]],
+  );
+  const { visit, store } = setup(model);
+  const v = await visit();
+  const c = await v.ask('How long does delivery take?');
+  assert.match(seen[0].messages.at(-1)!.content, /art_delivery/);
+  assert.match(seen[0].messages.at(-1)!.content, /\[e2\] button: Gift receipt/);
+  assert.equal(c.messages.at(-1)!.sources?.[0].id, 'art_delivery');
+  await v.ask('thanks');
+  assert.equal(store.list('suggestions').length, 0);
+  assert.equal(seen[1].messages.length, 3);
+});
+
+test('with a model: hand-off, guide and a draft for the owner', async () => {
+  const { model, seen, results } = scripted(
+    [['hand_off', { to: 'hishab' }]],
+    [
+      ['guide', { goal: 'Find it', steps: [{ target: 'e99', say: 'Nope' }] }],
+      ['guide', { goal: 'Find it', steps: [{ target: '[e2]', say: 'Press here.' }] }],
+      ['answer', { text: 'Right here.', based_on: 'page', question: 'Where is the gift receipt?', draft_title: 'Gift receipts', draft_body: 'Mail me at someone@example.com or press Gift receipt.' }],
+    ],
+  );
+  const { visit, store } = setup(model);
+  const c = await (await visit()).ask('gift receipt??');
+  assert.match(seen[1].system, /You are Hishab/);
+  assert.match(results[0], /None of those refs/);
+  assert.equal(c.messages.at(-1)!.guide?.steps[0].target, 'e2|Gift receipt');
+  assert.equal(store.list('suggestions')[0].title, 'Gift receipts');
+  assert.doesNotMatch(store.list('suggestions')[0].body, /someone@example/);
+});
+
+test('a plain text reply is sorted by what it rested on', async () => {
+  const { model } = scripted(
+    [['text', { text: 'Prints leave our lab in 2 working days and the post takes 1 to 3 days inside Bangladesh.' }]],
+    [['text', { text: 'Clear the browser cache, then reload.' }]],
+  );
+  const { visit, store } = setup(model);
+  const v = await visit('bot_nila');
+  assert.equal((await v.ask('How long does delivery take?')).messages.at(-1)!.sources?.length, 1);
+  await v.ask('the site looks broken');
+  assert.equal(store.list('suggestions')[0].basis, 'general');
+});
+
+test('a skill that does something waits for the visitor’s yes', async () => {
+  const { model } = scripted(
+    [['use_skill', { name: 'Cancel an order' }], ['run_skill', { name: 'Cancel an order', input: { order: 'N-7' } }], ['answer', { text: 'I can cancel N-7.', based_on: 'skill' }]],
+    [['answer', { text: 'Done, it is cancelled.', based_on: 'skill' }]],
+  );
+  const ran: unknown[] = [];
+  const { visit, owner } = setup(model, { callAction: async (_s, input) => (ran.push(input), 'cancelled') });
+  await owner('POST', 'skills', {
+    name: 'Cancel an order', when: 'Someone wants to cancel', steps: 'Cancel it.',
+    action: { method: 'POST', url: 'https://shop.example/cancel', params: [{ name: 'order', about: 'Order number' }], confirm: true },
+  });
+  const v = await visit('bot_nila');
+  const c = await v.ask('cancel N-7');
+  assert.equal(ran.length, 0);
+  const done = await v.post('confirm', { messageId: c.messages.at(-1)!.id, yes: true });
+  assert.deepEqual(ran, [{ order: 'N-7' }]);
+  assert.match(done.messages.at(-1)!.text, /cancelled/);
+});
+
+test('a failing model and a spent daily limit both fall back to the knowledge base', async () => {
+  const broken: Model = { run: async () => { throw new Error('down'); } };
+  const a = await (await setup(broken).visit()).ask('How long does delivery take?');
+  assert.match(a.messages.at(-1)!.text, /2 working days/);
+  const { model, seen } = scripted([['answer', { text: 'x', based_on: 'chat' }]]);
+  const s = setup(model);
+  s.store.put('settings', { ...s.app.settings(), dailyLimit: 1 });
+  const v = await s.visit();
+  await v.ask('one');
+  await v.ask('How long does delivery take?');
+  assert.equal(seen.length, 1);
+});
+
+test('visitors cannot reach other chats, the owner side or bot instructions', async () => {
+  const { app, visit } = setup();
+  const v = await visit();
+  assert.equal((await app.handle({ method: 'GET', path: `/api/chat/${v.id}`, owner: false, token: 'wrong' })).status, 404);
+  assert.equal((await app.handle({ method: 'GET', path: '/api/owner/state', owner: false })).status, 401);
+  const door = JSON.stringify((await app.handle({ method: 'GET', path: '/api/door/grp_front', owner: false })).body);
+  assert.doesNotMatch(door, /instructions|Never promise/);
+});
+
+test('a key never follows a change of provider address', async () => {
+  const saved: string[] = [];
+  const { owner } = setup(null, { saveKey: (k) => saved.push(k) });
+  const base = { company: 'x', dailyLimit: 5 };
+  let s = await owner('PUT', 'settings', { ...base, key: 'abc', provider: { kind: 'openai', baseUrl: 'https://one.example/v1', model: 'm' } });
+  assert.equal(s.provider.hasKey, true);
+  s = await owner('PUT', 'settings', { ...base, provider: { kind: 'openai', baseUrl: 'https://one.example/v1', model: 'm2' } });
+  assert.equal(s.provider.hasKey, true);
+  s = await owner('PUT', 'settings', { ...base, provider: { kind: 'openai', baseUrl: 'https://two.example/v1', model: 'm' } });
+  assert.equal(s.provider.hasKey, false);
+  assert.deepEqual(saved, ['abc', '']);
+  assert.ok(!JSON.stringify(s).includes('abc'));
+});
+
+test('skill files round-trip, and rich text never yields markup', () => {
+  const { store } = setup();
+  const s = store.get('skills', 'skl_address')!;
+  const back = parseSkill(printSkill(s));
+  assert.equal(back.name, s.name);
+  assert.deepEqual(back.walkthrough, s.walkthrough);
+  assert.deepEqual(rich('[x](javascript:alert(1))')[0], { t: 'p', in: [{ t: 'text', v: '[x](javascript:alert(1))' }] });
+  assert.equal(scrub('call +880 1712 345 678'), 'call [number]');
+});

@@ -1,0 +1,119 @@
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { faceSvg } from '../core/face.ts';
+import { rich, type Inline } from '../core/rich.ts';
+import type { Bot } from '../core/types.ts';
+
+const I: Record<string, ReactNode> = {
+  home: <path d="M4 10.4 12 4l8 6.4V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7.6ZM12 15.5V17" />,
+  inbox: <path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-5l-2 3-2-3H5a2 2 0 0 1-2-2V7c0-1.1.9-2 2-2ZM8 10h8M8 13h5" />,
+  learning: <path d="M12 3v2.5M5.6 5.6l1.7 1.7M18.4 5.6l-1.7 1.7M9 17.5h6M10 20.5h4M12 8a5 5 0 0 0-3 9h6a5 5 0 0 0-3-9Z" />,
+  knowledge: <path d="M4 5.5C4 4.7 4.7 4 5.5 4H10a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4V5.5ZM20 5.5c0-.8-.7-1.5-1.5-1.5H14a2 2 0 0 0-2 2v14c0-1.1.9-2 2-2h6V5.5Z" />,
+  bots: <path d="M8 7h8a5 5 0 0 1 5 5v0a5 5 0 0 1-5 5l-3 3.5L10 17H8a5 5 0 0 1-5-5v0a5 5 0 0 1 5-5ZM9 11v2M15 11v2M12 7V3.5" />,
+  skills: <path d="m13 3-8 11h6l-1 7 9-12h-6.5L13 3Z" />,
+  setup: <path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8v4.4M9 14.8v4.4" />,
+  search: <path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM20 20l-4.8-4.8" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  x: <path d="M6 6l12 12M18 6 6 18" />,
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  back: <path d="M14.5 5.5 8 12l6.5 6.5" />,
+  copy: <path d="M9 9h10v10H9zM15 9V5H5v10h4" />,
+  point: <path d="m5 4 5.9 14.7 2.1-6.5 6.5-2.1L5 4Z" />,
+  form: <path d="M5 4h14v16H5zM8.5 9h7M8.5 13h7M8.5 16.5h3" />,
+  link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
+  send: <path d="M20 4 4 10.5l6 2.5 2.5 6L20 4Z" />,
+  out: <path d="M14 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8M10 12h10M17 8.5l3.5 3.5-3.5 3.5" />,
+};
+export type IconName = keyof typeof I;
+export const Icon = ({ name, size = 20 }: { name: string; size?: number }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{I[name]}</svg>
+);
+
+export const Face = ({ color, size = 40 }: { color: string; size?: number }) => (
+  // faceSvg only accepts a checked #rrggbb colour, so this markup is fixed.
+  <span className="facebox" style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: faceSvg(color) }} />
+);
+export const Faces = ({ bots, size = 32 }: { bots: Bot[]; size?: number }) => (
+  <span className="faces">{bots.slice(0, 4).map((b) => <Face key={b.id} color={b.color} size={size} />)}</span>
+);
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon?: string; look?: 'main' | 'plain' | 'quiet' | 'danger' };
+export const Button = ({ icon, look = 'plain', children, className = '', ...p }: ButtonProps) => (
+  <button type="button" className={`btn ${look} ${children ? '' : 'only'} ${className}`} {...p}>{icon && <Icon name={icon} size={18} />}{children}</button>
+);
+
+export const Field = ({ label, hint, children }: { label: string; hint?: ReactNode; children: (id: string) => ReactNode }) => {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {hint && <p className="hint">{hint}</p>}
+      {children(id)}
+    </div>
+  );
+};
+interface TextProps { label: string; hint?: ReactNode; value: string; set: (v: string) => void; rows?: number; placeholder?: string; type?: string; max?: number; list?: string }
+export const Text = ({ label, hint, value, set, rows, ...rest }: TextProps) => {
+  const { max, ...p } = rest;
+  return (
+    <Field label={label} hint={hint}>
+      {(id) => rows ? <Area id={id} rows={rows} value={value} maxLength={max} placeholder={p.placeholder} onChange={(e) => set(e.target.value)} /> : <input id={id} value={value} maxLength={max} onChange={(e) => set(e.target.value)} autoComplete="off" {...p} />}
+    </Field>
+  );
+};
+/** A text box that grows with its text. */
+export const Area = ({ rows = 3, ...p }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(520, el.scrollHeight + 3)}px`;
+  }, [p.value]);
+  return <textarea ref={ref} rows={rows} {...p} />;
+};
+export const Switch = ({ label, hint, on, set }: { label: string; hint?: string; on: boolean; set: (v: boolean) => void }) => {
+  const id = useId();
+  return (
+    <div className="switch">
+      <div><label htmlFor={id}>{label}</label>{hint && <p className="hint">{hint}</p>}</div>
+      <button id={id} type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => set(!on)}><i /></button>
+    </div>
+  );
+};
+export const Choice = <T extends string>({ label, hint, value, set, options }: { label: string; hint?: string; value: T; set: (v: T) => void; options: [T, string][] }) => (
+  <fieldset className="choice">
+    <legend>{label}</legend>
+    {hint && <p className="hint">{hint}</p>}
+    <div>{options.map(([v, l]) => <button key={v} type="button" aria-pressed={v === value} onClick={() => set(v)}>{l}</button>)}</div>
+  </fieldset>
+);
+export const Empty = ({ title, children, color = '#c6de41' }: { title: string; children?: ReactNode; color?: string }) => (
+  <div className="empty"><Face color={color} size={72} /><h2>{title}</h2><div>{children}</div></div>
+);
+
+const inlines = (parts: Inline[]) => parts.map((p, i) =>
+  p.t === 'bold' ? <strong key={i}>{p.v}</strong> : p.t === 'code' ? <code key={i}>{p.v}</code> : p.t === 'link' ? <a key={i} href={p.href} target="_blank" rel="noopener noreferrer">{p.v}</a> : p.v);
+export const Rich = ({ text }: { text: string }) => (
+  <div className="rich">{rich(text).map((b, i) => 'items' in b
+    ? b.t === 'ol' ? <ol key={i}>{b.items.map((x, j) => <li key={j}>{inlines(x)}</li>)}</ol> : <ul key={i}>{b.items.map((x, j) => <li key={j}>{inlines(x)}</li>)}</ul>
+    : b.t === 'pre' ? <pre key={i}>{b.v}</pre> : <p key={i} className={b.t === 'h' ? 'head' : ''}>{inlines(b.in)}</p>)}</div>
+);
+
+/** Two presses to delete, so one slip costs nothing. */
+export const Delete = ({ what, run }: { what: string; run: () => void }) => {
+  const [sure, setSure] = useState(false);
+  useEffect(() => {
+    if (!sure) return;
+    const t = setTimeout(() => setSure(false), 4000);
+    return () => clearTimeout(t);
+  }, [sure]);
+  return <Button look="danger" onClick={() => (sure ? run() : setSure(true))}>{sure ? `Press again to delete` : `Delete ${what}`}</Button>;
+};
+
+/** Holds an editable copy, and says whether it differs from what is saved. */
+export const useDraft = <T extends object>(saved: T, key: string) => {
+  const [draft, setDraft] = useState(saved);
+  useEffect(() => setDraft(saved), [key]);
+  const set = <K extends keyof T>(k: K) => (v: T[K]) => setDraft((d) => ({ ...d, [k]: v }));
+  return { draft, set, setDraft, changed: JSON.stringify(draft) !== JSON.stringify(saved) };
+};

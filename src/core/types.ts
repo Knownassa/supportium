@@ -1,0 +1,199 @@
+// Everything Supportium stores is one of these plain JSON shapes.
+
+export type Id = string;
+
+/** How far a bot may go when the knowledge base has no answer. */
+export type Beyond = 'never' | 'careful';
+
+export interface Bot {
+  id: Id;
+  name: string;
+  /** One line: what this bot is for. Groups route by it. */
+  role: string;
+  instructions: string;
+  color: string;
+  welcome: string;
+  quickReplies: string[];
+  beyond: Beyond;
+  /** May point at things on the page with the second cursor. */
+  guide: boolean;
+  /** Skill ids this bot can use. Empty means every skill. */
+  skillIds: Id[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Group {
+  id: Id;
+  name: string;
+  /** The bot that greets the visitor and passes work on. */
+  leadId: Id;
+  memberIds: Id[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WalkStep {
+  /** Visible label of the thing to point at, a CSS selector, or a page ref such as e12. */
+  target: string;
+  /** The comment left next to it. */
+  say: string;
+}
+
+export interface FormField {
+  name: string;
+  label: string;
+  type: 'text' | 'email' | 'number' | 'long';
+  required: boolean;
+}
+
+export interface SkillAction {
+  method: 'GET' | 'POST';
+  /** May contain {param} placeholders. */
+  url: string;
+  params: { name: string; about: string }[];
+  /** Ask the visitor before it runs. */
+  confirm: boolean;
+}
+
+export interface Skill {
+  id: Id;
+  name: string;
+  /** When a bot should reach for it. */
+  when: string;
+  /** What to do, written the way you would brief a new teammate. */
+  steps: string;
+  walkthrough: WalkStep[];
+  form: FormField[];
+  action: SkillAction | null;
+  on: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Article {
+  id: Id;
+  title: string;
+  body: string;
+  url: string;
+  source: 'written' | 'imported' | 'learned';
+  live: boolean;
+  /** Times a bot has answered from it. */
+  used: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** What an answer rested on. */
+export type Basis =
+  | 'knowledge' // an article
+  | 'skill' // a skill the owner wrote
+  | 'page' // what was on the visitor's page
+  | 'general' // the model's own general knowledge
+  | 'none' // nothing: the bot could not answer
+  | 'chat'; // greetings and small talk
+
+export interface Pin {
+  label: string;
+  role: string;
+}
+
+export interface GuideCard {
+  goal: string;
+  steps: WalkStep[];
+  /** Begin at once. Otherwise the visitor gets a "Show me" button. */
+  start: boolean;
+  state: 'offered' | 'done';
+}
+
+export interface Message {
+  id: Id;
+  from: 'visitor' | 'bot' | 'person' | 'note';
+  botId?: Id;
+  text: string;
+  at: string;
+  basis?: Basis;
+  sources?: { id: Id; title: string; url: string }[];
+  /** Something the visitor pointed at when they asked. */
+  pin?: Pin;
+  guide?: GuideCard;
+  form?: { skillId: Id; name: string; fields: FormField[]; sent: boolean };
+  confirm?: { skillId: Id; name: string; input: Record<string, string>; state: 'asking' | 'yes' | 'no' };
+  /** Written by an AI model, so it counts toward the daily limit. */
+  ai?: boolean;
+  helped?: boolean;
+  suggestionId?: Id;
+}
+
+export interface Conversation {
+  id: Id;
+  /** The bot or group the visitor opened. */
+  door: Id;
+  /** The bot answering now. */
+  botId: Id;
+  token: string;
+  visitor: string;
+  status: 'bot' | 'waiting' | 'person' | 'solved';
+  page: string;
+  messages: Message[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Suggestion {
+  id: Id;
+  /** answer: solved without the knowledge base. gap: nobody had the answer. */
+  kind: 'answer' | 'gap';
+  question: string;
+  title: string;
+  body: string;
+  basis: Basis | 'person';
+  botId: Id;
+  /** Times visitors asked this. */
+  asked: number;
+  /** Visitors who said it solved their problem, minus those who said it did not. */
+  confirmed: number;
+  conversationIds: Id[];
+  status: 'open' | 'added' | 'dismissed';
+  articleId?: Id;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Settings {
+  id: 'settings';
+  company: string;
+  /** A few lines every bot should know about the business. */
+  about: string;
+  /** Websites allowed to show the chat. */
+  origins: string[];
+  theme: 'auto' | 'light' | 'dark';
+  provider: { kind: 'none' | 'anthropic' | 'openai'; baseUrl: string; model: string; hasKey: boolean };
+  /** Most AI replies in one day. Protects the owner's bill. */
+  dailyLimit: number;
+}
+
+export interface PageItem {
+  ref: string;
+  role: string;
+  label: string;
+}
+
+/** What the widget reports about the page. Labels only: never what a visitor typed. */
+export interface PageMap {
+  title: string;
+  path: string;
+  headings: string[];
+  items: PageItem[];
+}
+
+export interface Tables {
+  bots: Bot;
+  groups: Group;
+  skills: Skill;
+  articles: Article;
+  conversations: Conversation;
+  suggestions: Suggestion;
+  settings: Settings;
+}
+export type Table = keyof Tables;

@@ -1,0 +1,13 @@
+services:
+  supportium:
+    build: .
+    ports:
+      - "4100:4100"
+    environment:
+      SUPPORTIUM_SECRET: ${SUPPORTIUM_SECRET:-}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+    volumes:
+      - supportium:/data
+    restart: unless-stopped
+volumes:
+  supportium:

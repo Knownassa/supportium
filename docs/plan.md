@@ -1,0 +1,33 @@
+# Plan
+
+The goal is a support bot that is simple to start and strong enough to keep: one small app, one database file, one line on your website.
+
+## Works in 0.1
+
+- Single bots and groups that pass questions on
+- Knowledge base with articles, web page import and text files, searched before every answer
+- Skills with walkthroughs, forms and calls to an address of yours
+- The second cursor with comments, and pointing at something on the page to ask about it
+- Drafts for the knowledge base from solved questions, from unanswered questions and from your own replies
+- Inbox with replies from a person
+- Anthropic and OpenAI-style providers, a daily limit, and a mode without any model
+- Chat labels in English and Bangla
+
+## Not tested yet
+
+- Real AI providers. The provider code is tested against stand-ins that answer the way the real ones do
+- Real browsers. The chat, guide and dashboard are tested in a simulated page
+- The Docker image
+- Screen readers
+- The Bangla labels, which need a native speaker's review
+
+## Planned
+
+1. Email or Slack notice when a visitor waits for a person
+2. More than one person on the team, each with their own sign-in
+3. PDF and Word files in the knowledge base
+4. Search by meaning beside search by words
+5. Whole-site import that keeps itself up to date
+6. Answers that appear while they are being written
+7. More languages for the chat labels
+8. PostgreSQL for larger sites

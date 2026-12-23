@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { assertPublic, htmlToText } from '../src/server/web.ts';
+
+const dir = mkdtempSync(join(tmpdir(), 'supportium-'));
+const port = 20000 + Math.floor(Math.random() * 20000);
+const at = `http://localhost:${port}`;
+let child: ChildProcess;
+let ai: Server;
+let aiAt = '';
+let code = '';
+let cookie = '';
+const heard: { path: string; auth: string; body: any }[] = [];
+
+before(async () => {
+  // Stands in for an AI provider, in both formats: first a search, then the answer.
+  ai = createServer(async (req, res) => {
+    let raw = '';
+    for await (const c of req) raw += c;
+    const body = JSON.parse(raw || '{}');
+    heard.push({ path: req.url!, auth: String(req.headers.authorization ?? req.headers['x-api-key'] ?? ''), body });
+    const first = !JSON.stringify(body.messages ?? []).includes('tool_result') && !(body.messages ?? []).some((m: any) => m.role === 'tool');
+    const name = first ? 'search_knowledge' : 'answer';
+    const input = first ? { query: 'paper' } : { text: 'Matte hides fingerprints.', based_on: 'knowledge', article_ids: ['art_paper'] };
+    res.setHeader('content-type', 'application/json');
+    if (req.url!.includes('/v1/messages'))
+      return res.end(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'x', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'tool_use', id: `t${heard.length}`, name, input }] }));
+    res.end(JSON.stringify({ choices: [{ message: { content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name, arguments: JSON.stringify(input) } }] } }] }));
+  }).listen(0);
+  await new Promise((ok) => ai.once('listening', ok));
+  aiAt = `http://localhost:${(ai.address() as AddressInfo).port}`;
+  child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server/index.ts'], { env: { PATH: process.env.PATH, PORT: String(port), DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'inherit'] });
+  code = await new Promise<string>((ok, no) => {
+    let out = '';
+    child.stdout!.on('data', (d) => {
+      out += d;
+      const m = out.match(/setup=(\w+)/);
+      if (m) ok(m[1]);
+    });
+    child.once('exit', () => no(new Error(`server stopped: ${out}`)));
+  });
+});
+after(() => {
+  child.kill();
+  ai.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const send = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+  const res = await fetch(at + path, { method, headers: { ...(body !== undefined && { 'content-type': 'application/json' }), cookie, ...headers }, ...(body !== undefined && { body: JSON.stringify(body) }) });
+  return { status: res.status, headers: res.headers, body: (await res.json().catch(() => ({}))) as any };
+};
+
+test('only the person with the setup code can become the owner, once', async () => {
+  assert.equal((await send('GET', '/api/owner/state')).status, 401);
+  assert.equal((await send('POST', '/api/auth/setup', { code: 'guess', password: 'long enough 1' })).status, 403);
+  assert.equal((await send('POST', '/api/auth/setup', { code, password: 'short' })).status, 400);
+  const ok = await send('POST', '/api/auth/setup', { code, password: 'long enough 1', example: true });
+  assert.equal(ok.status, 200);
+  cookie = ok.headers.get('set-cookie')!.split(';')[0];
+  assert.match(ok.headers.get('set-cookie')!, /HttpOnly; SameSite=Lax/);
+  assert.equal((await send('POST', '/api/auth/setup', { code, password: 'long enough 2' })).status, 409);
+  assert.equal((await send('GET', '/api/owner/state')).body.bots.length, 3);
+});
+
+test('other websites are turned away until the owner allows them, and never reach the owner side', async () => {
+  const origin = 'https://nouka.example';
+  assert.equal((await send('GET', '/api/door/grp_front', undefined, { origin })).status, 403);
+  const { settings } = (await send('GET', '/api/owner/state')).body;
+  assert.equal((await send('PUT', '/api/owner/settings', { ...settings, origins: ['nouka.example/shop'] })).status, 200);
+  const ok = await send('GET', '/api/door/grp_front', undefined, { origin });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('access-control-allow-origin'), origin);
+  assert.equal((await send('GET', '/api/owner/state', undefined, { origin })).status, 403);
+  const form = await fetch(`${at}/api/owner/bots`, { method: 'POST', headers: { cookie, 'content-type': 'text/plain' }, body: '{}' });
+  assert.equal(form.status, 415);
+});
+
+for (const kind of ['openai', 'anthropic'] as const)
+  test(`a ${kind} model runs the tool loop, and its key is stored encrypted`, async () => {
+    heard.length = 0;
+    const { settings } = (await send('GET', '/api/owner/state')).body;
+    const saved = await send('PUT', '/api/owner/settings', { ...settings, key: `secret-${kind}`, provider: { kind, baseUrl: aiAt, model: 'any' } });
+    assert.equal(saved.body.provider.hasKey, true);
+    assert.ok(!JSON.stringify(saved.body).includes('secret-'));
+    assert.ok(!readFileSync(join(dir, 'supportium.sqlite')).includes(`secret-${kind}`));
+    const chat = (await send('POST', '/api/chat', { door: 'bot_nila' })).body;
+    const r = await send('POST', `/api/chat/${chat.conversation.id}/message`, { text: 'Which paper for a frame?' }, { 'x-supportium-chat': chat.token });
+    assert.equal(r.body.messages.at(-1).text, 'Matte hides fingerprints.');
+    assert.equal(r.body.messages.at(-1).sources[0].id, 'art_paper');
+    assert.equal(heard.length, 2);
+    assert.match(heard[0].auth, new RegExp(`secret-${kind}`));
+  });
+
+test('private addresses cannot be imported', async () => {
+  for (const u of ['http://127.0.0.1/', 'http://169.254.169.254/latest', 'http://[::1]/', 'http://10.1.2.3', 'file:///etc/passwd', 'http://localhost:1/']) await assert.rejects(assertPublic(u));
+  const r = await send('POST', '/api/owner/articles/import', { url: `http://localhost:${port}/` });
+  assert.equal(r.status, 400);
+});
+
+test('web pages become readable text', () => {
+  const { title, body } = htmlToText('<html><title>Help &amp; more</title><body><nav>Menu</nav><main><h1>Returns</h1><p>Send it <b>back</b> in 30 days.</p><ul><li>Box</li><li>Label</li></ul><script>x()</script></main></body></html>');
+  assert.equal(title, 'Help & more');
+  assert.equal(body, '## Returns\n\nSend it back in 30 days.\n\n- Box\n- Label');
+});
+
+test('files outside the build folder are never served', async () => {
+  const res = await fetch(`${at}/..%2f..%2fdata%2fsecret.key`);
+  assert.ok(!(await res.text()).match(/^[0-9a-f]{64}$/));
+});

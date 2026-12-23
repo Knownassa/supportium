@@ -1,0 +1,26 @@
+# Security
+
+## Report a problem
+
+Please report it privately, through **Report a vulnerability** on the repository's Security tab, and not in a public issue.
+
+## Before you go public
+
+- Serve Supportium over HTTPS, behind a proxy such as Caddy or nginx. Set `TRUST_PROXY=1` only when such a proxy is in front of it.
+- Set `SUPPORTIUM_SECRET` to a long random value, and keep a copy. It encrypts your provider key. Without it, Supportium makes a `secret.key` file in the data folder.
+- Back up the data folder. It holds your articles and your visitors' chats.
+- Set a daily limit in Settings, and a spending limit with your provider.
+
+## What is in place
+
+- A setup code in the server's terminal, so a stranger cannot claim a new install
+- Passwords stored with scrypt, sessions stored as hashes, and an HttpOnly cookie
+- A list of websites that may show the chat, and limits on how often anyone can write
+- Provider keys encrypted at rest, and dropped when the provider's address changes
+- Web page import that refuses private network addresses
+- Visitor messages, articles and page text go to the model as content, and a bot has no tool that can change your settings or articles
+
+## What to know
+
+- A model can be wrong, and a visitor can try to talk it into something. Do not give a skill an address that can do harm without its own checks.
+- With a model connected, questions, matching articles and page labels are sent to that provider.

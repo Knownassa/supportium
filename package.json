@@ -1,0 +1,44 @@
+{
+  "name": "supportium",
+  "version": "0.1.0",
+  "description": "Open source support bots that answer from your knowledge base, show visitors around your site with a second cursor, and tell you what to write down next.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "keywords": [
+    "support",
+    "chatbot",
+    "ai-agent",
+    "knowledge-base",
+    "self-hosted",
+    "open-source"
+  ],
+  "scripts": {
+    "dev": "node --disable-warning=ExperimentalWarning scripts/dev.ts",
+    "build": "tsc --noEmit && vite build && vite build --config vite.widget.config.ts",
+    "build:demo": "node --disable-warning=ExperimentalWarning scripts/build-demo.ts",
+    "start": "node --disable-warning=ExperimentalWarning src/server/index.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/core.test.ts tests/server.test.ts",
+    "test:page": "npm run build:demo && node --disable-warning=ExperimentalWarning --test tests/page.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "jsdom": "^31.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
