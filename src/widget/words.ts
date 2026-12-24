@@ -13,7 +13,7 @@ const en = {
   recording: (n: string) => `Recording “${n}”`, recordStart: 'Press the things a visitor should press, in order. Your website works as usual.', recordMore: 'Go on, or press Next to write the comments.',
   recordWords: 'This is what the cursor will say at each stop. Change it as you like.', recordSave: 'Save', recordStop: 'Stop without saving', recorded: 'Saved to the skill. You can close this page.',
   ticket: 'Your ticket', name: 'Your name', email: 'Email', need: 'What do you need?', makeTicket: 'Make a ticket', badEmail: 'That email does not look right.', waitingShort: 'Waiting', isSolved: 'Solved',
-  until: (d: Date) => `Open until ${d.toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' })} without a message`,
+  until: (d: Date) => `Open until ${d.toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' })}`,
   withWho: (n: string) => `With ${n}`, writing: (n: string) => `${n} is writing`, undo: 'Undo', pressIt: (t: string) => `Press “${t}”.`, fillIn: (t: string) => `Fill in “${t}”.`,
   attach: 'Add a file', shot: 'Take a screenshot', shotHint: 'Drag over the part you mean', shotAll: 'Use all of it', cancel: 'Cancel', voice: 'Record a voice message', voiceSend: 'Send the voice message', voiceStop: 'Throw it away',
   checking: 'Checking it', checked: 'Checked', remove: 'Remove', dropHere: 'Drop it here', tooLarge: 'This file is too large. The most is 10 MB.', tooMany: 'Five files is the most for one message.', picture: 'Picture',

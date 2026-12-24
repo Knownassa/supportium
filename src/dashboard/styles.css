@@ -214,7 +214,7 @@ aside section .btn{margin-top:12px}aside dl{display:grid}aside dd+dt{margin-top:
 .glide.glides::before{transition:transform .34s var(--go),height .34s var(--go)}
 .glide .line[aria-current],.glide .line[aria-current]:hover,.glide .artrow[aria-current=true]{background:none}
 .line,.artrow{transition:background .16s}.line>.facebox,.line>.faces,.line>.avatar,.line>.sq{transition:transform .3s var(--spring)}.line:hover>.facebox,.line:hover>.faces,.line:hover>.avatar,.line:hover>.sq{transform:scale(1.07) rotate(-3deg)}.line:active>.facebox,.line:active>.faces,.line:active>.avatar{transform:scale(.94)}
-.artrow b{transition:transform .24s var(--go)}.artrow:hover b,.artrow[aria-current=true] b{transform:translateX(3px)}
+.artrow b{transition:transform .24s var(--go)}.artrow:hover b{transform:translateX(3px)}
 .btn,.tabs button,.rfoot button,.facts button,.tiles button,.choice button,.pill,.sendit,.slip,.picked{transition:transform .16s var(--go),background .16s,border-color .16s,color .16s,box-shadow .16s}
 .btn:active:enabled,.tabs button:active,.rfoot button:active,.facts button:active,.tiles button:active:enabled,.choice button:active,.pill:active,.slip:active{transform:scale(.965)}
 .sendit:enabled:hover{transform:rotate(-8deg) scale(1.05)}.sendit:enabled:active{transform:translate(4px,-4px) scale(.92)}
@@ -333,4 +333,8 @@ dl.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));g
 .room.open .talk>header:has(.state.waiting,.state.person,.state.bot) .wide{display:none}
 @media(min-width:1560px){.room.open .talk>header:has(.state.waiting,.state.person,.state.bot) .btn.wide{display:inline-flex}.room.open .talk>header:has(.state.waiting,.state.person,.state.bot) span.wide{display:contents}}
 .desk .choice>.swatches button::after,.anycolor::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px light-dark(rgba(7,28,33,.16),rgba(234,244,241,.34));pointer-events:none}
-@media(max-width:760px){.writeline:has(.mode){flex-wrap:wrap}.writeline .mode{flex:1 0 100%}.writeline .mode button{flex:1}.opens{flex-wrap:wrap}.idea{padding:14px}}
+@media(max-width:760px){.opens{flex-wrap:wrap}.idea{padding:14px}}
+.writeline:has(.mode){flex-wrap:wrap;align-items:center}.desk .writeline:has(.mode) textarea{order:-1;flex:1 0 100%;padding:10px 14px 4px}.writeline .mode{margin-right:auto}
+.desk .form>pre,.desk .form>.row+pre{margin:14px 0 0;padding:15px 17px;border-radius:16px 16px 5px 16px;background:#071c21;color:#e2f0b0;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:inset 0 0 0 1px var(--line)}
+.people li:not(.open){flex-wrap:wrap;column-gap:14px;row-gap:2px}.people li:not(.open)>span:nth-child(2){flex:1 1 240px}
+.any input{overflow:hidden;border-radius:12px 12px 5px 12px}.any input::-webkit-color-swatch-wrapper{padding:0}.any input::-webkit-color-swatch{border:0;border-radius:12px 12px 5px 12px}.any input::-moz-color-swatch{border:0}
