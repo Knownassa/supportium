@@ -17,4 +17,5 @@ RUN mkdir /data && chown node /data
 USER node
 VOLUME /data
 EXPOSE 4100
+HEALTHCHECK --interval=30s --timeout=4s --start-interval=1s --start-period=20s CMD ["node", "-e", "fetch(`http://localhost:${process.env.PORT || 4100}/api/health`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["npm", "start"]

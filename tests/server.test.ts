@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { assertPublic, htmlToText, privateIp } from '../src/server/web.ts';
+import { assertPublic, htmlToText, noticeBody, privateIp } from '../src/server/web.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'supportium-'));
 const port = 20000 + Math.floor(Math.random() * 20000);
@@ -35,7 +35,10 @@ before(async () => {
   }).listen(0);
   await new Promise((ok) => ai.once('listening', ok));
   aiAt = `http://localhost:${(ai.address() as AddressInfo).port}`;
-  child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server/index.ts'], { env: { PATH: process.env.PATH, PORT: String(port), DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'inherit'] });
+  await start({ PATH: process.env.PATH, PORT: String(port), DATA_DIR: dir });
+});
+const start = async (env: Record<string, string | undefined>) => {
+  child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server/index.ts'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
   code = await new Promise<string>((ok, no) => {
     let out = '';
     child.stdout!.on('data', (d) => {
@@ -45,7 +48,7 @@ before(async () => {
     });
     child.once('exit', () => no(new Error(`server stopped: ${out}`)));
   });
-});
+};
 after(() => {
   child.kill();
   ai.close();
@@ -114,4 +117,52 @@ test('web pages become readable text', () => {
 test('files outside the build folder are never served', async () => {
   const res = await fetch(`${at}/..%2f..%2fdata%2fsecret.key`);
   assert.ok(!(await res.text()).match(/^[0-9a-f]{64}$/));
+});
+
+test('a notice goes out when a visitor waits, and its address is stored encrypted', async () => {
+  heard.length = 0;
+  const { settings } = (await send('GET', '/api/owner/state')).body;
+  const saved = await send('PUT', '/api/owner/settings', { ...settings, notifyAddress: `${aiAt}/hook-secret`, notify: { on: true, link: `${at}/` } });
+  assert.equal(saved.body.notify.on, true);
+  assert.ok(!JSON.stringify(saved.body).includes('hook-secret'));
+  assert.ok(!readFileSync(join(dir, 'supportium.sqlite')).includes('hook-secret'));
+  assert.equal((await send('POST', '/api/owner/settings/notice', {})).status, 200);
+  const chat = (await send('POST', '/api/chat', { door: 'bot_nila' })).body;
+  await send('POST', `/api/chat/${chat.conversation.id}/person`, {}, { 'x-supportium-chat': chat.token });
+  for (let i = 0; i < 40 && heard.length < 2; i++) await new Promise((r) => setTimeout(r, 25));
+  assert.deepEqual(heard.map((x) => [x.path, x.body.event]), [['/hook-secret', 'test'], ['/hook-secret', 'waiting']]);
+  assert.match(heard[1].body.link, /#inbox\/con_/);
+  // Switching it off throws the address away.
+  await send('PUT', '/api/owner/settings', { ...saved.body, notify: { on: false } });
+  assert.equal((await send('POST', '/api/owner/settings/notice', {})).status, 400);
+  assert.deepEqual(noticeBody('https://discord.com/api/webhooks/1/x', { event: 'test', text: '@everyone' }), { content: '@everyone', allowed_mentions: { parse: [] } });
+  assert.deepEqual(noticeBody('https://hooks.slack.com/services/x', { event: 'test', text: '<!channel>' }), { text: '&lt;!channel&gt;' });
+});
+
+test('changing the password needs the old one, and signs every other device out', async () => {
+  const here = cookie;
+  const other = (await send('POST', '/api/auth/login', { password: 'long enough 1' }, { cookie: '' })).headers.get('set-cookie')!.split(';')[0];
+  assert.equal((await send('POST', '/api/auth/password', { now: 'long enough 1', password: 'another long one' }, { cookie: '' })).status, 401);
+  assert.equal((await send('POST', '/api/auth/password', { now: 'wrong', password: 'another long one' })).status, 403);
+  const ok = await send('POST', '/api/auth/password', { now: 'long enough 1', password: 'another long one' });
+  assert.equal(ok.status, 200);
+  cookie = ok.headers.get('set-cookie')!.split(';')[0];
+  for (const old of [here, other]) assert.equal((await send('GET', '/api/owner/state', undefined, { cookie: old })).status, 401);
+  assert.equal((await send('GET', '/api/owner/state')).status, 200);
+});
+
+test('an owner who is locked out can reset the password on the server, and keeps everything', async () => {
+  const env = { PATH: process.env.PATH, PORT: String(port), DATA_DIR: dir };
+  child.kill();
+  await new Promise((ok) => child.once('exit', ok));
+  const done = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server/reset.ts'], { env, encoding: 'utf8' });
+  assert.equal(done.status, 0, done.stderr);
+  await start(env);
+  assert.deepEqual((await send('GET', '/api/auth/me')).body, { ready: false, signedIn: false, kept: true });
+  const ok = await send('POST', '/api/auth/setup', { code, password: 'a third password', example: true });
+  assert.equal(ok.status, 200);
+  cookie = ok.headers.get('set-cookie')!.split(';')[0];
+  const { bots, settings } = (await send('GET', '/api/owner/state')).body;
+  assert.equal(bots.length, 3);
+  assert.equal(settings.provider.kind, 'anthropic', 'the settings are the same as before');
 });

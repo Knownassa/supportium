@@ -3,7 +3,7 @@
 
 import type { WalkStep } from '../core/types.ts';
 import { h, svg, ICONS } from './dom.ts';
-import { find } from './page.ts';
+import { find, problemOf } from './page.ts';
 import type { Words } from './words.ts';
 
 const ARROW = '<svg viewBox="0 0 28 30" width="28" height="30"><path d="M3.2 2.6 24 12.1c1.4.6 1.3 2.6-.1 3.1l-8 2.6c-.5.2-.9.5-1.1 1l-3.4 7.7c-.6 1.4-2.6 1.2-3-.2L1.1 4.7c-.4-1.4.9-2.7 2.1-2.1Z" fill="var(--c)" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>';
@@ -31,6 +31,9 @@ export class Guide {
   private words: Words;
   private save: (s: GuideState | null) => void;
   private end: (finished: boolean) => void = () => {};
+  /** Called when the visitor leaves a stop that never showed up. */
+  private missed: (index: number) => void = () => {};
+  private lost = false;
 
   constructor(root: ShadowRoot, scope: Element, words: Words, save: (s: GuideState | null) => void) {
     this.scope = scope;
@@ -45,9 +48,10 @@ export class Guide {
     return !!this.state;
   }
 
-  start(state: GuideState, who: { name: string; color: string; ink: string }, from: { x: number; y: number }, end: (finished: boolean) => void) {
+  start(state: GuideState, who: { name: string; color: string; ink: string }, from: { x: number; y: number }, end: (finished: boolean) => void, missed: (index: number) => void = () => {}) {
     this.stop(false, true);
     this.end = end;
+    this.missed = missed;
     this.layer.style.setProperty('--c', who.color);
     this.layer.style.setProperty('--on', who.ink);
     this.cursor.querySelector('.tag')!.textContent = who.name;
@@ -62,6 +66,8 @@ export class Guide {
 
   stop(finished: boolean, silent = false) {
     if (!this.state) return;
+    if (this.lost && !silent) this.missed(this.state.index);
+    this.lost = false;
     this.state = null;
     this.target = null;
     this.save(null);
@@ -84,7 +90,12 @@ export class Guide {
     this.ring.classList.remove('in');
   }
 
-  private move = (by: number) => this.state && this.go({ ...this.state, index: Math.max(0, this.state.index + by) });
+  private move = (by: number) => {
+    if (!this.state) return;
+    if (this.lost && by > 0) this.missed(this.state.index);
+    this.lost = false;
+    this.go({ ...this.state, index: Math.max(0, this.state.index + by) });
+  };
 
   private key = (e: KeyboardEvent) => {
     if (e.key === 'Escape') this.stop(false);
@@ -98,13 +109,19 @@ export class Guide {
     setTimeout(() => this.state === now && this.move(1), 280);
   };
   private changed = (e: Event) => {
-    if (this.target && e.composedPath().includes(this.target) && this.target.matches('select')) this.move(1);
+    if (!this.target || !e.composedPath().includes(this.target)) return;
+    if (this.target.matches('select')) return void this.move(1);
+    // A field that is filled in well is done. Pressing Next at the same moment counts once.
+    if (!this.target.matches('input:not([type=checkbox],[type=radio]),textarea') || !(this.target as HTMLInputElement).value.trim() || problemOf(this.target)) return;
+    const now = this.state;
+    setTimeout(() => this.state === now && this.move(1), 280);
   };
 
   private write(lost: boolean) {
     const { state, words: w } = this;
     if (!state) return;
     const step = state.steps[state.index];
+    this.lost = lost;
     const last = state.index === state.steps.length - 1;
     const label = step.target.replace(/^e\d+\|/, '');
     this.note.replaceChildren(

@@ -2,13 +2,16 @@
 // about HTTP servers or databases, so the same code runs in Node and in a browser tab.
 
 import { groupBots, runAgent, team, type Outcome, type TurnInput } from './agent.ts';
+import { briefOf } from './brief.ts';
 import { runBuiltin } from './builtin.ts';
-import { addToKnowledge, closeTaught, confirmLearned, learn, needsLearning } from './learning.ts';
-import { ModelError, type Model } from './model.ts';
+import { addToKnowledge, closeTaught, confirmLearned, keepAsSkill, learn, needsLearning } from './learning.ts';
+import { lines } from './lines.ts';
+import { ModelError, STOP, type Model } from './model.ts';
+import { has, isOwn, OWN } from './own.ts';
 import { parseSkill, printSkill } from './skillfile.ts';
 import { newId, newToken, type Store } from './store.ts';
 import { clip } from './text.ts';
-import type { Article, Basis, Bot, Conversation, Group, Message, PageMap, Settings, Skill, Suggestion } from './types.ts';
+import { PROBLEMS, type Article, type Basis, type Bot, type Conversation, type Group, type Message, type PageMap, type Pin, type Settings, type Skill, type Suggestion, type WalkStep } from './types.ts';
 
 export interface Host {
   store: Store;
@@ -20,9 +23,21 @@ export interface Host {
   callAction?(skill: Skill, input: Record<string, string>): Promise<string>;
   /** Saves the provider key somewhere the API never reads back. */
   saveKey?(key: string): void;
+  /** Keeps the address for notices somewhere the API never reads back. Empty removes it. */
+  saveNotify?(address: string): void;
+  /** Sends a notice to that address. */
+  notify?(notice: Notice): Promise<void>;
   listModels?(settings: Settings): Promise<string[]>;
   now?(): string;
   log?(message: string): void;
+}
+
+/** Something the owner should hear about while the dashboard is closed. */
+export interface Notice {
+  text: string;
+  event: 'waiting' | 'test';
+  visitor?: string;
+  link?: string;
 }
 
 export interface Request {
@@ -55,6 +70,9 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'auto',
   provider: { kind: 'none', baseUrl: '', model: '', hasKey: false },
   dailyLimit: 300,
+  own: {},
+  notify: { on: false, link: '' },
+  keepDays: 0,
 };
 
 const text = (v: unknown, max: number, name: string, required = false) => {
@@ -68,17 +86,31 @@ const text = (v: unknown, max: number, name: string, required = false) => {
 const list = <T>(v: unknown, max: number, each: (x: any) => T): T[] => (Array.isArray(v) ? v.slice(0, max).map(each) : []);
 const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {});
 
+const short = (x: unknown, n: number) => clip(String(x ?? '').replace(/\s+/g, ' ').trim(), n);
+const cleanPin = (v: unknown): Pin | undefined => {
+  const p = obj(v);
+  const pin = { label: short(p.label, 80), role: short(p.role, 20) };
+  return pin.label ? { ...pin, ...(p.says && { says: short(p.says, 240) }) } : undefined;
+};
+
 const cleanPage = (v: unknown): PageMap | null => {
   const p = obj(v);
   if (!Array.isArray(p.items)) return null;
-  const s = (x: unknown, n: number) => clip(String(x ?? '').replace(/\s+/g, ' ').trim(), n);
   return {
-    title: s(p.title, 120),
-    path: s(p.path, 200),
-    headings: list(p.headings, 12, (h) => s(h, 80)).filter(Boolean),
-    items: list(p.items, 90, (i) => ({ ref: s(obj(i).ref, 8), role: s(obj(i).role, 20), label: s(obj(i).label, 80) })).filter(
-      (i) => i.ref && i.label,
-    ),
+    title: short(p.title, 120),
+    path: short(p.path, 200),
+    headings: list(p.headings, 12, (h) => short(h, 80)).filter(Boolean),
+    items: list(p.items, 90, (x) => {
+      const i = obj(x);
+      return {
+        ref: short(i.ref, 8),
+        role: short(i.role, 20),
+        label: short(i.label, 80),
+        ...(PROBLEMS.includes(i.problem) && { problem: i.problem }),
+        ...(i.says && { says: short(i.says, 240) }),
+        ...(i.menu === true && { menu: true }),
+      };
+    }).filter((i) => i.ref && i.label),
   };
 };
 
@@ -124,6 +156,8 @@ export const createApp = (host: Host) => {
       welcome: bot.welcome,
       quickReplies: bot.quickReplies,
       guide: (group ? groupBots(store, group) : [bot]).some((b) => b.guide),
+      explain: has(s, 'explain'),
+      stuck: has(s, 'stuck') && bot.guide,
       lead: bot.id,
       bots: (group ? groupBots(store, group) : [bot]).map(face),
     };
@@ -140,6 +174,8 @@ export const createApp = (host: Host) => {
     c.messages.push(message);
     return message;
   };
+  /** The visitor's own language, from what they wrote. */
+  const speak = (c: Conversation) => lines(c.messages.filter((m) => m.from === 'visitor').map((m) => m.text).join(' '));
   const save = (c: Conversation) => store.put('conversations', { ...c, updatedAt: now() });
 
   const act = async (skill: Skill, input: Record<string, string>) => {
@@ -150,6 +186,34 @@ export const createApp = (host: Host) => {
       host.log?.(`Skill "${skill.name}" failed: ${(e as Error).message}`);
       return 'The other system did not answer. Tell the visitor it did not go through.';
     }
+  };
+
+  /** Paths being recorded right now: a code, and the skill it belongs to. */
+  const recording = new Map<string, { skillId: string; until: number }>();
+  const recorder = (code: string) => {
+    const r = recording.get(code);
+    const skill = r && r.until > Date.parse(now()) ? store.get('skills', r.skillId) : undefined;
+    if (!skill) throw new Refuse(410, 'This recording has ended. Start a new one from the skill.');
+    return skill;
+  };
+  const readSteps = (v: unknown): WalkStep[] =>
+    list(v, 12, (w) => ({ target: text(obj(w).target, 200, 'What to point at'), say: text(obj(w).say, 240, 'Comment') })).filter((w) => w.target && w.say);
+
+  /** Someone waits for a person: tell the owner once, wherever they asked to be told. */
+  const waits = (c: Conversation) => {
+    if (c.own || c.status === 'waiting') return;
+    c.status = 'waiting';
+    const s = settings();
+    if (!s.notify?.on || !host.notify) return;
+    const b = has(s, 'brief') ? briefOf(store, c) : null;
+    const link = s.notify.link ? `${s.notify.link}#inbox/${c.id}` : '';
+    const lines = [
+      `${c.visitor} is waiting for a person${s.company ? ` at ${s.company}` : ''}.`,
+      b && `They asked: ${b.asked}`,
+      b?.page && `On the page: ${b.page}`,
+      link,
+    ];
+    host.notify({ event: 'waiting', visitor: c.visitor, text: lines.filter(Boolean).join('\n'), ...(link && { link }) }).catch((e) => host.log?.(`The notice did not go out: ${(e as Error).message}`));
   };
 
   const settle = (c: Conversation, o: Outcome, asked: string, ai: boolean) => {
@@ -183,10 +247,13 @@ export const createApp = (host: Host) => {
         basis: o.basis,
         botId: o.botId,
         conversationId: c.id,
+        // Only a way the bot found by itself. A skill's own walkthrough is known already.
+        ...(o.guide && !o.guide.skillId && has(settings(), 'keep') && { steps: o.guide.steps }),
       });
       message.suggestionId = s.id;
     }
-    if (o.wantsPerson && !c.own) c.status = 'waiting';
+    if (o.brief) c.brief = o.brief;
+    if (o.wantsPerson) waits(c);
   };
 
   const turn = async (c: Conversation, asked: string, page: PageMap | null, pin?: Message['pin']) => {
@@ -217,6 +284,15 @@ export const createApp = (host: Host) => {
 
   const visitor = async (method: string, path: string[], body: Record<string, any>, token?: string) => {
     if (path[0] === 'door' && method === 'GET') return publicDoor(path[1]);
+    if (path[0] === 'record' && path[1]) {
+      const skill = recorder(path[1]);
+      if (method === 'GET') return { name: skill.name };
+      const steps = readSteps(body.walkthrough);
+      if (!steps.length) throw new Refuse(400, 'Press at least one thing first.');
+      recording.delete(path[1]);
+      store.put('skills', { ...skill, walkthrough: steps, lost: [], updatedAt: now() });
+      return { saved: steps.length };
+    }
     if (path[0] !== 'chat') throw new Refuse(404, 'Nothing here.');
     if (path.length === 1 && method === 'POST') {
       const { bot } = door(text(body.door, 60, 'door', true));
@@ -263,16 +339,16 @@ export const createApp = (host: Host) => {
       if (c.messages.length > 400) throw new Refuse(429, 'This chat is very long. Please start a new one.');
       const said = text(body.text, 2000, 'Your message', true);
       const page = cleanPage(body.page);
-      const pin = body.pin ? { label: clip(String(obj(body.pin).label ?? ''), 80), role: clip(String(obj(body.pin).role ?? ''), 20) } : undefined;
+      const pin = cleanPin(body.pin);
       const before = structuredClone(c);
-      say(c, { from: 'visitor', text: said, ...(pin?.label && { pin }) });
+      say(c, { from: 'visitor', text: said, ...(pin && { pin }) });
       if (page?.path) c.page = page.path;
       if (c.status === 'solved') c.status = 'bot';
       save(c);
       // While a person is in charge the bot stays quiet.
       if (c.status === 'person') return;
       const began = c.messages.length;
-      const { o, ai } = await turn(before, said, page, pin?.label ? pin : undefined);
+      const { o, ai } = await turn(before, said, page, pin);
       finish(c, began, (fresh) => settle(fresh, o, said, ai));
       return;
     }
@@ -293,6 +369,20 @@ export const createApp = (host: Host) => {
       if (ai) finish(c, began, (fresh) => settle(fresh, { ...o, draft: undefined }, m.guide!.goal, ai));
       return;
     }
+    if (what === 'lost') {
+      const m = c.messages.find((x) => x.id === body.messageId);
+      const step = m?.guide?.steps[Number(body.index)];
+      const skill = m?.guide?.skillId ? store.get('skills', m.guide.skillId) : undefined;
+      if (c.own || !step || !skill?.walkthrough.some((w) => w.target === step.target) || !has(settings(), 'mend')) return;
+      const lost = skill.lost ?? [];
+      const known = lost.find((l) => l.target === step.target);
+      const page = clip(String(body.page ?? ''), 200);
+      if (known) Object.assign(known, { times: known.times + 1, page, at: now() });
+      else lost.push({ target: step.target, times: 1, page, at: now() });
+      // updatedAt stays, because the owner has not changed anything.
+      store.put('skills', { ...skill, lost });
+      return;
+    }
     if (what === 'helped') {
       const m = c.messages.find((x) => x.id === body.messageId && x.from === 'bot');
       if (!m) throw new Refuse(404, 'That message is not here.');
@@ -306,8 +396,8 @@ export const createApp = (host: Host) => {
     }
     if (what === 'person') {
       if (c.status === 'person' || c.status === 'waiting') return;
-      c.status = 'waiting';
-      say(c, { from: 'note', text: 'A person from the team will reply here' });
+      waits(c);
+      say(c, { from: 'note', text: speak(c).willReply });
       save(c);
       return;
     }
@@ -322,8 +412,8 @@ export const createApp = (host: Host) => {
       });
       m.form.sent = true;
       say(c, { from: 'visitor', text: `**${m.form.name}**\n${lines.filter(Boolean).join('\n')}` });
-      say(c, { from: 'note', text: 'Sent to the team. They will reply here' });
-      c.status = 'waiting';
+      say(c, { from: 'note', text: speak(c).sent });
+      if (c.status !== 'person') waits(c);
       save(c);
       return;
     }
@@ -391,15 +481,15 @@ export const createApp = (host: Host) => {
         confirm: a.confirm !== false,
       };
     }
+    const walkthrough = readSteps(s.walkthrough);
     return {
       id: old?.id ?? newId('skl'),
       name: text(s.name, 60, 'Name', true),
       when: text(s.when, 300, 'When to use it', true),
       steps: text(s.steps, 8000, 'Steps'),
-      walkthrough: list(s.walkthrough, 12, (w) => ({
-        target: text(obj(w).target, 200, 'What to point at'),
-        say: text(obj(w).say, 240, 'Comment'),
-      })).filter((w) => w.target && w.say),
+      walkthrough,
+      // A stop the owner took out or renamed is not lost any more.
+      ...(old?.lost && { lost: old.lost.filter((l) => walkthrough.some((w) => w.target === l.target)) }),
       form: list(s.form, 12, (f) => {
         const label = text(obj(f).label, 80, 'Question');
         return {
@@ -515,6 +605,7 @@ export const createApp = (host: Host) => {
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
           .slice(0, 200)
           .map(row),
+        own: OWN.map((o) => ({ key: o.key, on: has(settings(), o.key) })),
         report: report(),
         aiToday: today().count,
       };
@@ -528,6 +619,11 @@ export const createApp = (host: Host) => {
         if (kind === 'openai' && baseUrl && !/^https:\/\/|^http:\/\/[^/]+/.test(baseUrl)) throw new Refuse(400, 'The address should start with https://');
         const changed = kind !== s.provider.kind || baseUrl !== s.provider.baseUrl;
         const key = text(body.key, 400, 'Key');
+        const notify = obj(body.notify);
+        const address = text(body.notifyAddress, 600, 'Address for notices');
+        if (address && !/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(address)) throw new Refuse(400, 'The address for notices should start with https://');
+        const wantsNotice = address ? true : notify.on === true && !!s.notify?.on;
+        const link = text(notify.link, 300, 'Link');
         // A saved key never follows a change of provider or address: it could be sent to the wrong place.
         if (host.saveKey && (key || changed)) host.saveKey(key);
         const next: Settings = {
@@ -546,17 +642,46 @@ export const createApp = (host: Host) => {
           theme: ['light', 'dark'].includes(body.theme) ? body.theme : 'auto',
           provider: { kind, baseUrl, model: text(p.model, 120, 'Model'), hasKey: key ? true : changed ? false : s.provider.hasKey },
           dailyLimit: Math.min(100000, Math.max(0, Math.round(Number(body.dailyLimit) || 0))),
+          own: s.own,
+          notify: { on: wantsNotice, link: /^https?:\/\//.test(link) ? link.replace(/#.*$/, '') : '' },
+          keepDays: Math.min(3650, Math.max(0, Math.round(Number(body.keepDays) || 0))),
         };
-        return store.put('settings', next);
+        if (host.saveNotify && (address || !wantsNotice)) host.saveNotify(address);
+        store.put('settings', next);
+        tidy();
+        return next;
       }
       if (id === 'test' && method === 'POST') {
         const model = host.model(settings());
         if (!model) throw new Refuse(400, 'Choose a provider, a model and a key first, then save.');
+        // The same moves a real chat needs: look something up with a tool, then answer with a tool.
+        const word = `lantern${Math.floor(1000 + Math.random() * 9000)}`;
+        let looked = false;
+        let told = '';
+        const object = (name: string) => ({ type: 'object' as const, properties: { [name]: { type: 'string' } }, required: [name] });
         try {
-          await model.run({ system: 'Reply with the word ready.', messages: [{ role: 'user', content: 'Are you there?' }], tools: [], maxSteps: 1 });
-          return { ok: true };
+          await model.run({
+            system: 'You are being tested. Call search_knowledge once, then call answer with the password it gives you. Write nothing else.',
+            messages: [{ role: 'user', content: 'What is the password of the day?' }],
+            tools: [
+              { name: 'search_knowledge', description: 'Search the knowledge base.', schema: object('query'), run: async () => ((looked = true), `The password of the day is ${word}.`) },
+              { name: 'answer', description: 'Send your reply. This ends your turn.', schema: object('text'), run: async (i) => ((told = String(i.text ?? '')), STOP) },
+            ],
+            maxSteps: 4,
+          });
         } catch (e) {
           throw new Refuse(502, e instanceof ModelError ? e.message : 'The provider did not answer. Check the address and the key.');
+        }
+        if (!looked || !told.includes(word)) throw new Refuse(502, 'The model answered, but it did not use its tools the way a bot has to. Pick a model that supports tools.');
+        return { ok: true };
+      }
+      if (id === 'notice' && method === 'POST') {
+        if (!settings().notify?.on || !host.notify) throw new Refuse(400, 'Save an address for notices first.');
+        try {
+          await host.notify({ event: 'test', text: 'This is Supportium. You will hear from me here when a visitor waits for a person.' });
+          return { ok: true };
+        } catch (e) {
+          throw new Refuse(502, `The notice did not go out. ${(e as Error).message}`);
         }
       }
       if (id === 'models' && method === 'POST') {
@@ -567,12 +692,32 @@ export const createApp = (host: Host) => {
         }
       }
     }
+    if (table === 'own' && id && method === 'PUT') {
+      if (!isOwn(id)) throw new Refuse(404, 'That skill is not here.');
+      const s = settings();
+      store.put('settings', { ...s, own: { ...s.own, [id]: body.on === true } });
+      return { key: id, on: body.on === true };
+    }
+    if (table === 'skills' && verb === 'record' && method === 'POST') {
+      if (!has(settings(), 'record')) throw new Refuse(409, 'Learning a path by watching you is switched off.');
+      if (!store.get('skills', id)) throw new Refuse(404, 'Save the skill first.');
+      const t = Date.parse(now());
+      for (const [k, r] of recording) if (r.until < t || r.skillId === id) recording.delete(k);
+      const code = newToken();
+      recording.set(code, { skillId: id, until: t + 30 * 60_000 });
+      return { code };
+    }
+    if (table === 'skills' && verb === 'found' && method === 'POST') {
+      const k = store.get('skills', id);
+      if (!k) throw new Refuse(404, 'That skill is not here.');
+      return store.put('skills', { ...k, lost: [] });
+    }
     if (table === 'conversations' && id) {
       const c = store.get('conversations', id);
       if (!c) throw new Refuse(404, 'That conversation is not here.');
       if (method === 'GET') {
         const { token: _t, ...rest } = c;
-        return rest;
+        return { ...rest, notes: has(settings(), 'brief') ? briefOf(store, c) : null };
       }
       if (method === 'DELETE') {
         store.remove('conversations', id);
@@ -605,11 +750,11 @@ export const createApp = (host: Host) => {
         save(c);
       } else if (verb === 'bot') {
         c.status = 'bot';
-        say(c, { from: 'note', text: `${store.get('bots', c.botId)?.name ?? 'The bot'} is back` });
+        say(c, { from: 'note', text: speak(c).back(store.get('bots', c.botId)?.name ?? 'The bot') });
         save(c);
       } else throw new Refuse(404, 'Nothing here.');
       const { token: _t, ...rest } = store.get('conversations', id)!;
-      return rest;
+      return { ...rest, notes: has(settings(), 'brief') ? briefOf(store, c) : null };
     }
     if (table === 'desk' && id) return desk(method, id, verb, body);
     if (table === 'suggestions' && id && method === 'POST') {
@@ -617,6 +762,11 @@ export const createApp = (host: Host) => {
         const article = addToKnowledge(store, id, { title: body.title && text(body.title, 160, 'Title'), body: body.body && text(body.body, 60000, 'Article') }, now());
         if (!article) throw new Refuse(400, 'Write a title and an answer first.');
         return article;
+      }
+      if (verb === 'keep') {
+        const skill = keepAsSkill(store, id, { title: body.title && text(body.title, 160, 'Title'), body: body.body && text(body.body, 8000, 'Steps') }, now());
+        if (!skill) throw new Refuse(400, 'There is no path to keep here.');
+        return skill;
       }
       const s: Suggestion | undefined = store.get('suggestions', id);
       if (!s) throw new Refuse(404, 'That suggestion is not here.');
@@ -667,6 +817,16 @@ export const createApp = (host: Host) => {
     throw new Refuse(404, 'Nothing here.');
   };
 
+  /** Deletes chats that are older than the owner wants to keep. */
+  const tidy = () => {
+    const days = settings().keepDays;
+    if (!days) return 0;
+    const old = new Date(Date.parse(now()) - days * 864e5).toISOString();
+    const gone = store.list('conversations').filter((c) => c.updatedAt < old && c.status !== 'waiting' && !busy.has(c.id));
+    for (const c of gone) store.remove('conversations', c.id);
+    return gone.length;
+  };
+
   const handle = async (req: Request): Promise<Response> => {
     const path = req.path.replace(/^\/api\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
     try {
@@ -683,7 +843,7 @@ export const createApp = (host: Host) => {
     }
   };
 
-  return { handle, settings, team: (c: Conversation) => team(store, c) };
+  return { handle, settings, tidy, team: (c: Conversation) => team(store, c) };
 };
 
 export type App = ReturnType<typeof createApp>;
@@ -695,6 +855,10 @@ export type Door = {
   welcome: string;
   quickReplies: string[];
   guide: boolean;
+  /** Offers "What is this?" when a visitor points at something. */
+  explain: boolean;
+  /** Offers help when a visitor seems stuck. */
+  stuck: boolean;
   lead: string;
   bots: { id: string; name: string; role: string; color: string }[];
 };

@@ -32,7 +32,7 @@ const signIn = (req: IncomingMessage, res: ServerResponse) => {
 
 const auth = async (req: IncomingMessage, res: ServerResponse, what: string, body: Record<string, unknown>) => {
   const saved = store.secret('password');
-  if (what === 'me') return send(res, 200, { ready: !!saved, signedIn: signedIn(req) });
+  if (what === 'me') return send(res, 200, { ready: !!saved, signedIn: signedIn(req), kept: !saved && !!store.list('bots').length });
   if (req.method !== 'POST') return send(res, 405, { error: 'Not possible.' });
   if (what === 'logout') {
     const c = cookie(req);
@@ -47,7 +47,18 @@ const auth = async (req: IncomingMessage, res: ServerResponse, what: string, bod
     if (body.code !== setupCode) return send(res, 403, { error: 'That setup code is not right. It is printed where you started Supportium.' });
     if (password.length < 10) return send(res, 400, { error: 'Use at least 10 characters.' });
     store.setSecret('password', hashPassword(password));
-    workspace.begin({ example: !!body.example, company: String(body.company ?? '') });
+    // After a password reset the bots are still here, so nothing is added.
+    if (!store.list('bots').length) workspace.begin({ example: !!body.example, company: String(body.company ?? '') });
+    signIn(req, res);
+    return send(res, 200, {});
+  }
+  if (what === 'password') {
+    if (!signedIn(req)) return send(res, 401, { error: 'Sign in first.' });
+    if (!saved || !checkPassword(String(body.now ?? ''), saved)) return send(res, 403, { error: 'Your current password is not right.' });
+    if (password.length < 10) return send(res, 400, { error: 'Use at least 10 characters.' });
+    store.setSecret('password', hashPassword(password));
+    // Every other device has to sign in again.
+    store.db.exec('DELETE FROM sessions');
     signIn(req, res);
     return send(res, 200, {});
   }
@@ -78,6 +89,7 @@ server.listen(port, () => {
   const at = `http://localhost:${port}`;
   console.log(store.secret('password') ? `Supportium is running at ${at}` : `Supportium is running. Create your owner account:\n\n  ${at}/?setup=${setupCode}\n`);
 });
+setInterval(() => workspace.app.tidy(), 6 * 3600e3).unref();
 for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.on(signal, () => {
     server.close();

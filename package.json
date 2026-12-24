@@ -1,6 +1,6 @@
 {
   "name": "supportium",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Open source support bots that answer from your knowledge base, show visitors around your site with a second cursor, and tell you what to write down next.",
   "license": "Apache-2.0",
   "homepage": "https://supportium.vercel.app",
@@ -22,7 +22,8 @@
     "build": "tsc --noEmit && vite build && vite build --config vite.widget.config.ts",
     "build:site": "node --disable-warning=ExperimentalWarning scripts/build-site.ts",
     "start": "node --disable-warning=ExperimentalWarning src/server/index.ts",
-    "test": "node --disable-warning=ExperimentalWarning --test tests/core.test.ts tests/server.test.ts",
+    "reset-password": "node --disable-warning=ExperimentalWarning src/server/reset.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/core.test.ts tests/own.test.ts tests/server.test.ts",
     "test:page": "npm run build:site && node --disable-warning=ExperimentalWarning --test tests/page.test.ts",
     "typecheck": "tsc --noEmit"
   },

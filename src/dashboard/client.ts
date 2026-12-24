@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { Article, Bot, Group, Settings, Skill, Suggestion, Basis, Conversation } from '../core/types.ts';
+import type { OwnKey } from '../core/own.ts';
 import type { Transport } from '../widget/chat.ts';
 
 export interface Row {
@@ -13,6 +14,8 @@ export interface State {
   articles: Article[];
   suggestions: Suggestion[];
   conversations: Row[];
+  /** The skills that come with Supportium, and which are switched on. */
+  own: { key: OwnKey; on: boolean }[];
   report: { chats: number; solved: number; by: Record<Basis | 'person', number> };
   aiToday: number;
 }
@@ -35,7 +38,10 @@ export interface Desk {
   setPanel: (open: boolean) => void;
   look: Look;
   setLook: (look: Look) => void;
-  tryBot: (door: string) => void;
+  /** Opens the chat on top of the dashboard, with a first question if there is one. */
+  tryBot: (door: string, ask?: string) => void;
+  /** Shows the website in the recording state. Only the demo has one of its own. */
+  record?: (code: string) => void;
   transport: Transport;
   /** Address of this install, for the script tag. Empty in the demo. */
   base: string;
@@ -55,3 +61,8 @@ export const ago = (iso: string) => {
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 };
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+export const owns = (s: State, key: OwnKey) => s.own.some((o) => o.key === key && o.on);
+/** Stops in walkthroughs that more than one visitor could not find. */
+export const broken = (s: State) =>
+  owns(s, 'mend') ? s.skills.flatMap((k) => (k.on ? (k.lost ?? []) : []).filter((l) => l.times > 1).map((l) => ({ ...l, skill: k }))) : [];

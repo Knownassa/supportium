@@ -10,7 +10,7 @@ If your site sends a Content Security Policy, allow your Supportium address in `
 
 ## What the guide can see
 
-With each question the chat sends the page's title, its headings, and the labels of links, buttons and fields that are in view. It never sends what a visitor typed into your page.
+With each question the chat sends the page's title, its headings, and the labels of links, buttons and fields. For a field it also sends whether the browser or your page says that something is missing or wrong, such as "required and still empty". It never sends what a visitor typed into your page.
 
 To keep a part of the page out of it, mark that part:
 
@@ -20,11 +20,26 @@ To keep a part of the page out of it, mark that part:
 
 To turn the guide off, open the bot and switch off **Show visitors around**.
 
+## Help the bot help your visitors
+
+Everything works without changes to your page. Two attributes make it better:
+
+```html
+<a href="/orders" data-supportium-say="Every order you placed, with its tracking.">Orders</a>
+<button data-supportium="Open the filter"><svg>...</svg></button>
+```
+
+- `data-supportium-say` is your own comment on a thing. A tour stops at each one, and the bot says it when a visitor asks what the thing is.
+- `data-supportium` gives a name to something that has none, such as a button with only a picture.
+
+For forms, use what browsers already know: `required`, `type="email"`, `pattern` and `min`. If your page checks fields by itself, set `aria-invalid="true"` on a field that is wrong. The bot then knows which one to point at.
+
 ## Good walkthroughs
 
 - Name each stop by the words on it, such as `Save address`. Use a CSS selector only when two things share a label.
 - Write the comment as an instruction the visitor can follow.
-- A walkthrough moves on when the visitor presses the thing it points at. The bot never presses anything itself.
+- A walkthrough moves on when the visitor presses the thing it points at, or fills in the field well. The bot never presses anything itself.
+- Record a path instead of typing it: open the skill, press **Record it on your website**, and walk the path. The code in the address works once, for that skill, for 30 minutes.
 
 ## Calling an address of yours from a skill
 

@@ -1,5 +1,7 @@
 // Everything Supportium stores is one of these plain JSON shapes.
 
+import type { OwnKey } from './own.ts';
+
 export type Id = string;
 
 /** How far a bot may go when the knowledge base has no answer. */
@@ -67,6 +69,8 @@ export interface Skill {
   form: FormField[];
   action: SkillAction | null;
   on: boolean;
+  /** Stops that visitors could not find on the page, and how often. */
+  lost?: { target: string; times: number; page: string; at: string }[];
   createdAt: string;
   updatedAt: string;
 }
@@ -96,6 +100,8 @@ export type Basis =
 export interface Pin {
   label: string;
   role: string;
+  /** What the website itself says about this thing. */
+  says?: string;
 }
 
 export interface GuideCard {
@@ -104,6 +110,8 @@ export interface GuideCard {
   /** Begin at once. Otherwise the visitor gets a "Show me" button. */
   start: boolean;
   state: 'offered' | 'done';
+  /** The skill whose walkthrough this is. */
+  skillId?: Id;
 }
 
 export interface Message {
@@ -136,6 +144,8 @@ export interface Conversation {
   status: 'bot' | 'waiting' | 'person' | 'solved';
   page: string;
   messages: Message[];
+  /** Two sentences from the bot for the person who takes over. */
+  brief?: string;
   /** The owner's own chat with a bot. Kept out of visitors, reports and drafts. */
   own?: boolean;
   createdAt: string;
@@ -156,8 +166,11 @@ export interface Suggestion {
   /** Visitors who said it solved their problem, minus those who said it did not. */
   confirmed: number;
   conversationIds: Id[];
+  /** The way the bot showed, when it found one on the page. It can become a skill. */
+  steps?: WalkStep[];
   status: 'open' | 'added' | 'dismissed';
   articleId?: Id;
+  skillId?: Id;
   createdAt: string;
   updatedAt: string;
 }
@@ -173,12 +186,27 @@ export interface Settings {
   provider: { kind: 'none' | 'anthropic' | 'openai'; baseUrl: string; model: string; hasKey: boolean };
   /** Most AI replies in one day. Protects the owner's bill. */
   dailyLimit: number;
+  /** Supportium's own skills the owner switched on or off. The rest are as they come. */
+  own?: Partial<Record<OwnKey, boolean>>;
+  /** Tell the owner in Slack, Discord or elsewhere when a visitor waits. The address itself is kept encrypted. */
+  notify?: { on: boolean; link: string };
+  /** Delete a chat this many days after its last message. 0 keeps every chat. */
+  keepDays?: number;
 }
+
+/** What a field still needs. Never what is in it. */
+export type Problem = 'empty' | 'choose' | 'email' | 'link' | 'number' | 'short' | 'long' | 'range' | 'pattern' | 'wrong';
+export const PROBLEMS: Problem[] = ['empty', 'choose', 'email', 'link', 'number', 'short', 'long', 'range', 'pattern', 'wrong'];
 
 export interface PageItem {
   ref: string;
   role: string;
   label: string;
+  problem?: Problem;
+  /** The website's own comment on it, from data-supportium-say. */
+  says?: string;
+  /** Part of the site's menu. */
+  menu?: boolean;
 }
 
 /** What the widget reports about the page. Labels only: never what a visitor typed. */

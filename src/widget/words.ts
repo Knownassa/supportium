@@ -8,6 +8,11 @@ const en = {
   sendForm: 'Send', sent: 'Sent', yes: 'Yes, do it', no: 'No', done: 'Done', next: 'Next', back: 'Back', end: 'Stop',
   step: (n: number, of: number) => `${n} of ${of}`, lost: (t: string) => `I cannot see “${t}” here yet. Open the page it is on and I will carry on.`,
   offline: 'The chat cannot be reached right now. Check your connection and try again.', thinking: (n: string) => `${n} is looking`, required: 'Please fill this in', by: 'Powered by',
+  whatIs: 'What is this?', stuckForm: 'This form did not go through. I can show you what it needs.', stuckPress: (t: string) => `Is “${t}” not doing what you expect? I can help.`,
+  helpMe: 'Show me', helpForm: 'What is missing on this form?', helpPress: 'This does not work for me', later: 'No thanks',
+  recording: (n: string) => `Recording “${n}”`, recordStart: 'Press the things a visitor should press, in order. Your website works as usual.', recordMore: 'Go on, or press Next to write the comments.',
+  recordWords: 'This is what the cursor will say at each stop. Change it as you like.', recordSave: 'Save the path', recordStop: 'Stop without saving', recorded: 'Saved to the skill. You can close this page.',
+  undo: 'Undo', pressIt: (t: string) => `Press “${t}”.`, fillIn: (t: string) => `Fill in “${t}”.`,
 };
 const bn: typeof en = {
   open: 'সাপোর্ট চ্যাট খুলুন', close: 'বন্ধ করুন', fresh: 'নতুন চ্যাট শুরু করুন', type: 'আপনার প্রশ্ন লিখুন', send: 'পাঠান',
@@ -17,6 +22,11 @@ const bn: typeof en = {
   sendForm: 'পাঠান', sent: 'পাঠানো হয়েছে', yes: 'হ্যাঁ, করুন', no: 'না', done: 'শেষ', next: 'পরেরটা', back: 'আগেরটা', end: 'থামুন',
   step: (n, of) => `${of}টির ${n} নম্বর`, lost: (t) => `“${t}” এখানে দেখতে পাচ্ছি না। যে পেজে আছে সেটা খুলুন, আমি আবার শুরু করব।`,
   offline: 'চ্যাটে এখন পৌঁছানো যাচ্ছে না। ইন্টারনেট দেখে আবার চেষ্টা করুন।', thinking: (n) => `${n} দেখছে`, required: 'এটা পূরণ করুন', by: 'চালাচ্ছে',
+  whatIs: 'এটা কী?', stuckForm: 'ফর্মটা যায়নি। কী বাকি আছে, আমি দেখিয়ে দিতে পারি।', stuckPress: (t) => `“${t}” কাজ করছে না মনে হচ্ছে? আমি সাহায্য করতে পারি।`,
+  helpMe: 'দেখিয়ে দিন', helpForm: 'এই ফর্মে কী বাকি আছে?', helpPress: 'এটা কাজ করছে না', later: 'এখন না',
+  recording: (n) => `“${n}” রেকর্ড হচ্ছে`, recordStart: 'ভিজিটর যা যা চাপবেন, সেগুলো একটার পর একটা চাপুন। আপনার ওয়েবসাইট আগের মতোই কাজ করবে।', recordMore: 'আরও চাপুন, অথবা মন্তব্য লিখতে “পরেরটা” চাপুন।',
+  recordWords: 'প্রতিটি জায়গায় কার্সর এই কথাগুলো বলবে। ইচ্ছেমতো বদলে নিন।', recordSave: 'সেভ করুন', recordStop: 'সেভ না করে বন্ধ করুন', recorded: 'স্কিলে সেভ হয়েছে। এই পেজ বন্ধ করতে পারেন।',
+  undo: 'বাদ দিন', pressIt: (t) => `“${t}” চাপুন।`, fillIn: (t) => `“${t}” পূরণ করুন।`,
 };
 export const speak = () => (document.documentElement.lang.startsWith('bn') ? bn : en);
 export type Words = typeof en;

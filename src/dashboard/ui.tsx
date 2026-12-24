@@ -22,6 +22,7 @@ const I: Record<string, ReactNode> = {
   copy: <path d="M9 9h10v10H9zM15 9V5H5v10h4" />,
   point: <path d="m5 4 5.9 14.7 2.1-6.5 6.5-2.1L5 4Z" />,
   form: <path d="M5 4h14v16H5zM8.5 9h7M8.5 13h7M8.5 16.5h3" />,
+  record: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" />,
   link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
   send: <path d="M20 4 4 10.5l6 2.5 2.5 6L20 4Z" />,
   out: <path d="M14 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8M10 12h10M17 8.5l3.5 3.5-3.5 3.5" />,

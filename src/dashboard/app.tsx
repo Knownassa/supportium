@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DeskContext, ago, count, type Call, type Desk, type Look, type PageName, type State } from './client.ts';
+import { DeskContext, ago, broken, count, type Call, type Desk, type Look, type PageName, type State } from './client.ts';
 import type { Bot } from '../core/types.ts';
 import { Button, Face, Faces, Icon } from './ui.tsx';
 import { mountChat, type Chat, type Transport } from '../widget/chat.ts';
@@ -21,6 +21,8 @@ export interface DashboardProps {
   signOut?: () => void;
   /** Shown above everything else on the first page. */
   notice?: ReactNode;
+  /** How this place shows a website to record on. Without it, the owner's own website opens. */
+  record?: (code: string) => void;
   /** Changes when something outside the dashboard changed the data. */
   tick?: number;
   start?: PageName;
@@ -41,11 +43,11 @@ const fromHash = (): [PageName, string?] => {
   return p in VIEWS ? [p as PageName, id] : ['home'];
 };
 
-export const Dashboard = ({ call, transport, base, hash, signOut, notice, tick, start = 'home' }: DashboardProps) => {
+export const Dashboard = ({ call, transport, base, hash, signOut, notice, record, tick, start = 'home' }: DashboardProps) => {
   const [state, setState] = useState<State | null>(null);
   const [[page, id], setPlace] = useState<[PageName, string?]>(() => (hash ? fromHash() : [start]));
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
-  const [trying, setTrying] = useState<string | null>(null);
+  const [trying, setTrying] = useState<{ door: string; ask?: string } | null>(null);
   const [look, chooseLook] = useState(savedLook);
   const [panel, setPanel] = useState(roomy);
   // On a phone, the list and the open page take turns.
@@ -83,11 +85,12 @@ export const Dashboard = ({ call, transport, base, hash, signOut, notice, tick, 
     if (!trying || !sheet.current) return;
     let chat: Chat | undefined;
     let off = false;
-    mountChat({ door: trying, transport, scope: sheet.current.parentElement!, onChange: () => void load() }).then((c) => {
+    mountChat({ door: trying.door, transport, scope: sheet.current.parentElement!, onChange: () => void load() }).then((c) => {
       if (off) return c.destroy();
       chat = c;
       c.reset();
-      c.open();
+      if (trying.ask) void c.ask(trying.ask);
+      else c.open();
     }).catch((e) => setToast({ text: e.message, bad: true }));
     return () => {
       off = true;
@@ -96,13 +99,13 @@ export const Dashboard = ({ call, transport, base, hash, signOut, notice, tick, 
   }, [trying, transport, load]);
 
   const desk = useMemo<Desk | null>(() => state && ({
-    state, call, go, id, base, transport, signOut, notice, panel, setPanel, look,
+    state, call, go, id, base, transport, signOut, notice, record, panel, setPanel, look,
     leave: () => { setInside(false); if (hash) history.replaceState(null, '', location.pathname); },
     setLook: (v) => {
       chooseLook(v);
       try { localStorage.setItem(LOOK, v); } catch { /* it still holds until the page is closed */ }
     },
-    tryBot: (door) => { setTrying(null); setTimeout(() => setTrying(door)); },
+    tryBot: (door, ask) => { setTrying(null); setTimeout(() => setTrying({ door, ask })); },
     act: async (what, said) => {
       try {
         const r = await what();
@@ -114,7 +117,7 @@ export const Dashboard = ({ call, transport, base, hash, signOut, notice, tick, 
         return null;
       }
     },
-  }), [state, call, go, id, base, transport, signOut, notice, load, panel, look, hash]);
+  }), [state, call, go, id, base, transport, signOut, notice, record, load, panel, look, hash]);
 
   if (!desk || !state) return <div className="boot">{toast ? toast.text : <Face color="#c6de41" size={72} />}</div>;
   const View = VIEWS[page];
@@ -139,7 +142,7 @@ const Roster = ({ state: s, go, page, id }: { state: State; go: Desk['go']; page
   useEffect(() => { if (page === 'inbox') setTab('visitors'); else if (page === 'bots' || page === 'home') setTab('team'); }, [page]);
   const bot = (b: string) => s.bots.find((x) => x.id === b);
   const waiting = s.conversations.filter((c) => c.status === 'waiting');
-  const need = waiting.length + s.suggestions.length;
+  const need = waiting.length + s.suggestions.length + broken(s).length;
 
   const line = (b: Bot | undefined, door: string, inGroup?: string[]): Pick<Line, 'text' | 'time' | 'badge'> => {
     const mine = s.conversations.filter((c) => (inGroup ? c.door === door : c.botId === door));

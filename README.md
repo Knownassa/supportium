@@ -24,9 +24,30 @@ One small Node.js app, one database file, one line on your website. It works wit
 
 **Learning you approve.** When a bot solves something your articles lack, or has no answer, a draft waits for you. Approve it, and every bot uses it from the next question.
 
-**Skills.** A skill is a job written down once. It can walk a visitor through the page, collect details in a short form, or call an address of yours. Skills are plain `SKILL.md` files, so you can share them.
+**A person when it matters.** A visitor can ask for one at any time. You hear about it in Slack or Discord, and reply from the dashboard.
 
-**A person when it matters.** A visitor can ask for one at any time, and you reply from the dashboard.
+## Nine skills built in
+
+<img src="docs/pictures/skills.svg" width="100%" alt="The cursor of the bot Nila points at the empty City field of an address form and says: this is still empty.">
+
+They rest on what Supportium has: a cursor of its own, bots that work as a team, and drafts that wait for you. Every bot has them from the first day, and each has a switch.
+
+| For your visitors | What it does |
+| --- | --- |
+| **Show people around** | Makes a tour of the page they are on, without a walkthrough from you |
+| **Find what a form is missing** | Goes to each empty or wrong field and says what it needs |
+| **Explain what someone points at** | Answers about that one thing on the page |
+| **Notice when someone is stuck** | Offers help after a button is pressed again and again, or a form is refused twice |
+| **Ask a teammate** | Works out a two-part question with another bot, and sends one answer |
+
+| For you | What it does |
+| --- | --- |
+| **Brief the person who takes over** | Tells you what they want and what was tried |
+| **Learn a path by watching you** | Records a walkthrough while you press your way through your own site |
+| **Keep a path that worked** | Turns a way the bot found by itself into a skill |
+| **Notice a path that broke** | Tells you which stop visitors cannot find any more |
+
+Write your own next to them. A skill is a job written down once: it can walk a visitor through the page, collect details in a short form, or call an address of yours. Yours are plain `SKILL.md` files, so you can share them. [More about skills](docs/skills.md).
 
 ## One bot, or a team
 
@@ -74,6 +95,8 @@ Without a model, bots quote your articles, run your skills and point at the page
 
 In **Settings**, choose a provider and paste your key. It is encrypted before it is stored and never shown again. Supportium speaks to Anthropic, and to any provider with an OpenAI-style address, such as OpenAI, OpenRouter, Gemini, Groq, or Ollama on your own computer. A daily limit on AI replies keeps the bill in check.
 
+**Test the connection** in Settings checks more than the key: the model has to look something up and answer with it, the way a bot does.
+
 ## Work on it
 
 ```sh
@@ -98,7 +121,7 @@ While `npm run dev` is running, an example shop with the chat on it is at <http:
 
 </details>
 
-This is version 0.1, the first working version. See [what works and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
+This is version 1.0. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
 
 Read [SECURITY.md](SECURITY.md) before you put Supportium on a public address.
 

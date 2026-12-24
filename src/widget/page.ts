@@ -1,10 +1,11 @@
 // Reads what is on the visitor's page: the names of things they can press, and headings.
-// It never reads what someone typed, and skips anything inside [data-supportium-private].
+// It never reads what someone typed, only whether a field still needs something, and it
+// skips anything inside [data-supportium-private].
 
-import type { PageMap } from '../core/types.ts';
+import type { PageMap, Problem } from '../core/types.ts';
 
-const PRESS =
-  'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=switch],[role=checkbox],[role=radio],[data-supportium]';
+export const PRESS =
+  'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=switch],[role=checkbox],[role=radio],[data-supportium],[data-supportium-say]';
 const SKIP = 'supportium-chat,[data-supportium-private],[aria-hidden=true],[inert]';
 
 const refs = new WeakMap<Element, string>();
@@ -53,17 +54,37 @@ const roleOf = (el: Element) => {
   return el.tagName === 'BUTTON' || el.tagName === 'SUMMARY' ? 'button' : 'item';
 };
 
+const says = (el: Element) => tidy(el.getAttribute('data-supportium-say')).slice(0, 240);
+
+/** What a field still needs, from what the browser and the page say about it. Never its value. */
+export const problemOf = (el: Element): Problem | undefined => {
+  if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) || el.disabled) return;
+  if (el instanceof HTMLInputElement && /^(button|submit|reset|image)$/.test(el.type)) return;
+  const v = el.validity;
+  const pick = el instanceof HTMLSelectElement || /^(radio|checkbox)$/.test(el.type);
+  if (v?.valueMissing || (!pick && el.getAttribute('aria-required') === 'true' && !el.value.trim())) return pick ? 'choose' : 'empty';
+  if (v?.badInput) return 'number';
+  if (v?.typeMismatch) return el.type === 'email' ? 'email' : el.type === 'url' ? 'link' : 'wrong';
+  if (v?.tooShort) return 'short';
+  if (v?.tooLong) return 'long';
+  if (v?.rangeUnderflow || v?.rangeOverflow || v?.stepMismatch) return 'range';
+  if (v?.patternMismatch) return 'pattern';
+  if (v?.customError || el.getAttribute('aria-invalid') === 'true') return 'wrong';
+};
+
+const MENU = 'nav,[role=navigation],[role=tablist],[role=menubar]';
 const pressable = (scope: Element) => [...scope.querySelectorAll(PRESS)].filter(visible);
 
 export const readPage = (scope: Element): PageMap => {
   const seen = new Set<string>();
   const middle = innerHeight / 2;
   const items = pressable(scope)
-    .map((el) => ({ el, role: roleOf(el), label: labelOf(el), far: Math.max(0, Math.abs(el.getBoundingClientRect().top - middle) - middle) }))
+    .map((el) => ({ el, role: roleOf(el), label: labelOf(el), problem: problemOf(el), says: says(el), far: Math.max(0, Math.abs(el.getBoundingClientRect().top - middle) - middle) }))
     .filter((i) => i.label && !seen.has(`${i.role}|${i.label}`) && seen.add(`${i.role}|${i.label}`))
-    .sort((a, b) => a.far - b.far)
+    // On a long page, what is near and what needs attention comes first.
+    .sort((a, b) => Number(!(a.problem || a.says)) - Number(!(b.problem || b.says)) || a.far - b.far)
     .slice(0, 80)
-    .map(({ el, role, label }) => ({ ref: refOf(el), role, label }));
+    .map(({ el, role, label, problem, says }) => ({ ref: refOf(el), role, label, ...(problem && { problem }), ...(says && { says }), ...(el.closest(MENU) && { menu: true }) }));
   return {
     title: tidy(document.title),
     path: location.pathname,
@@ -103,7 +124,7 @@ export const nameable = (from: Element | null, scope: Element) => {
     if (el.closest(SKIP)) return null;
     if (el.matches(PRESS) || el.matches('h1,h2,h3,h4,p,li,td,th,label,img,figure')) {
       const label = el.matches(PRESS) ? labelOf(el) : tidy(el.getAttribute('alt') || el.textContent).slice(0, 80);
-      if (label) return { el, label, role: el.matches(PRESS) ? roleOf(el) : 'text' };
+      if (label) return { el, label, role: el.matches(PRESS) ? roleOf(el) : 'text', ...(says(el) && { says: says(el) }) };
     }
   }
   return null;

@@ -93,5 +93,15 @@ export const startLanding = (page: HTMLElement) => {
   void mountChat({ door: 'bot_guide', transport, scope: page, into: page }).then((c) => (chat = c));
   for (const b of $$('[data-tour]')) b.addEventListener('click', () => void chat?.ask('Show me around'));
 
+  const example = $<HTMLFormElement>('[data-try]');
+  const done = $('.b-done');
+  example.addEventListener('submit', (e) => {
+    e.preventDefault();
+    example.reset();
+    done.hidden = false;
+  });
+  example.addEventListener('input', () => (done.hidden = true));
+  $('[data-missing]').addEventListener('click', () => void chat?.ask('What is missing on this form?'));
+
   return { measure };
 };

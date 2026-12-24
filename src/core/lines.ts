@@ -1,0 +1,76 @@
+// What a bot says by itself when no AI model is connected, in the visitor's language.
+// Articles, skills and comments are the owner's words and stay as they are written.
+
+import type { Problem } from './types.ts';
+
+const en = {
+  hello: 'Hello! What can I help you with?',
+  welcome: 'Glad to help. Ask me anything else.',
+  person: 'I have asked a person from the team to join. They will reply right here.',
+  follow: 'Follow my cursor, I will show you.',
+  form: 'Fill this in and the team will take it from here.',
+  here: (label: string) => `That is right here on this page. Follow my cursor to “${label}”.`,
+  press: (label: string) => `Here it is. Press “${label}”.`,
+  unknown: 'I do not have an answer to that yet. I have noted it for the team. Would you like a person to help?',
+  tour: 'Let me show you around. Follow my cursor, and press Next when you are ready.',
+  opens: (label: string) => `“${label}” is here.`,
+  tourGoal: 'A look around this page',
+  fixGoal: 'Finish this form',
+  fix: (n: number) => (n === 1 ? 'One thing here still needs you. Follow my cursor.' : `${n} things here still need you. Follow my cursor.`),
+  fine: 'I looked at this page, and every required field is filled in. If it still does not go through, I can bring in a person.',
+  problem: {
+    empty: 'This one is still empty, and it is required.',
+    choose: 'Choose one of these first.',
+    email: 'This needs a whole email address, with an @ in it.',
+    link: 'This needs a whole web address, starting with https://.',
+    number: 'This needs a number.',
+    short: 'This is too short.',
+    long: 'This is too long.',
+    range: 'This number is outside what the page accepts.',
+    pattern: 'This is not in the form the page expects.',
+    wrong: 'The page does not accept what is in here yet.',
+  } satisfies Record<Problem, string>,
+  passed: (from: string, to: string) => `${from} passed this to ${to}`,
+  consulted: (from: string, to: string) => `${from} asked ${to}`,
+  willReply: 'A person from the team will reply here',
+  sent: 'Sent to the team. They will reply here',
+  back: (bot: string) => `${bot} is back`,
+  thing: (label: string) => `You are pointing at “${label}”. I have no more on it yet, so I have noted it for the team. Would you like a person to help?`,
+};
+const bn: typeof en = {
+  hello: 'হ্যালো! কীভাবে সাহায্য করতে পারি?',
+  welcome: 'সাহায্য করতে পেরে ভালো লাগল। আর কিছু জানার থাকলে বলুন।',
+  person: 'আমি দলের একজনকে জানিয়েছি। তিনি এখানেই উত্তর দেবেন।',
+  follow: 'আমার কার্সর অনুসরণ করুন, আমি দেখিয়ে দিচ্ছি।',
+  form: 'এটা পূরণ করে পাঠান, বাকিটা আমাদের দল দেখবে।',
+  here: (label) => `এটা এই পেজেই আছে। আমার কার্সর “${label}” দেখিয়ে দিচ্ছে।`,
+  press: (label) => `এই যে এখানে। “${label}” চাপুন।`,
+  unknown: 'এর উত্তর এখনও আমার জানা নেই। দলের জন্য প্রশ্নটা লিখে রাখলাম। একজন মানুষের সাথে কথা বলতে চান?',
+  tour: 'চলুন, পেজটা ঘুরে দেখাই। আমার কার্সর অনুসরণ করুন, আর তৈরি হলে “পরেরটা” চাপুন।',
+  opens: (label) => `“${label}” এখানে।`,
+  tourGoal: 'এই পেজটা ঘুরে দেখা',
+  fixGoal: 'ফর্মটা শেষ করা',
+  fix: (n) => `এখানে আরও ${n.toLocaleString('bn-BD')}টি জায়গা ঠিক করতে হবে। আমার কার্সর অনুসরণ করুন।`,
+  fine: 'পেজটা দেখলাম, দরকারি সব ঘর পূরণ করা আছে। তবুও কাজ না হলে একজন মানুষকে ডাকতে পারি।',
+  problem: {
+    empty: 'এই ঘরটা এখনও খালি। এটা পূরণ করতেই হবে।',
+    choose: 'আগে এখান থেকে একটা বেছে নিন।',
+    email: 'এখানে @ সহ পুরো ইমেইল ঠিকানা লাগবে।',
+    link: 'এখানে https:// দিয়ে শুরু পুরো ওয়েব ঠিকানা লাগবে।',
+    number: 'এখানে একটা সংখ্যা লাগবে।',
+    short: 'এটা বেশি ছোট হয়ে গেছে।',
+    long: 'এটা বেশি বড় হয়ে গেছে।',
+    range: 'সংখ্যাটা এই পেজের সীমার বাইরে।',
+    pattern: 'পেজটা যেভাবে চায়, লেখাটা সেভাবে নেই।',
+    wrong: 'এখানকার লেখাটা পেজটা এখনও নিচ্ছে না।',
+  },
+  passed: (from, to) => `${from} প্রশ্নটা ${to}-কে দিয়েছে`,
+  consulted: (from, to) => `${from} ${to}-কে জিজ্ঞেস করেছে`,
+  willReply: 'আমাদের দলের একজন এখানে উত্তর দেবেন',
+  sent: 'দলের কাছে পাঠানো হয়েছে। তারা এখানেই উত্তর দেবে',
+  back: (bot) => `${bot} আবার এসেছে`,
+  thing: (label) => `আপনি “${label}” দেখাচ্ছেন। এটা নিয়ে আমার কাছে এখনও আর কিছু নেই, তাই দলের জন্য লিখে রাখলাম। একজন মানুষের সাথে কথা বলতে চান?`,
+};
+
+/** Bangla for a question written in Bangla, English for everything else. */
+export const lines = (asked: string) => (/[\u0980-\u09ff]/.test(asked) ? bn : en);

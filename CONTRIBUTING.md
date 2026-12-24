@@ -8,4 +8,4 @@ Thank you for helping. For anything larger than a fix, open an issue first so we
 4. Write labels in plain words and sentence case.
 5. Run `npm run typecheck`, `npm test` and `npm run test:page`.
 
-Chat labels live in `src/widget/words.ts`. A new language is one more block there.
+Chat labels live in `src/widget/words.ts`. What a bot says without a model lives in `src/core/lines.ts`. A new language is one more block in each. Built in skills are explained in [docs/skills.md](docs/skills.md).

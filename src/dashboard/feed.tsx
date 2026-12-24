@@ -1,7 +1,7 @@
 // The pieces every chat in the dashboard is made of.
 import { useState, type ReactNode } from 'react';
 import type { Bot, Message, Suggestion } from '../core/types.ts';
-import { ago, count, useDesk, type Row } from './client.ts';
+import { ago, count, owns, useDesk, type Row } from './client.ts';
 import { Area, Button, Face, Icon, Rich } from './ui.tsx';
 
 const LIME = '#c6de41';
@@ -63,6 +63,7 @@ export const Draft = ({ s }: { s: Suggestion }) => {
         <label><span>Say this</span><Area id={`b-${s.id}`} rows={2} value={body} placeholder="Write the answer once, and every bot knows it." onChange={(e) => setBody(e.target.value)} /></label>
         <div className="row">
           <Button look="main" disabled={!title.trim() || !body.trim()} onClick={() => act(() => call('POST', `suggestions/${s.id}/add`, { title, body }), 'Added to your knowledge base')}>Add to knowledge base</Button>
+          {!!s.steps?.length && owns(state, 'keep') && <Button icon="point" onClick={() => act(() => call('POST', `suggestions/${s.id}/keep`, { title, body }), 'Kept as a skill').then((k) => k && go('skills', k.id))}>Keep the path as a skill</Button>}
           <Button look="quiet" onClick={() => act(() => call('POST', `suggestions/${s.id}/dismiss`), 'Dismissed')}>Dismiss</Button>
           <button type="button" className="link" onClick={() => go('inbox', s.conversationIds.at(-1))}>See the chat</button>
         </div>

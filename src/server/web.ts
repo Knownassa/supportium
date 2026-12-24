@@ -1,5 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
+import type { Notice } from '../core/api.ts';
 import type { Skill } from '../core/types.ts';
 
 // Two lists, because a rule for wrapped IPv4 addresses would also match every plain one.
@@ -104,4 +105,25 @@ export const callAction = async (skill: Skill, input: Record<string, string>) =>
   });
   const body = (await res.text()).slice(0, 4000);
   return res.ok ? body || 'Done.' : `It did not go through (${res.status}). ${body.slice(0, 300)}`;
+};
+
+/** Each service wants the words under its own name. Anything else gets the whole notice. */
+export const noticeBody = (address: string, n: Notice) => {
+  const host = new URL(address).hostname;
+  if (/(^|\.)discord(app)?\.com$/.test(host)) return { content: n.text, allowed_mentions: { parse: [] } };
+  if (/(^|\.)(slack\.com|googleapis\.com)$/.test(host)) return { text: n.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') };
+  return n;
+};
+
+export const sendNotice = async (address: string, notice: Notice) => {
+  const res = await fetch(address, {
+    method: 'POST',
+    redirect: 'error',
+    signal: AbortSignal.timeout(10_000),
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(noticeBody(address, notice)),
+  }).catch(() => {
+    throw new Error('That address did not answer.');
+  });
+  if (!res.ok) throw new Error(`That address refused it (${res.status}).`);
 };

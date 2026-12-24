@@ -1,14 +1,76 @@
 import { useState } from 'react';
+import { OWN, type OwnSkill } from '../../core/own.ts';
+import { STARTERS } from '../../core/starters.ts';
 import type { FormField, Skill, WalkStep } from '../../core/types.ts';
-import { useDesk } from '../client.ts';
+import { broken, owns, useDesk } from '../client.ts';
 import { Area, Button, Delete, Empty, Icon, Switch, Text, Top, useDraft } from '../ui.tsx';
 
 const BLANK: Skill = { id: 'new', name: '', when: '', steps: '', walkthrough: [], form: [], action: null, on: true, createdAt: '', updatedAt: '' };
 const can = (k: Skill) => [k.walkthrough.length && 'shows the way', k.form.length && 'collects details', k.action && 'does it for real'].filter(Boolean).join(', ') || 'explains';
 
+const ICON: Record<OwnSkill['key'], string> = { tour: 'eye', form: 'form', explain: 'point', stuck: 'learning', team: 'bots', brief: 'inbox', record: 'record', keep: 'check', mend: 'link' };
+
+/** One of Supportium's own skills: what it does, and its switch. */
+const Own = ({ o }: { o: OwnSkill }) => {
+  const { state: s, act, call, go, tryBot } = useDesk();
+  const on = owns(s, o.key);
+  const door = s.groups[0]?.id ?? s.bots.find((b) => b.guide)?.id;
+  return (
+    <section className="editor">
+      <div className="bar"><Button className="narrow" icon="back" look="quiet" aria-label="Back to all skills" onClick={() => go('skills')} /><h2>{o.name}</h2></div>
+      <div className="form builtin">
+        <dl><div><dt>When</dt><dd>{o.when}</dd></div><div><dt>What happens</dt><dd>{o.what}</dd></div></dl>
+        <Switch label={o.for === 'visitors' ? 'Bots can use this' : 'Use this'} hint={o.guide && o.for === 'visitors' ? 'Only bots that may show visitors around use it.' : undefined} on={on} set={(v) => void act(() => call('PUT', `own/${o.key}`, { on: v }), v ? 'Switched on' : 'Switched off')} />
+        {o.key === 'tour' && on && door && <div><Button icon="eye" onClick={() => tryBot(door, 'Show me around this page')}>Try it on this dashboard</Button></div>}
+      </div>
+    </section>
+  );
+};
+
+/** Opens the owner's website so that they can show the path instead of typing it. */
+const Record = ({ skill, dirty }: { skill: Skill; dirty: boolean }) => {
+  const { state: s, call, act, record, go } = useDesk();
+  const [open, setOpen] = useState(false);
+  const [site, setSite] = useState(s.settings.origins[0] ?? '');
+  const [on, setOn] = useState(false);
+  if (skill.id === 'new' || dirty) return <p className="hint">{skill.id === 'new' ? 'Once the skill is saved, you can also record the path on your website.' : 'Save your changes, and you can record the path on your website.'}</p>;
+  const begin = async () => {
+    if (record) {
+      const r = await act(() => call('POST', `skills/${skill.id}/record`));
+      if (r) record(r.code);
+      return;
+    }
+    let url: URL;
+    try {
+      url = new URL(/^https?:\/\//.test(site) ? site : `https://${site}`);
+    } catch {
+      return void act(async () => { throw new Error('That is not a website address.'); });
+    }
+    if (!s.settings.origins.includes(url.origin) && url.origin !== location.origin) return void act(async () => { throw new Error('Add this website in Settings first, so that it may show the chat.'); });
+    // Opened before the wait, or the browser takes it for an unwanted window.
+    const tab = window.open('about:blank');
+    const r = await act(() => call('POST', `skills/${skill.id}/record`));
+    if (!r || !tab) return void tab?.close();
+    tab.opener = null;
+    url.hash = `supportium-record=${r.code}`;
+    tab.location.replace(url.href);
+    setOn(true);
+  };
+  if (!open && !record) return <div><Button icon="record" onClick={() => setOpen(true)}>Record it on your website</Button></div>;
+  return (
+    <div className="stack">
+      {!record && <div className="rowline"><input aria-label="Page to start on" placeholder="https://your-shop.com/account" value={site} onChange={(e) => setSite(e.target.value)} /></div>}
+      <div className="row"><Button icon="record" look="main" onClick={begin}>{record ? 'Record it on the example shop' : 'Open it and record'}</Button>{!record && !s.settings.origins.length && <Button look="quiet" onClick={() => go('setup')}>Allow your website first</Button>}</div>
+      <p className="hint">{on ? 'Recording in the other tab. The stops show up here once you save them there.' : 'The page needs your chat on it. Press what a visitor should press, and each press becomes a stop. This replaces the stops above.'}</p>
+    </div>
+  );
+};
+
 export const Skills = () => {
   const { state: s, go, id, act, call } = useDesk();
   const picked = id === 'new' ? BLANK : s.skills.find((k) => k.id === id);
+  const own = OWN.find((o) => `own-${o.key}` === id);
+  const lost = new Set(broken(s).map((l) => l.skill.id));
   const upload = async (f?: File) => {
     if (!f) return;
     const file = await f.text();
@@ -16,17 +78,23 @@ export const Skills = () => {
     if (k) go('skills', k.id);
   };
   return (
-    <div className={`panes two ${picked ? 'picked' : ''}`}>
+    <div className={`panes two ${picked || own ? 'picked' : ''}`}>
       <section className="list" aria-label="Skills">
         <Top title="Skills" />
         <div className="row tools"><Button look="main" icon="plus" onClick={() => go('skills', 'new')}>Skill</Button>
           <label className="btn plain">Import<input type="file" id="skillfile" accept=".md,text/markdown" hidden onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} /></label></div>
+        <h2 className="group">Yours</h2>
         {s.skills.map((k) => (
-          <button key={k.id} type="button" className={`artrow ${k.on ? '' : 'off'}`} aria-current={k.id === id} onClick={() => go('skills', k.id)}><span><b>{k.name}</b><i>{k.on ? can(k) : 'Off'}</i></span></button>
+          <button key={k.id} type="button" className={`artrow ${k.on ? '' : 'off'}`} aria-current={k.id === id} onClick={() => go('skills', k.id)}><span><b>{k.name}</b><i>{lost.has(k.id) ? <em>A stop is missing</em> : k.on ? can(k) : 'Off'}</i></span></button>
         ))}
-        {!s.skills.length && <p className="calm">Nothing here yet.</p>}
+        {!s.skills.length && <p className="calm">None yet. Start with a job your visitors ask about often.</p>}
+        <h2 className="group">Built in, for every bot</h2>
+        {OWN.map((o) => {
+          const on = owns(s, o.key);
+          return <button key={o.key} type="button" className={`artrow ${on ? '' : 'off'}`} aria-current={own === o} onClick={() => go('skills', `own-${o.key}`)}><span className="mark"><Icon name={ICON[o.key]} size={19} /></span><span><b>{o.name}</b><i>{on ? (o.for === 'visitors' ? 'For visitors' : 'For you') : 'Off'}</i></span></button>;
+        })}
       </section>
-      {picked ? <Editor key={picked.id} saved={picked} /> : <section className="editor"><Empty title="Teach your bots how you do things" color="#ff8a5c">A skill is a job written down once: when to use it and what to do. It can also walk visitors through the page, collect details, or call another system.</Empty></section>}
+      {picked ? <Editor key={picked.id} saved={picked} /> : own ? <Own key={own.key} o={own} /> : <section className="editor"><Empty title="Teach your bots how you do things" color="#ff8a5c">A skill is a job written down once: when to use it and what to do. It can also walk visitors through the page, collect details, or call another system. The built in ones work from the first day.</Empty></section>}
     </div>
   );
 };
@@ -42,8 +110,9 @@ const Rows = <T,>({ rows, set, blank, add, children }: { rows: T[]; set: (r: T[]
 );
 
 const Editor = ({ saved }: { saved: Skill }) => {
-  const { call, act, go } = useDesk();
-  const { draft: d, set, changed } = useDraft(saved, saved.id + saved.updatedAt);
+  const { state, call, act, go } = useDesk();
+  const { draft: d, set, setDraft, changed } = useDraft(saved, saved.id + saved.updatedAt);
+  const lost = broken(state).filter((l) => l.skill.id === saved.id);
   const [file, setFile] = useState('');
   const isNew = saved.id === 'new';
   const save = async () => {
@@ -57,14 +126,18 @@ const Editor = ({ saved }: { saved: Skill }) => {
         <Button look="main" disabled={!changed || !d.name.trim() || !d.when.trim()} onClick={save}>Save</Button></div>
       <div className="form">
         {file && <section className="install"><h3>SKILL.md</h3><p className="hint">Copy this into a file to share the skill or move it to another Supportium.</p><pre tabIndex={0}>{file}</pre></section>}
+        {isNew && <fieldset className="choice"><legend>Start from</legend><p className="hint">Pick one and change the words, or write your own below.</p>
+          <div className="starts">{STARTERS.map((k) => <button key={k.name} type="button" aria-pressed={d.name === k.name} onClick={() => setDraft({ ...BLANK, ...structuredClone(k) })}>{k.name}</button>)}</div></fieldset>}
         <Text label="Name" value={d.name} set={set('name')} max={60} />
         <Text label="When to use it" hint="Describe the situation in the words visitors use." value={d.when} set={set('when')} rows={2} max={300} />
         <Text label="What to do" hint="Write it the way you would brief a new teammate." value={d.steps} set={set('steps')} rows={5} max={8000} />
         <fieldset className="part"><legend><Icon name="point" />Show the way</legend>
           <p className="hint">The bot’s cursor visits each thing and leaves your comment beside it. Name the thing by its visible label, or give a CSS selector.</p>
+          {lost.map((l) => <p key={l.target} className="warn">{l.times} times, visitors could not find “{l.target}”{l.page && ` on ${l.page}`}. Give it the name it has now, or record the path again.</p>)}
           <Rows<WalkStep> rows={d.walkthrough} set={set('walkthrough')} blank={{ target: '', say: '' }} add="Add a stop">
             {(r, change, i) => <><b className="num">{i + 1}</b><input aria-label={`Stop ${i + 1}: what to point at`} placeholder="Point at, such as Settings" value={r.target} onChange={(e) => change({ target: e.target.value })} /><Area rows={1} aria-label={`Stop ${i + 1}: comment`} placeholder="Comment" value={r.say} onChange={(e) => change({ say: e.target.value })} /></>}
-          </Rows></fieldset>
+          </Rows>
+          {owns(state, 'record') && <div className="after"><Record skill={saved} dirty={changed} /></div>}</fieldset>
         <fieldset className="part"><legend><Icon name="form" />Collect details</legend>
           <p className="hint">Shows a short form in the chat. What people send lands in your inbox.</p>
           <Rows<FormField> rows={d.form} set={set('form')} blank={{ name: '', label: '', type: 'text', required: true }} add="Add a question">

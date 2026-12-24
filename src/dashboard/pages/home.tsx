@@ -1,5 +1,5 @@
 import type { Basis } from '../../core/types.ts';
-import { count, useDesk } from '../client.ts';
+import { broken, count, useDesk } from '../client.ts';
 import { Draft, Room, Said, Waiting } from '../feed.tsx';
 import { Button, Face } from '../ui.tsx';
 
@@ -9,10 +9,11 @@ const SOURCES: [Basis | 'person', string][] = [
 
 /** Everything that needs the owner, told by the bots themselves. */
 export const Home = () => {
-  const { state: s, go, notice } = useDesk();
+  const { state: s, go, act, call, notice } = useDesk();
+  const paths = broken(s);
   const waiting = s.conversations.filter((c) => c.status === 'waiting');
   const drafts = [...s.suggestions].sort((a, b) => b.confirmed - a.confirmed || b.asked - a.asked);
-  const need = waiting.length + drafts.length;
+  const need = waiting.length + drafts.length + paths.length;
   return (
     <Room picture={<Face color="#c6de41" size={34} />} title="Supportium" side={<Report />}>
       <div className="intro">
@@ -22,6 +23,12 @@ export const Home = () => {
       </div>
       {notice && <Said>{notice}</Said>}
       {waiting.map((c) => <Waiting key={c.id} c={c} />)}
+      {paths.map((l) => (
+        <Said key={l.skill.id + l.target} wide>
+          <p>{l.times} times I could not find <b>“{l.target}”</b> while I showed “{l.skill.name}”. Your website may have changed.</p>
+          <div className="row"><Button look="main" onClick={() => go('skills', l.skill.id)}>Fix the path</Button><Button look="quiet" onClick={() => act(() => call('POST', `skills/${l.skill.id}/found`), 'Watching it again')}>It is still there</Button></div>
+        </Said>
+      ))}
       {drafts.map((d) => <Draft key={d.id} s={d} />)}
       {s.articles.length < 3 && <Said><p>Three short articles cover most questions. Want to write the first one?</p><div className="row"><Button look="main" onClick={() => go('knowledge', 'new')}>Write an article</Button></div></Said>}
     </Room>

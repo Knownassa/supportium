@@ -81,11 +81,16 @@ test('the landing page has a bot of its own, and it shows people around', async 
   assert.match(text(d.querySelector('h1')), /points at the answer/);
   await press(() => d.querySelector('.hero')!, 'Show me around');
   await comment('Start here');
-  for (const words of ['work as a team', 'whole example shop', 'run it yourself']) {
+  for (const words of ['work as a team', 'come with every bot', 'whole example shop', 'run it yourself']) {
     await press(() => chat().querySelector('.note')!, 'Next');
     await comment(words);
   }
   await press(() => chat().querySelector('.note')!, 'Done');
+  await press(() => d.querySelector('.b-try')!, 'What is missing?');
+  await comment('still empty');
+  assert.match(text(chat().querySelector('.note.in .count')), /1 of 3/);
+  chat().querySelector<HTMLButtonElement>('.note .x')!.click();
+  chat().querySelector<HTMLButtonElement>('.launch')!.click();
   assert.match(await ask('What does it cost?'), /free/);
   assert.match(await ask('Do I need an AI key?'), /^No/);
   assert.match(await ask('What can you see on my page?'), /never sees what someone typed/);
@@ -126,6 +131,75 @@ test('a question solved from the page becomes an article once the owner approves
   assert.match(text([...chat().querySelectorAll('.src')].at(-1)), /gift receipt/);
 });
 
+const fill = (el: HTMLInputElement, value: string) => {
+  el.value = value;
+  el.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  el.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+};
+const note = () => text(chat().querySelector('.note.in'));
+
+test('a tour of the page is made on the spot, in the shop’s own words', async () => {
+  await ask('Show me around');
+  await comment('Every order you placed');
+  await press(() => chat().querySelector('.note')!, 'Next');
+  await comment('Your photos live here');
+  chat().querySelector<HTMLButtonElement>('.note .x')!.click();
+});
+
+test('someone whose form is refused twice is offered help, and the cursor goes from gap to gap', async () => {
+  chat().querySelector<HTMLButtonElement>('.top .tool:last-child')?.click();
+  await press(shop, 'Addresses');
+  await press(shop, 'Add another address');
+  const who = await until('the form', () => shop().querySelector<HTMLInputElement>('input[name=who]'));
+  who.value = 'Secret Person';
+  await press(shop, 'Add address');
+  assert.equal(chat().querySelector('.tip'), null, 'once can be a slip');
+  await wait(450);
+  await press(shop, 'Add address');
+  assert.match(text(await until('the offer', () => chat().querySelector('.tip'))), /did not go through/);
+  await press(() => chat().querySelector('.tip')!, 'Show me');
+  await until('the first gap', () => /still empty/.test(note()) && /1 of 3/.test(note())).catch((e) => { throw new Error(`${e.message}: ${note()} / ${text([...chat().querySelectorAll('.m')].at(-1))}`); });
+  assert.doesNotMatch(chat().innerHTML, /Secret Person/, 'what was typed stays out of the chat');
+  fill(shop().querySelector('input[name=street]')!, '9 River Lane');
+  await until('the second gap', () => /2 of 3/.test(note()));
+  fill(shop().querySelector('input[name=city]')!, 'Khulna');
+  await until('the third gap', () => /3 of 3/.test(note()));
+  fill(shop().querySelector('input[name=email]')!, 'gift@example.com');
+  await press(shop, 'Add address');
+  await until('the new address', () => /9 River Lane/.test(text(shop())));
+});
+
+test('the owner records a path by walking it, and the bot walks it for the next visitor', async () => {
+  await visit('dashboard');
+  await press(() => desk().querySelector('.roster')!, 'Skills');
+  await press(() => desk().querySelector('.list')!, 'Skill');
+  await press(() => desk().querySelector('.starts')!, 'Change a password');
+  const name = desk().querySelector<HTMLInputElement>('.form input')!;
+  Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(name, 'Download an invoice');
+  name.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  await press(desk, 'Save');
+  await press(desk, 'Record it on the example shop');
+  await until('the shop', () => at() === 'shop');
+  const rec = () => chat().querySelector('.rec')!;
+  await until('the recorder', rec);
+  await press(shop, 'Payments');
+  await press(shop, 'Download invoice');
+  assert.equal(rec().querySelectorAll('li').length, 2);
+  await press(rec, 'Next');
+  rec().querySelectorAll('textarea')[1].value = 'This saves the PDF.';
+  rec().querySelectorAll('textarea')[1].dispatchEvent(new dom.window.Event('input'));
+  await press(rec, 'Save the path');
+  await until('the end', () => /Saved to the skill/.test(text(rec())));
+  await press(rec, 'Close');
+  await press(shop, 'Orders');
+  chat().querySelector<HTMLButtonElement>('.launch')!.click();
+  await ask('Download an invoice');
+  await comment('Press “Payments”');
+  await press(shop, 'Payments');
+  await comment('This saves the PDF');
+  chat().querySelector<HTMLButtonElement>('.note .x')!.click();
+});
+
 const type = async (words: string) => {
   const box = await until('a place to write', () => desk().querySelector<HTMLTextAreaElement>('.compose textarea'));
   const heard = desk().querySelectorAll('.said').length;
@@ -149,10 +223,11 @@ test('the owner asks a bot, teaches it the answer, and it knows', async () => {
 
 test('an unknown question is admitted, and every dashboard page opens', async () => {
   await visit('shop');
+  chat().querySelector<HTMLButtonElement>('.launch')!.click();
   assert.match(await ask('Do you print on wood?'), /do not have an answer/);
   await visit('dashboard');
   const main = () => text(desk().querySelector('main'));
-  for (const [name, seen] of [['Supportium', /wood|need/], ['Nouka help desk', /passes each question/], ['Hishab', /Payments/], ['Knowledge', /Matte or glossy/], ['Skills', /free reprint/], ['Settings', /AI model/]] as const) {
+  for (const [name, seen] of [['Supportium', /wood|need/], ['Nouka help desk', /passes each question/], ['Hishab', /Payments/], ['Knowledge', /Matte or glossy/], ['Skills', /free reprint.*Built in, for every bot.*Find what a form is missing/], ['Settings', /AI model/]] as const) {
     await press(() => desk().querySelector('.roster')!, name);
     await until(`the ${name} page`, () => seen.test(main()));
   }

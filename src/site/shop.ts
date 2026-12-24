@@ -12,6 +12,13 @@ const PHOTO = {
 
 type View = 'Orders' | 'Albums' | 'Addresses' | 'Payments';
 const TABS: View[] = ['Orders', 'Albums', 'Addresses', 'Payments'];
+// What the shop says about its own menu. The bot's tour uses these words.
+const SAYS: Record<View, string> = {
+  Orders: 'Every order you placed, with its tracking and receipts.',
+  Albums: 'Your photos live here. Pick a set and turn it into a book.',
+  Addresses: 'Where we post your orders. Change one before printing starts.',
+  Payments: 'Invoices to download, and how you pay.',
+};
 
 export const shopCss = `
 .shop{--blue:#2140c9;min-height:100%;background:#fff;color:#171c2e;font:400 16px/1.55 "Plus Jakarta Sans Variable","Plus Jakarta Sans",system-ui,sans-serif;color-scheme:light}
@@ -37,8 +44,9 @@ export const shopCss = `
 
 export const mountShop = (el: HTMLElement) => {
   let view: View = 'Orders';
-  let editing = false;
+  let editing: 'home' | 'new' | false = false;
   let said = '';
+  const others: { street: string; city: string }[] = [];
   const address = { street: '14 Lake Road', city: 'Dhaka', postcode: '1209' };
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   const note = () => (said ? `<p class="said" role="status">${said}</p>` : '');
@@ -51,13 +59,15 @@ export const mountShop = (el: HTMLElement) => {
         <div class="acts"><button class="btn" data-do="Here it would open a receipt with no prices on it.">Gift receipt</button><button class="btn" data-do="Added to your basket.">Order again</button></div></div></article>`,
     Albums: () => `<h1>Your albums</h1><p class="dim">Pick one to turn into a book.</p>${note()}<div class="grid">${([['River in winter', 'river', 42], ['Sreemangal', 'tea', 118], ['Night ferry', 'night', 27], ['Mustard fields', 'field', 63]] as const)
       .map(([n, p, c]) => `<div><div class="print">${PHOTO[p]}</div><b>${n}</b><span class="dim">${c} photos</span></div>`).join('')}</div><div class="acts" style="margin-top:28px"><button class="btn key" data-do="This is an example shop, so there is nothing to upload to.">Upload photos</button></div>`,
-    Addresses: () => editing
-      ? `<h1>Edit home address</h1><form><label>Street<input name="street" value="${esc(address.street)}"></label><label>City<input name="city" value="${esc(address.city)}"></label><label>Postcode<input name="postcode" value="${esc(address.postcode)}"></label><div class="acts"><button class="btn key" type="submit">Save address</button><button class="btn" type="button" data-back>Never mind</button></div></form>`
-      : `<h1>Your addresses</h1><p class="dim">We post your orders here.</p>${note()}<div class="rowx"><div><h2>Home</h2><p class="dim">${esc(address.street)}, ${esc(address.city)} ${esc(address.postcode)}</p></div><button class="btn" data-edit>Edit home address</button></div><div class="acts"><button class="btn" data-do="In a real shop you would add one here.">Add another address</button></div>`,
+    Addresses: () => editing === 'new'
+      ? `<h1>Add an address</h1><p class="dim">For a gift, or for the office.</p><form><label>Who is it for?<input name="who" required autocomplete="off"></label><label>Street<input name="street" required autocomplete="off"></label><label>City<input name="city" required autocomplete="off"></label><label>Email for tracking<input name="email" type="email" required autocomplete="off"></label><div class="acts"><button class="btn key" type="submit">Add address</button><button class="btn" type="button" data-back>Never mind</button></div></form>`
+      : editing
+      ? `<h1>Edit home address</h1><form><label>Street<input name="street" required value="${esc(address.street)}"></label><label>City<input name="city" required value="${esc(address.city)}"></label><label>Postcode<input name="postcode" required value="${esc(address.postcode)}"></label><div class="acts"><button class="btn key" type="submit">Save address</button><button class="btn" type="button" data-back>Never mind</button></div></form>`
+      : `<h1>Your addresses</h1><p class="dim">We post your orders here.</p>${note()}<div class="rowx"><div><h2>Home</h2><p class="dim">${esc(address.street)}, ${esc(address.city)} ${esc(address.postcode)}</p></div><button class="btn" data-edit="home">Edit home address</button></div>${others.map((o) => `<div class="rowx"><div><h2>Another address</h2><p class="dim">${esc(o.street)}, ${esc(o.city)}</p></div></div>`).join('')}<div class="acts"><button class="btn" data-edit="new">Add another address</button></div>`,
     Payments: () => `<h1>Payments</h1><p class="dim">Invoices and how you pay.</p>${note()}<div class="rowx"><div><h2>Invoice for N-1042</h2><p class="dim">19 December, 2,400 taka</p></div><button class="btn" data-do="Here it would save a PDF.">Download invoice</button></div><div class="rowx"><div><h2>Wallet</h2><p class="dim">Used for your last two orders</p></div><button class="btn" data-do="In a real shop you would pick another way to pay here.">Change payment method</button></div>`,
   };
   const draw = () => {
-    el.innerHTML = `<div class="shop"><div class="mast"><div class="in"><div class="logo"><svg viewBox="0 0 40 34" fill="#fff"><path d="M3 22h34l-6 10H9Z"/><path d="M20 2v17H7Z"/><path d="M22 7v12h10Z" opacity=".75"/></svg>Nouka Prints</div><nav aria-label="Shop">${TABS.map((t) => `<button data-tab="${t}"${t === view ? ' aria-current="page"' : ''}>${t}</button>`).join('')}</nav></div></div><div class="in body">${views[view]()}</div></div>`;
+    el.innerHTML = `<div class="shop"><div class="mast"><div class="in"><div class="logo"><svg viewBox="0 0 40 34" fill="#fff"><path d="M3 22h34l-6 10H9Z"/><path d="M20 2v17H7Z"/><path d="M22 7v12h10Z" opacity=".75"/></svg>Nouka Prints</div><nav aria-label="Shop">${TABS.map((t) => `<button data-tab="${t}" data-supportium-say="${SAYS[t]}"${t === view ? ' aria-current="page"' : ''}>${t}</button>`).join('')}</nav></div></div><div class="in body">${views[view]()}</div></div>`;
   };
   el.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('button');
@@ -67,7 +77,7 @@ export const mountShop = (el: HTMLElement) => {
       editing = false;
       said = '';
     } else if ('edit' in b.dataset) {
-      editing = true;
+      editing = b.dataset.edit === 'new' ? 'new' : 'home';
       said = '';
     } else if ('back' in b.dataset) editing = false;
     else if (b.dataset.do) said = b.dataset.do;
@@ -76,9 +86,11 @@ export const mountShop = (el: HTMLElement) => {
   });
   el.addEventListener('submit', (e) => {
     e.preventDefault();
-    Object.assign(address, Object.fromEntries(new FormData(e.target as HTMLFormElement)));
+    const typed = Object.fromEntries([...new FormData(e.target as HTMLFormElement)].map(([k, v]) => [k, String(v)]));
+    if (editing === 'new') others.push({ street: typed.street, city: typed.city });
+    else Object.assign(address, typed);
+    said = editing === 'new' ? 'Address added.' : 'Address saved. Orders that are not printed yet use it from now on.';
     editing = false;
-    said = 'Address saved. Orders that are not printed yet use it from now on.';
     draw();
   });
   draw();

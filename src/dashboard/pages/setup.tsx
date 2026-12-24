@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Settings } from '../../core/types.ts';
+import { ask } from '../ask.ts';
 import { useDesk } from '../client.ts';
 import { Button, Choice, Field, Text, Top, useDraft } from '../ui.tsx';
 
@@ -7,18 +8,33 @@ const PLACES: [string, string][] = [
   ['OpenRouter', 'https://openrouter.ai/api/v1'], ['OpenAI', 'https://api.openai.com/v1'], ['Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai'], ['Groq', 'https://api.groq.com/openai/v1'], ['Ollama on this machine', 'http://localhost:11434/v1'],
 ];
 
+const Password = () => {
+  const { act } = useDesk();
+  const [f, setF] = useState({ now: '', password: '' });
+  const save = () => act(() => ask('POST', '/api/auth/password', f), 'Password changed. Other devices are signed out').then((r) => r && setF({ now: '', password: '' }));
+  return (
+    <section className="form">
+      <h2>Password</h2>
+      <Text label="Current password" type="password" value={f.now} set={(now) => setF({ ...f, now })} />
+      <Text label="New password" type="password" hint="At least 10 characters." value={f.password} set={(password) => setF({ ...f, password })} />
+      <div><Button disabled={!f.now || f.password.length < 10} onClick={save}>Change password</Button></div>
+    </section>
+  );
+};
+
 export const Setup = () => {
   const { state, call, act, base, signOut, look, setLook } = useDesk();
   const { draft: d, set, changed } = useDraft<Settings>(state.settings, JSON.stringify(state.settings));
   const [key, setKey] = useState('');
+  const [notifyAddress, setAddress] = useState('');
   const [models, setModels] = useState<string[]>([]);
   const [busy, setBusy] = useState('');
   const demo = !base;
   const p = d.provider;
   const provider = (x: Partial<Settings['provider']>) => set('provider')({ ...p, ...x });
-  const save = () => act(() => call('PUT', 'settings', { ...d, origins: d.origins.filter((o) => o.trim()), key }), 'Saved').then((r) => r && setKey(''));
+  const save = () => act(() => call('PUT', 'settings', { ...d, origins: d.origins.filter((o) => o.trim()), key, notifyAddress, notify: { on: !!d.notify?.on, link: demo ? '' : location.origin + location.pathname } }), 'Saved').then((r) => { if (r) { setKey(''); setAddress(''); } });
   const run = async (what: string, work: () => Promise<unknown>) => { setBusy(what); await work(); setBusy(''); };
-  const dirty = changed || !!key;
+  const dirty = changed || !!key || !!notifyAddress;
   return (
     <div className="page setup">
       <div className="head"><Top title="Settings" /><Button look="main" disabled={!dirty} onClick={save}>Save</Button></div>
@@ -51,6 +67,18 @@ export const Setup = () => {
           </>}
         </>}
       </section>
+      <section className="form">
+        <h2>When someone waits for you</h2>
+        {demo ? <p className="notice">On your own server, Supportium can tell you in Slack, Discord or anywhere that takes a webhook, the moment a visitor asks for a person.</p> : <>
+          <Text label="Webhook address" type="password" hint={state.settings.notify?.on ? 'An address is saved. Leave this empty to keep it.' : 'Make an incoming webhook in Slack or Discord and paste its address. It is kept encrypted, and gets the visitor’s question.'} value={notifyAddress} set={setAddress} placeholder="https://" />
+          {state.settings.notify?.on && <div className="row"><Button disabled={dirty || !!busy} onClick={() => run('notice', () => act(() => call('POST', 'settings/notice'), 'Sent. Look for it there'))}>{busy === 'notice' ? 'Sending' : 'Send a test'}</Button><Button look="quiet" onClick={() => set('notify')({ on: false, link: '' })} disabled={!d.notify?.on}>{d.notify?.on ? 'Stop the notices' : 'Save to stop them'}</Button></div>}
+        </>}
+      </section>
+      <section className="form">
+        <h2>Old chats</h2>
+        <Choice label="Delete a chat" hint="Counted from its last message. A visitor who is waiting is never deleted, and your articles stay." value={String(d.keepDays ?? 0)} set={(v) => set('keepDays')(Number(v))} options={[['0', 'Never'], ['30', 'After 30 days'], ['90', 'After 90 days'], ['365', 'After a year']]} />
+      </section>
+      {signOut && base === location.origin && <Password />}
       {signOut && <Button icon="out" onClick={signOut}>Sign out</Button>}
     </div>
   );

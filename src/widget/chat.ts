@@ -1,9 +1,12 @@
 import type { Door, VisitorConversation, VisitorMessage } from '../core/api.ts';
+import type { Pin } from '../core/types.ts';
 import { faceSvg, inkOn } from '../core/face.ts';
 import { h, ICONS, richText, svg } from './dom.ts';
 import { Guide, type GuideState } from './guide.ts';
 import { nameable, readPage } from './page.ts';
+import { forgetRecording, record, savedRecording } from './record.ts';
 import { css } from './styles.ts';
+import { watchStuck } from './watch.ts';
 import { speak } from './words.ts';
 
 export interface Transport {
@@ -58,9 +61,10 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   let open = false;
   let sending = false;
   let problem = '';
-  let pin: { label: string; role: string } | null = null;
+  let pin: Pin | null = null;
   let shown = 0;
-  let queued = false;
+  /** Goes out when the answer under way is in. Empty means whatever is in the box by then. */
+  let queued: string | null = null;
   let poll = 0;
   let gone = false;
 
@@ -139,8 +143,64 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       // The last press may still be changing the page, so look a moment later.
       setTimeout(answer, finished ? 700 : 0);
       if (finished) setTimeout(() => !gone && !guide.running && show(true), 800);
+    }, (i) => {
+      // The owner hears about a stop that is not on the page. The visitor's chat stays as it is.
+      if (saved) void transport.post(`/api/chat/${saved.id}/lost`, { messageId: m.id, index: i, page: location.pathname }, saved.token).catch(() => {});
     });
     show(false);
+  };
+
+  // ------------------------------------------------------------- noticing
+  const NUDGED = `supportium:nudged:${door.id}`;
+  let tip: HTMLElement | null = null;
+  const nudge = (words: string | null, accept?: () => void) => {
+    tip?.remove();
+    tip = null;
+    if (!words) return;
+    tip = h('div', { class: 'tip', role: 'status' }, h('p', {}, words),
+      h('div', { class: 'row' }, accept && h('button', { class: 'chip main', type: 'button', onclick: () => { nudge(null); accept(); } }, w.helpMe),
+        h('button', { class: 'chip', type: 'button', onclick: () => nudge(null) }, accept ? w.later : w.close)));
+    wrap.append(tip);
+  };
+  let unwatch = () => {};
+  const nudged = () => {
+    try {
+      return sessionStorage.getItem(NUDGED);
+    } catch {
+      return null;
+    }
+  };
+  if (door.stuck && !nudged())
+    unwatch = watchStuck(scope, (s) => {
+      if (open || guide.running) return;
+      try {
+        sessionStorage.setItem(NUDGED, '1');
+      } catch {
+        // Then it may be offered once more on the next page.
+      }
+      if (s.kind === 'form') return nudge(w.stuckForm, () => { show(true); void send(w.helpForm); });
+      nudge(w.stuckPress(s.label), () => { pin = { label: s.label, role: 'button' }; show(true); void send(w.helpPress); });
+    });
+
+  // ------------------------------------------------------------- recording
+  let stopRecording = () => {};
+  const startRecording = async (code: string) => {
+    const was = savedRecording();
+    try {
+      const { name } = await transport.get(`/api/record/${code}`);
+      if (gone) return;
+      show(false);
+      nudge(null);
+      unwatch();
+      wrap.hidden = true;
+      stopRecording();
+      stopRecording = record(root, scope, w, { code, name, steps: was?.code === code ? was.steps : [] },
+        async (steps) => void (await transport.post(`/api/record/${code}`, { walkthrough: steps })),
+        () => { wrap.hidden = false; stopRecording = () => {}; });
+    } catch (e) {
+      forgetRecording();
+      nudge((e as Error).message);
+    }
   };
 
   // ------------------------------------------------------------- talking
@@ -192,13 +252,14 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       sending = false;
       if (!gone) {
         accept(c, true);
-        if (queued) setTimeout(() => void send(box.value));
+        const next = queued;
+        if (next !== null) setTimeout(() => void send(next || box.value));
       }
-      queued = false;
+      queued = null;
       return true;
     } catch (e) {
       sending = false;
-      queued = false;
+      queued = null;
       problem = (e as { status?: number }).status ? (e as Error).message : w.offline;
       draw();
       return false;
@@ -208,7 +269,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     const said = words.trim();
     if (!said) return;
     if (sending) {
-      queued = true; // It goes out as soon as the answer under way is in.
+      queued = said === box.value.trim() ? '' : said;
       return;
     }
     const held = pin;
@@ -264,7 +325,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     cover.addEventListener('pointermove', under);
     cover.addEventListener('click', (e) => {
       under(e);
-      if (hit) pin = { label: hit.label, role: hit.role };
+      if (hit) pin = { label: hit.label, role: hit.role, ...(hit.says && { says: hit.says }) };
       finish();
       draw();
     });
@@ -280,6 +341,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     launch.hidden = want;
     wrap.classList.toggle('open', want);
     if (want) {
+      nudge(null);
       dot.hidden = true;
       guide.stop(false);
       draw();
@@ -372,7 +434,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     shown = all.length;
     status.textContent = talk?.status === 'person' ? w.withPerson : talk?.status === 'waiting' ? w.waiting : door.company && door.company !== door.name ? door.company : w.online;
     held.hidden = !pin;
-    if (pin) held.replaceChildren(svg(ICONS.point), h('b', {}, pin.label), h('button', { class: 'tool', type: 'button', 'aria-label': w.close, onclick: () => { pin = null; draw(); } }, svg(ICONS.close)));
+    if (pin) held.replaceChildren(svg(ICONS.point), h('b', {}, pin.label), ...(door.explain ? [h('button', { class: 'chip', type: 'button', onclick: () => void send(w.whatIs) }, w.whatIs)] : []), h('button', { class: 'tool', type: 'button', 'aria-label': w.close, onclick: () => { pin = null; draw(); } }, svg(ICONS.close)));
     go.disabled = !box.value.trim() || sending;
   };
 
@@ -384,7 +446,15 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     if (m && was) showGuide(m, was.index);
   }
 
+  // The dashboard opens the website with a code in the address. It stays out of the history.
+  const asked = /^#supportium-record=(\w+)$/.exec(location.hash)?.[1];
+  if (asked) history.replaceState(null, '', location.pathname + location.search);
+  const recordCode = asked ?? savedRecording()?.code;
+  if (recordCode) void startRecording(recordCode);
+
   return {
+    /** Learn a path by watching: each press becomes a stop of the skill behind this code. */
+    record: startRecording,
     open: () => show(true),
     close: () => show(false),
     ask: (words: string) => {
@@ -394,6 +464,8 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     reset: fresh,
     destroy() {
       gone = true;
+      unwatch();
+      stopRecording();
       clearTimeout(poll);
       guide.destroy();
       removeEventListener('pointermove', watch);

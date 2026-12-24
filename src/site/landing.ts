@@ -52,17 +52,17 @@ const run = [
 const questions = [
   ['Do I need an AI key?', 'No. Without one, Supportium quotes your articles, runs your skills and points at things on the page. With one, it understands any wording and solves new problems. You choose the provider, and your key is encrypted before it is stored.'],
   ['What does it cost?', `Supportium is free when you run it yourself. You pay for your server, and your AI provider if you connect one. ${HOSTED ? 'The hosted one is paid.' : 'A paid, hosted one opens soon.'} A daily limit in the settings keeps the AI bill in check.`],
-  ['What can it see on my page?', 'The page’s title, its headings and the names of buttons, links and fields. It never sees what someone typed into your page, and you can mark any part of a page as private.'],
+  ['What can it see on my page?', 'The page’s title, its headings, and the names of buttons, links and fields. It also knows whether a required field is still empty or marked as wrong, but never what someone typed. You can mark any part of a page as private.'],
   ['Can it do things for my visitor?', 'It never presses anything on the page. A skill can call one address of yours, such as an order lookup, and can ask the visitor to confirm first.'],
   ['Where are the chats kept?', 'On your own server when you run Supportium yourself, and on ours when we host it. If you connect an AI provider, each question goes to that provider with the matching articles and the names on the page.'],
   ['Is the hosted one different?', 'The bots, skills, guide and dashboard are the same. With the hosted one you sign up instead of setting up a server, and we keep it running.'],
-  ['How finished is it?', 'This is version 0.1, the first working version. It has not run on a busy website yet, so try it on a small one first.'],
+  ['How finished is it?', 'This is version 1.0. Every change is checked automatically, but it has not run on a busy website yet, so start with a small one.'],
 ];
 
 const hero = `
 <header class="nav">
   <a class="brand" href="#">${face(LIME)}Supportium</a>
-  <nav aria-label="On this page"><a href="#how">How it works</a><a href="#team">Teams</a><a href="#skills">Skills</a><a href="#get">Get it</a></nav>
+  <nav aria-label="On this page"><a href="#how">How it works</a><a href="#team">Teams</a><a href="#built">Skills</a><a href="#get">Get it</a></nav>
   <a class="l-key small" href="#dashboard">Open the dashboard</a>
 </header>
 <section class="hero">
@@ -117,6 +117,36 @@ const skills = `
     <div class="fields"><b>Order number</b><i>N-1009</i><b>Email</b><i>&nbsp;</i><b>What went wrong?</b><i class="tall">The cover is bent at one corner.</i><span class="l-key small">Send</span></div></div>
 </section>`;
 
+const built: [string, [string, string][]][] = [
+  ['For your visitors', [
+    ['Shows people around', 'Makes a tour of whatever page they are on. You write no walkthrough.'],
+    ['Finds what a form is missing', 'The cursor goes to each empty or wrong field and says what it needs.'],
+    ['Explains what someone points at', 'They point at a thing, and the bot answers about that thing.'],
+    ['Notices when someone is stuck', 'A button pressed again and again, or a form refused twice, gets an offer of help.'],
+    ['Asks a teammate', 'Two questions in one? The bots work it out together and send one answer.'],
+  ]],
+  ['For you', [
+    ['Briefs the person who takes over', 'You read what they want and what was tried before you write a word.'],
+    ['Learns a path by watching you', 'Press Record, walk through your own site, and each press becomes a stop.'],
+    ['Keeps a path that worked', 'When a bot finds the way by itself, one press makes it a skill.'],
+    ['Notices a path that broke', 'Your site changed? The bot tells you which stop it can’t find any more.'],
+  ]],
+];
+const builtIn = `
+<section class="built" id="built">
+  <div class="b-list"><h2>Nine skills come built in</h2>
+    <p class="b-lead">They work from the first day, for every bot, and rest on what Supportium has: a cursor of its own, bots that work as a team, and drafts that wait for you. You can switch each one off.</p>
+    ${built.map(([who, list]) => `<h3>${who}</h3><dl>${list.map(([t, p]) => `<div><dt>${t}</dt><dd>${p}</dd></div>`).join('')}</dl>`).join('')}</div>
+  <form class="b-try" data-try>
+    <h3>Try one here</h3><p>Press Send with the form empty, or ask the bot what is missing.</p>
+    <label>Who is the gift card for?<input name="who" required autocomplete="off"></label>
+    <label>Their email<input name="email" type="email" required autocomplete="off"></label>
+    <label>How much?<select name="sum" required><option value="">Choose</option><option>500 taka</option><option>1,000 taka</option></select></label>
+    <div class="b-acts"><button type="submit" class="l-key">Send the gift card</button><button type="button" class="b-ask" data-missing>What is missing?</button></div>
+    <p class="b-done" role="status" hidden>That went through. It’s an example, so nothing was sent.</p>
+  </form>
+</section>`;
+
 const row = (color: string, name: string, text: string, badge = '') => `<div>${face(color)}<p><b>${name}</b><small>${text}</small></p>${badge && `<em>${badge}</em>`}</div>`;
 const doors = `
 <section class="doors" data-grow>
@@ -149,6 +179,6 @@ const setup = `
 </section>
 <section class="faq"><h2>Good to know</h2><div>${questions.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>
 <footer>${face(LIME)}<p>Ask the bot in the corner.<br>It knows this page.</p>
-  <nav aria-label="More"><a href="#shop">Example shop</a><a href="#dashboard">Dashboard</a><a href="#get">Free or hosted</a>${REPO ? `<a href="${REPO}">GitHub</a>` : ''}</nav><small>Supportium 0.1, Apache 2.0</small></footer>`;
+  <nav aria-label="More"><a href="#shop">Example shop</a><a href="#dashboard">Dashboard</a><a href="#get">Free or hosted</a>${REPO ? `<a href="${REPO}">GitHub</a>` : ''}</nav><small>Supportium 1.0, Apache 2.0</small></footer>`;
 
-export const landing = `${hero}<main>${how}${teams}${skills}${doors}${get}${setup}</main>`.replace(/>\n\s*</g, '><');
+export const landing = `${hero}<main>${how}${teams}${skills}${builtIn}${doors}${get}${setup}</main>`.replace(/>\n\s*</g, '><');

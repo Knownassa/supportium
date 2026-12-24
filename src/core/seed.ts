@@ -23,6 +23,8 @@ export const seed = (store: Store, now: string) => {
     theme: 'auto',
     provider: { kind: 'none', baseUrl: '', model: '', hasKey: false },
     dailyLimit: 300,
+    // The example shows everything, also the skill that is off in a new workspace.
+    own: { stuck: true },
   });
 
   skill({
@@ -54,7 +56,7 @@ export const seed = (store: Store, now: string) => {
     role: 'Greets visitors, answers general questions about Nouka Prints and passes the rest to the right teammate.',
     color: LIME,
     welcome: 'Hi, I am Nila from Nouka Prints. Ask me anything, and I can show you around the page too.',
-    quickReplies: ['How long does delivery take?', 'Change my delivery address', 'My print arrived damaged', 'Where is the gift receipt?'],
+    quickReplies: ['How long does delivery take?', 'Change my delivery address', 'My print arrived damaged', 'Where is the gift receipt?', 'Show me around'],
     instructions: 'Be warm and brief. Never promise a delivery date, only the usual time.',
   });
   bot({

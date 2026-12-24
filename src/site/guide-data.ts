@@ -8,25 +8,29 @@ const ARTICLES = [
   ['What Supportium costs', `Supportium is free when you run it yourself. You pay for your server, and your AI provider if you connect one. ${HOSTED ? `There is also a paid one that we host: ${HOSTED}` : 'A paid one that we host for you opens soon.'}`],
   ['Do I need an AI key or a model?', 'No. Without an AI model, Supportium quotes your articles, runs your skills and points at the page. That is how I am answering you right now.\n\nConnect a model and it understands any wording and solves new problems. It works with Anthropic and with providers that have an OpenAI-style address, including models on your own computer.'],
   ['How to put it on your website', 'Make a bot in the dashboard, copy its line of code, and paste it before the end of the body on every page. Add your site’s address in Settings first, so that other sites are turned away.'],
-  ['What the bot can see on a page', 'It sees the page’s title, headings, and the names of buttons, links and fields. It never sees what someone typed into your page. You can mark any part of a page as private.'],
+  ['What the bot can see on a page', 'It sees the page’s title, headings, and the names of buttons, links and fields. It knows whether a required field is still empty or wrong. It never sees what someone typed into your page. You can mark any part of a page as private.'],
   ['Where chats and data are stored', 'On your own server, in one database file, when you run it yourself. If you connect an AI provider, questions go to that provider together with the matching articles.'],
   ['Hosted or self-hosted?', `Both have the same bots, skills, guide and dashboard. Self-hosted is free and runs on your server. Hosted is paid, and we keep it running for you. ${HOSTED ? `Sign up at ${HOSTED}` : 'Hosted is not open yet.'}`],
   ['Bots and groups', 'One bot can do everything. In a group, the lead bot greets people and passes each question to the bot that knows it best.'],
   ['How the knowledge base learns', 'When a bot solves something your knowledge base lacks, a draft article waits for you. Approve it, and every bot uses it from the next question. Nothing is added without you.'],
   ['What a skill is', 'A skill is a job written down once: when to use it and what to do. It can walk a visitor through the page, collect details in a short form, or call an address of yours.'],
+  ['Skills that come built in', 'Every bot can make a tour of a page, find what a form is missing, explain what someone points at, notice when someone is stuck, and ask a teammate. For you, it briefs whoever takes over a chat, learns a path by watching you, keeps a path that worked, and tells you when one broke.'],
+  ['How do I hear about a visitor who waits?', 'Paste a webhook address from Slack, Discord or another service in Settings, and you hear about it at once. The dashboard shows it too.'],
+  ['Which version is this?', 'This is version 1.0. It has not run on a busy website yet, so start with a small one.'],
   ['Is it open source, and where is the code?', REPO ? `Yes, under the Apache 2.0 licence. The code is at ${REPO}` : 'It is being made as open source, under the Apache 2.0 licence. The code is not public yet.'],
 ];
 
 export const seedGuide = (store: Store) => {
   const now = new Date().toISOString();
   const t = { createdAt: now, updatedAt: now };
-  store.put('settings', { id: 'settings', company: 'Supportium', about: 'Supportium is an open source support bot for websites.', origins: [], theme: 'dark', provider: { kind: 'none', baseUrl: '', model: '', hasKey: false }, dailyLimit: 300 });
+  store.put('settings', { id: 'settings', company: 'Supportium', about: 'Supportium is an open source support bot for websites.', origins: [], theme: 'dark', provider: { kind: 'none', baseUrl: '', model: '', hasKey: false }, dailyLimit: 300, own: { stuck: true } });
   store.put('skills', {
     id: 'skl_tour', name: 'Show me around', when: 'Someone wants a tour, to look around the page or to see how it works.', on: true, form: [], action: null, ...t,
-    steps: 'Follow my cursor. I will stop at four places.',
+    steps: 'Follow my cursor. I will stop at five places.',
     walkthrough: [
       { target: '#how h2', say: 'Start here. Scroll on from this line and watch one bot answer, point and learn.' },
       { target: '#team h2', say: 'Bots can work as a team. Pick a question below to see who takes it.' },
+      { target: '#built h2', say: 'These skills come with every bot. The form beside them is real, so try it.' },
       { target: '.doors .cust .go', say: 'This is a whole example shop. Go in as a customer and ask its bots anything.' },
       { target: '#get h2', say: 'When you are ready, run it yourself for free, or let us host it.' },
     ],

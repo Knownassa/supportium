@@ -1,7 +1,7 @@
 // The website in one page: the landing page, the example shop as a customer sees it,
 // and the owner's dashboard. The address decides which one shows.
 
-import { StrictMode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import '@fontsource-variable/plus-jakarta-sans/index.css';
 import '../dashboard/styles.css';
@@ -71,6 +71,8 @@ const Stage = ({ again }: { again: () => void }) => {
     return () => { off = true; chat.current?.destroy(); chat.current = null; };
   }, [tab]);
 
+  // On a real website the dashboard opens it in a new tab. Here the shop is next door.
+  const record = useCallback((code: string) => { location.hash = 'shop'; void chat.current?.record(code); }, []);
   const owner = useMemo(() => tab && ((method: string, path: string, body?: unknown) => tab.call(method, `/api/owner/${path}`, body, undefined, true)), [tab]);
   return (
     <div className="stage">
@@ -81,7 +83,7 @@ const Stage = ({ again }: { again: () => void }) => {
         <button type="button" onClick={again}>Start over</button>
       </div>
       <div className="side" hidden={at === 'dashboard'} ref={shop} />
-      <div className="side" hidden={at !== 'dashboard'}>{tab && owner && <Dashboard call={owner} transport={tab.transport} base="" tick={tick} />}</div>
+      <div className="side" hidden={at !== 'dashboard'}>{tab && owner && <Dashboard call={owner} transport={tab.transport} base="" tick={tick} record={record} />}</div>
     </div>
   );
 };
