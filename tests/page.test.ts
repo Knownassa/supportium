@@ -188,7 +188,7 @@ test('the owner records a path by walking it, and the bot walks it for the next 
   await press(rec, 'Next');
   rec().querySelectorAll('textarea')[1].value = 'This saves the PDF.';
   rec().querySelectorAll('textarea')[1].dispatchEvent(new dom.window.Event('input'));
-  await press(rec, 'Save the path');
+  await press(rec, 'Save');
   await until('the end', () => /Saved to the skill/.test(text(rec())));
   await press(rec, 'Close');
   await press(shop, 'Orders');

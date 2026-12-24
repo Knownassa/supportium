@@ -11,7 +11,7 @@ const en = {
   whatIs: 'What is this?', stuckForm: 'This form did not go through. I can show you what it needs.', stuckPress: (t: string) => `Is “${t}” not doing what you expect? I can help.`,
   helpMe: 'Show me', helpForm: 'What is missing on this form?', helpPress: 'This does not work for me', later: 'No thanks',
   recording: (n: string) => `Recording “${n}”`, recordStart: 'Press the things a visitor should press, in order. Your website works as usual.', recordMore: 'Go on, or press Next to write the comments.',
-  recordWords: 'This is what the cursor will say at each stop. Change it as you like.', recordSave: 'Save the path', recordStop: 'Stop without saving', recorded: 'Saved to the skill. You can close this page.',
+  recordWords: 'This is what the cursor will say at each stop. Change it as you like.', recordSave: 'Save', recordStop: 'Stop without saving', recorded: 'Saved to the skill. You can close this page.',
   undo: 'Undo', pressIt: (t: string) => `Press “${t}”.`, fillIn: (t: string) => `Fill in “${t}”.`,
 };
 const bn: typeof en = {

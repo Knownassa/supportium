@@ -408,7 +408,7 @@ export const createApp = (host: Host) => {
       const lines = m.form.fields.map((f) => {
         const v = text(values[f.name], f.type === 'long' ? 2000 : 300, f.label, f.required);
         if (v && f.type === 'email' && !/^\S+@\S+\.\S+$/.test(v)) throw new Refuse(400, `${f.label} does not look right.`);
-        return v ? `**${f.label}:** ${v}` : '';
+        return v ? `**${f.label}${/[:?？]\s*$/.test(f.label) ? '' : ':'}** ${v}` : '';
       });
       m.form.sent = true;
       say(c, { from: 'visitor', text: `**${m.form.name}**\n${lines.filter(Boolean).join('\n')}` });

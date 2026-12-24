@@ -13,7 +13,7 @@ export interface Brief {
   pointed?: string;
 }
 
-const plain = (s: string) => clip(s.replace(/\*\*/g, '').replace(/\s+/g, ' ').trim(), 220);
+const plain = (s: string) => clip(s.replace(/\*\*/g, '').trim().replace(/\s*\n+\s*/g, ', ').replace(/\s+/g, ' '), 220);
 
 export const briefOf = (store: Store, c: Conversation): Brief | null => {
   // Only what happened before a person joined.

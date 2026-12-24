@@ -48,7 +48,7 @@ body{margin:0}
 .rfoot{display:flex;gap:4px;padding:8px 10px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 .rfoot button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 4px;border:0;border-radius:15px;background:none;color:var(--mute);font-size:13px;font-weight:600}
 .rfoot button:hover{color:var(--ink);background:light-dark(#dfe8e4,#0e262c)}.rfoot [aria-current]{background:light-dark(#fff,#17353c);color:var(--ink)}
-.desk>main{grid-area:1/2;position:relative;overflow:auto;margin:8px 8px 8px 0;background:var(--sheet);border-radius:26px;overscroll-behavior:contain}
+.desk>main{scrollbar-width:thin;scrollbar-color:var(--line) transparent;grid-area:1/2;position:relative;overflow:auto;margin:8px 8px 8px 0;background:var(--sheet);border-radius:26px;overscroll-behavior:contain}
 
 .room{display:grid;grid-template-columns:minmax(0,1fr);height:100%}.room.open{grid-template-columns:minmax(0,1fr) 372px}
 .talk{position:relative;display:flex;flex-direction:column;overflow:hidden}
