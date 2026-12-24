@@ -1,5 +1,51 @@
 # What changed
 
+## 1.5.0, 24 December 2026
+
+### A new chat
+
+- **A new look:** a welcome in the bot's colour with the bots looking over the edge, the questions people often ask as a list, and answers that read like text instead of bubbles. It folds to a slim line once a visitor starts talking
+- The line at the bottom leads to Supportium's website
+
+### A faster guide that shows it is guiding
+
+- **Faster:** with an AI model, the bot answers and starts its cursor in one step instead of two, and the cursor itself sets off sooner
+- **The page steps back:** while a bot guides, the page shrinks into a frame in the bot's colour. A small box on the frame says who is guiding and how far along it is, and stops it. Prefer a thin border only? Switch off **Shrink the page while a bot guides** in Settings
+- **It can look:** an AI model that takes pictures can see the page as a picture when the names on it are not enough. What people typed and private parts are left out
+
+### Analytics
+
+- Chats, what bots solved alone, whether it helped, tokens and cost, for 7, 30 or 90 days, for each bot and model
+- **Token calculator:** starts from your own numbers, compares up to four models, and says what your daily limit can cost at most
+- Set a price for a model yourself, or look prices up in OpenRouter's public list
+
+### Articles worth reading, and a help center
+
+- **A real editor:** headings, steps, pictures, tip boxes, a menu when you press `/`, and an AI model that can improve a text and take it back
+- **Help center:** your articles as public pages at `/help`, with search, collections, your logo and colour, and the chat. You choose who can read each article: everyone, only your bots, or nobody yet
+- Answers in the chat link to the public article they came from
+
+### Teams, Slack and mail
+
+- **Teams:** groups of people, such as Billing. A team gets the tickets of its bots, and only its people see them. Move a ticket to another team beside its chat
+- **Slack:** a team can have a channel of its own. People are matched to their Slack account by email, or you pick it. Replies can be limited to people on the team
+- **Mail:** connect your own mail service (SMTP). Teammates get their link, the team hears about new tickets, a visitor who left gets your reply, and a forgotten password can be reset
+
+### Settings
+
+- A panel at the side, with a part for each thing, in place of the shortcuts at the top
+
+### When you update
+
+- Your articles stay between you and your bots until you make them public
+- **Look at the visitor's screen** is off until you switch it on, under **AI model** in Settings
+- To match people in Slack, install the Slack app again: it needs one more permission, to see the email of people in your workspace. Everything else keeps working without it
+
+### For developers
+
+- New: `/help`, `POST /api/forgot`, and under `/api/owner/`: `mail`, `help`, `collections`, `teams`, `slack/people`, `analytics/:days`, `prices` and `prices/find`
+- New packages: TipTap for the editor, and Nodemailer for mail
+
 ## 1.4.0, 24 December 2026
 
 ### People step in

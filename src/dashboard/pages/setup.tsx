@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Settings } from '../../core/types.ts';
+import { readPage } from '../../widget/page.ts';
 import { ask } from '../ask.ts';
-import { DOCS, useDesk } from '../client.ts';
-import { Button, Choice, Field, Text, Top, useDraft } from '../ui.tsx';
+import { count, DOCS, useDesk } from '../client.ts';
+import { Button, Choice, Field, Icon, Switch, Text, Top, useDraft, useGlide } from '../ui.tsx';
+import { HelpPart } from './helpcenter.tsx';
+import { MailPart } from './mail.tsx';
 import { ModelsPart } from './models.tsx';
-import { AsksPart, MePart, SlackPart, TeamPart } from './team.tsx';
+import { AsksPart, MePart, SlackPart, TeamPart, TeamsPart } from './team.tsx';
 
 const Account = () => {
   const { act } = useDesk();
@@ -22,7 +25,7 @@ const Account = () => {
     <section className="form">
       <h2>Your account</h2>
       <Text label="Name" value={f.name} set={(name) => setF({ ...f, name })} max={80} />
-      <Text label="Email" type="email" hint={saved.email ? 'You log in with it. Supportium sends no mail to it.' : 'Add one, and you log in with it from then on.'} value={f.email} set={(email) => setF({ ...f, email })} max={200} />
+      <Text label="Email" type="email" hint={saved.email ? 'You log in with it.' : 'Add one, and you log in with it from then on.'} value={f.email} set={(email) => setF({ ...f, email })} max={200} />
       <Text label="New password" type="password" hint="At least 10 characters. Leave it empty to keep the one you have." value={f.password} set={(password) => setF({ ...f, password })} />
       {changed && <Text label="Current password" type="password" value={f.now} set={(now) => setF({ ...f, now })} />}
       <div><Button disabled={!changed || !f.now || !f.email.trim() || (!!f.password && f.password.length < 10)} onClick={save}>Save my account</Button></div>
@@ -30,14 +33,19 @@ const Account = () => {
   );
 };
 
+const Look = () => {
+  const { look, setLook } = useDesk();
+  return <Choice label="Look" hint="Only on this device." value={look} set={setLook} options={[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Match my device']]} />;
+};
+
 /** All that a teammate can change: themselves, and how the dashboard looks. */
 const Mine = () => {
-  const { base, signOut, look, setLook, account } = useDesk();
+  const { base, signOut, account } = useDesk();
   return (
     <div className="page setup">
       <div className="head"><Top title="You" /></div>
       <MePart />
-      <section className="form"><h2>This dashboard</h2><Choice label="Look" hint="Only on this device." value={look} set={setLook} options={[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Match my device']]} /></section>
+      <section className="form"><h2>This dashboard</h2><Look /></section>
       {signOut && base === location.origin && <Account />}
       {account}
       {signOut && <div className="row"><Button icon="out" onClick={signOut}>Log out</Button></div>}
@@ -46,55 +54,104 @@ const Mine = () => {
 };
 export const Setup = () => (useDesk().state.me.role === 'owner' ? <Everything /> : <Mine />);
 
+interface Part { id: string; icon: string; name: string; now: string; on?: boolean; body: ReactNode }
+
 const Everything = () => {
-  const { state, call, act, base, signOut, account, look, setLook } = useDesk();
-  // Models save themselves. Changing one must not throw away what is half written here.
-  const { models: _, ...saved } = state.settings;
-  const { draft: d, set, changed } = useDraft<Omit<Settings, 'models'>>(saved, JSON.stringify(saved));
+  const { state, call, act, go, id, base, signOut, account } = useDesk();
+  // Models, mail, Slack and the help center save themselves. Changing one must not throw away what is half written here.
+  const { models: _, mail: _m, help: _h, slack: _s, seen: _n, ...saved } = state.settings;
+  const { draft: d, set, setDraft, changed } = useDraft<Omit<Settings, 'models' | 'mail' | 'help' | 'slack' | 'seen'>>(saved, JSON.stringify(saved));
   const [notifyAddress, setAddress] = useState('');
   const [busy, setBusy] = useState('');
   const demo = !base;
+  const s = state.settings;
   const save = () => act(() => call('PUT', 'settings', { ...d, origins: d.origins.filter((o) => o.trim()), notifyAddress, notify: { on: !!d.notify?.on, link: demo ? '' : location.origin + location.pathname } }), 'Saved').then((r) => { if (r) setAddress(''); });
   const run = async (what: string, work: () => Promise<unknown>) => { setBusy(what); await work(); setBusy(''); };
   const dirty = changed || !!notifyAddress;
-  return (
-    <div className="page setup">
-      <div className="head"><Top title="Settings" /><Button look="main" disabled={!dirty} onClick={save}>Save</Button></div>
-      <div className="jump" role="group" aria-label="Go to">{['Your business', 'How visitors see you', 'Your team', 'Answer from Slack', 'AI model', 'Old chats'].map((t) => <button key={t} type="button" onClick={(e) => [...e.currentTarget.closest('.setup')!.querySelectorAll('h2')].find((h) => h.textContent === t)?.parentElement!.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}>{t}</button>)}</div>
-      <section className="form">
-        <h2>Your business</h2>
+  const own = state.people.filter((p) => p.role !== 'slack').length;
+
+  const groups: [string, Part[]][] = [
+    ['Your business', [
+      { id: 'business', icon: 'home', name: 'General', now: s.company || 'Add your name', body: <section className="form">
+        <h2>General</h2>
         <Text label="Name" value={d.company} set={set('company')} max={80} />
         <Text label="What every bot should know" hint="A few lines: what you sell, to whom, and from where." value={d.about} set={set('about')} rows={3} max={4000} />
-        <Text label="Websites that can show the chat" hint="One on each line, such as https://nouka.example. Other sites are turned away." value={d.origins.join('\n')} set={(v) => set('origins')(v.split('\n'))} rows={2} />
+        <Look />
+      </section> },
+      { id: 'chat', icon: 'inbox', name: 'Chat on your website', now: s.origins.length ? count(s.origins.filter(Boolean).length, 'website') : 'No website yet', body: <section className="form">
+        <h2>Chat on your website</h2>
+        <Text label="Websites that can show the chat" hint="One on each line, such as https://nouka.example. Other sites are turned away." value={d.origins.join('\n')} set={(v) => set('origins')(v.split('\n'))} rows={3} />
         <Choice label="Chat colours" value={d.theme} set={set('theme')} options={[['auto', 'Follow the visitor'], ['light', 'Light'], ['dark', 'Dark']]} />
-      </section>
-      <MePart />
-      <TeamPart />
-      <section className="form">
-        <h2>When someone waits for you</h2>
+        <Switch label="Shrink the page while a bot guides" hint="The page steps back into a frame in the bot’s colour, so that nothing on it is covered. Switched off, there is only a thin border." on={d.shrink !== false} set={set('shrink')} />
+        <p className="hint">The line for your website is on each bot’s page, under <b>Add to your website</b>.</p>
+      </section> },
+      { id: 'help', icon: 'knowledge', name: 'Help center', now: s.help?.on ? 'Public' : 'Off', on: !!s.help?.on, body: <HelpPart /> },
+    ]],
+    ['People', [
+      { id: 'you', icon: 'eye', name: 'How visitors see you', now: state.me.name, body: <MePart /> },
+      { id: 'people', icon: 'people', name: 'People', now: count(own, 'person', 'people'), body: <TeamPart /> },
+      { id: 'teams', icon: 'bots', name: 'Teams', now: state.teams.length ? count(state.teams.length, 'team') : 'Everyone answers everything', body: <TeamsPart /> },
+    ]],
+    ['Reaching you', [
+      { id: 'tickets', icon: 'form', name: 'Tickets and notices', now: d.asks !== false ? 'A ticket comes first' : 'Visitors wait at once', body: <section className="form">
+        <h2>Tickets and notices</h2>
         <AsksPart on={d.asks !== false} set={set('asks')} />
         {demo ? <p className="notice">On your own server, Supportium can tell you in Slack, Discord or anywhere that takes a webhook, the moment a visitor asks for a person.</p> : <>
-          <Text label="Webhook address" type="password" hint={state.settings.notify?.on ? 'An address is saved. Leave this empty to keep it.' : 'For a short notice in Slack, Discord or elsewhere: make an incoming webhook there and paste its address. It is kept encrypted, and gets the visitor’s question.'} value={notifyAddress} set={setAddress} placeholder="https://" />
-          {state.settings.notify?.on && <div className="row"><Button disabled={dirty || !!busy} onClick={() => run('notice', () => act(() => call('POST', 'settings/notice'), 'Sent. Look for it there'))}>{busy === 'notice' ? 'Sending' : 'Send a test'}</Button><Button look="quiet" onClick={() => set('notify')({ on: false, link: '' })} disabled={!d.notify?.on}>{d.notify?.on ? 'Stop the notices' : 'Save to stop them'}</Button></div>}
+          <Text label="Webhook address" type="password" hint={s.notify?.on ? 'An address is saved. Leave this empty to keep it.' : 'For a short notice in Slack, Discord or elsewhere: make an incoming webhook there and paste its address. It is kept encrypted, and gets the visitor’s question.'} value={notifyAddress} set={setAddress} placeholder="https://" />
+          {s.notify?.on && <div className="row"><Button disabled={dirty || !!busy} onClick={() => run('notice', () => act(() => call('POST', 'settings/notice'), 'Sent. Look for it there'))}>{busy === 'notice' ? 'Sending' : 'Send a test'}</Button><Button look="quiet" onClick={() => set('notify')({ on: false, link: '' })} disabled={!d.notify?.on}>{d.notify?.on ? 'Stop the notices' : 'Save to stop them'}</Button></div>}
         </>}
-      </section>
-      <SlackPart />
-      <ModelsPart limit={<Field label="Most AI replies in a day" hint="After this, bots go on without the model until midnight UTC, so a busy day cannot run up your bill. Your own subscription is not counted.">{(id) => <input id={id} type="number" min={0} className="short" value={d.dailyLimit} onChange={(e) => set('dailyLimit')(Number(e.target.value))} />}</Field>} />
-      <section className="form">
-        <h2>This dashboard</h2>
-        <Choice label="Look" hint="Only on this device." value={look} set={setLook} options={[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Match my device']]} />
-      </section>
-      <section className="form">
+      </section> },
+      { id: 'mail', icon: 'send', name: 'Email', now: s.mail ? s.mail.from : 'Not connected', on: !!s.mail, body: <MailPart /> },
+      { id: 'slack', icon: 'link', name: 'Slack', now: s.slack ? `#${s.slack.name}` : 'Not connected', on: !!s.slack, body: <SlackPart /> },
+    ]],
+    ['Supportium', [
+      { id: 'models', icon: 'learning', name: 'AI model', now: s.models.main ? s.models.connections.find((c) => c.id === s.models.main!.on)?.name ?? '' : 'Not connected', on: !!s.models.main, body: <>
+        <ModelsPart limit={<Field label="Most AI replies in a day" hint="After this, bots go on without the model until midnight UTC, so a busy day cannot run up your bill. Your own subscription is not counted.">{(x) => <input id={x} type="number" min={0} className="short" value={d.dailyLimit} onChange={(e) => set('dailyLimit')(Number(e.target.value))} />}</Field>} />
+        <EyesPart on={d.eyes === true} set={set('eyes')} />
+      </> },
+      { id: 'data', icon: 'copy', name: 'Old chats', now: d.keepDays ? `Deleted after ${d.keepDays} days` : 'Kept', body: <section className="form">
         <h2>Old chats</h2>
         <Choice label="Delete a chat" hint="Counted from its last message. A visitor who is waiting is never deleted, and your articles stay." value={String(d.keepDays ?? 0)} set={(v) => set('keepDays')(Number(v))} options={[['0', 'Never'], ['30', 'After 30 days'], ['90', 'After 90 days'], ['365', 'After a year']]} />
+      </section> },
+      { id: 'account', icon: 'setup', name: signOut || account ? 'Your account' : 'First steps', now: signOut ? 'Login and first steps' : 'Go through them again', body: <>
+        {signOut && base === location.origin && <Account />}
+        {account}
+        <section className="form"><h2>First steps</h2><p className="hint">Go through the setup again whenever you like. Nothing is lost.</p>
+          <div className="row"><Button onClick={() => act(() => call('PUT', 'onboarding', { step: 0, done: false, hidden: false }))}>Go through the setup again</Button><a className="btn plain" href={DOCS} target="_blank" rel="noopener noreferrer">Read the docs</a>{signOut && <Button icon="out" onClick={signOut}>Log out</Button>}</div></section>
+      </> },
+    ]],
+  ];
+  const all = groups.flatMap(([, parts]) => parts);
+  const open = all.find((p) => p.id === id) ?? all[0];
+  const list = useGlide<HTMLElement>(open.id);
+  return (
+    <div className={`panes two setpanes ${id ? 'showing' : ''}`}>
+      <nav className="list glide setnav" aria-label="Settings" ref={list}>
+        <Top title="Settings" />
+        {groups.map(([title, parts]) => [<h2 key={title}>{title}</h2>, ...parts.map((p) => (
+          <button key={p.id} type="button" className="artrow" aria-current={p.id === open.id} onClick={() => go('setup', p.id)}>
+            <span className="setmark"><Icon name={p.icon} size={19} /></span><span><b>{p.name}</b><i>{p.on && <em className="lit" />}{p.now}</i></span>
+          </button>))])}
+      </nav>
+      <section className="setpage setup" key={open.id} aria-label={open.name}>
+        <Button className="narrow" icon="back" look="quiet" onClick={() => go('setup')}>Settings</Button>
+        {open.body}
+        {dirty && <div className="unsaved" role="status"><span>You have changes that are not saved</span><Button look="quiet" onClick={() => { setDraft(saved); setAddress(''); }}>Undo</Button><Button look="main" onClick={save}>Save</Button></div>}
       </section>
-      {signOut && base === location.origin && <Account />}
-      {account}
-      <div className="row">
-        <Button onClick={() => act(() => call('PUT', 'onboarding', { step: 0, done: false, hidden: false }))}>Go through the setup again</Button>
-        <a className="btn plain" href={DOCS} target="_blank" rel="noopener noreferrer">Read the docs</a>
-        {signOut && <Button icon="out" onClick={signOut}>Log out</Button>}
-      </div>
     </div>
+  );
+};
+
+/** Lets bots look at the page, and shows the owner exactly what they would see. */
+const EyesPart = ({ on, set }: { on: boolean; set: (v: boolean) => void }) => {
+  const [seen, setSeen] = useState('');
+  const look = () => setSeen(readPage(document.body, true).picture ?? 'none');
+  return (
+    <section className="form">
+      <h2>What the bot sees</h2>
+      <Switch label="Look at the visitor’s screen" hint="With an AI model that takes pictures, the bot sees the page as a picture when it needs to, so it points at the right thing. What people type is left out, and so is anything you mark as private." on={on} set={set} />
+      <div><Button icon="eye" onClick={look}>{seen ? 'Draw it again' : 'Show me an example'}</Button></div>
+      {seen === 'none' ? <p className="hint">This browser could not draw the picture.</p> : seen && <figure className="seenpage"><img src={seen} alt="This page, the way a bot sees it" /><figcaption>This page, the way a bot sees it. The pink labels are how it says where to point.</figcaption></figure>}
+    </section>
   );
 };

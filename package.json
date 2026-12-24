@@ -1,6 +1,6 @@
 {
   "name": "supportium",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Open source support bots that answer from your knowledge base, show visitors around your site with a second cursor, and tell you what to write down next.",
   "license": "Apache-2.0",
   "homepage": "https://supportium.vercel.app",
@@ -23,21 +23,32 @@
     "build:site": "node --disable-warning=ExperimentalWarning scripts/build-site.ts",
     "start": "node --disable-warning=ExperimentalWarning src/server/index.ts",
     "reset-password": "node --disable-warning=ExperimentalWarning src/server/reset.ts",
-    "test": "node --disable-warning=ExperimentalWarning --test tests/core.test.ts tests/own.test.ts tests/models.test.ts tests/people.test.ts tests/server.test.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/core.test.ts tests/own.test.ts tests/models.test.ts tests/people.test.ts tests/reach.test.ts tests/analytics.test.ts tests/server.test.ts",
     "test:page": "npm run build:site && node --disable-warning=ExperimentalWarning --test tests/page.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0"
+    "@anthropic-ai/sdk": "^1.25.0",
+    "nodemailer": "^11.1.0"
   },
   "devDependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/extension-blockquote": "^3.35.3",
+    "@tiptap/extension-image": "^3.35.3",
+    "@tiptap/extensions": "^3.35.3",
+    "@tiptap/markdown": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "jsdom": "^31.3.0",
+    "marked": "^17.0.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.1.2",

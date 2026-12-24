@@ -2,6 +2,7 @@ import type { Door, VisitorConversation, VisitorMessage } from '../core/api.ts';
 import type { FaceOf } from '../core/live.ts';
 import type { Pin } from '../core/types.ts';
 import { faceSvg, initials, inkOn } from '../core/face.ts';
+import { HOME } from '../core/links.ts';
 import { h, ICONS, richText, svg } from './dom.ts';
 import { Guide, type GuideState } from './guide.ts';
 import { nameable, readPage } from './page.ts';
@@ -81,7 +82,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   paint();
   dark.addEventListener('change', paint);
 
-  const pic = (id: string | undefined, gone = false) => svg(faceSvg(bot(id).color), gone ? 'pic gone' : 'pic');
+  const pic = (id: string | undefined) => svg(faceSvg(bot(id).color), 'pic');
   // Someone from the team: their picture, or their first letters until it is here.
   const photos = new Map<string, Promise<string>>();
   const human = (f: FaceOf | undefined, cls = 'pic') => {
@@ -115,14 +116,19 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   const title = h('b', {}, door.name);
   const reach = h('button', { class: 'tool', type: 'button', title: w.person, 'aria-label': w.person, onclick: () => void call('person', {}) }, svg(ICONS.person));
   const stub = h('div', { class: 'stub', hidden: true });
+  const again = h('button', { class: 'tool', type: 'button', title: w.fresh, 'aria-label': w.fresh, onclick: () => fresh() }, svg(ICONS.fresh));
+  const welcome = door.welcome || w.type;
+  // Everyone who may answer looks over the edge. White is for whoever has the colour behind them.
+  const crew = [lead, ...door.bots.filter((b) => b.id !== lead.id).slice(0, 2)].map((b) => (b.color === lead.color ? '#ffffff' : b.color));
   const panel = h('section', { class: 'panel', role: 'dialog', 'aria-label': door.name, hidden: true },
-    h('header', { class: 'top' }, head,
-      h('div', { class: 'who' }, title, status),
-      reach,
-      h('button', { class: 'tool', type: 'button', title: w.fresh, 'aria-label': w.fresh, onclick: () => fresh() }, svg(ICONS.fresh)),
-      h('button', { class: 'tool', type: 'button', title: w.close, 'aria-label': w.close, onclick: () => show(false) }, svg(ICONS.close))),
-    h('div', { class: 'sheet' }, stub, log, held, bar),
-    h('div', { class: 'foot' }, `${w.by} `, h('b', {}, 'Supportium')));
+    h('div', { class: 'hat' },
+      h('header', { class: 'top' }, head,
+        h('div', { class: 'who' }, title, status),
+        reach, again,
+        h('button', { class: 'tool', type: 'button', title: w.close, 'aria-label': w.close, onclick: () => show(false) }, svg(ICONS.close))),
+      h('div', { class: `hello${welcome.length > 110 ? ' long' : ''}` }, h('div', {}, richText(welcome), h('div', { class: 'crew', 'aria-hidden': 'true' }, ...crew.map((c) => svg(faceSvg(c))))))),
+    h('div', { class: 'sheet' }, stub, log, held, bar,
+      h('a', { class: 'foot', href: HOME, target: '_blank', rel: 'noopener', 'aria-label': `${w.by} ${w.site}` }, w.by, svg(faceSvg('#3fb6c9')), h('b', {}, 'Supportium'))));
   wrap.append(panel, launch);
   root.append(wrap);
   into.append(host);
@@ -157,7 +163,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     if (!saved) return;
     saved.guide = s && saved.guide ? { ...s, messageId: saved.guide.messageId } : undefined;
     keep();
-  });
+  }, door.shrink);
   const showGuide = (m: VisitorMessage, index = 0) => {
     if (!m.guide || !saved) return;
     saved.guide = { steps: m.guide.steps, index, messageId: m.id };
@@ -165,7 +171,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     const b = bot(m.botId);
     const again = m.guide.state === 'done';
     guide.start({ steps: m.guide.steps, index }, { name: b.name, color: b.color, ink: inkOn(b.color) }, { x: r.right - 50, y: r.bottom - 50 }, (finished) => {
-      const answer = () => (again && !finished ? undefined : call('guided', { messageId: m.id, finished: finished && !again, page: readPage(scope) }));
+      const answer = () => (again && !finished ? undefined : call('guided', { messageId: m.id, finished: finished && !again, page: look() }));
       // The last press may still be changing the page, so look a moment later.
       setTimeout(answer, finished ? 700 : 0);
       if (finished) setTimeout(() => !gone && !guide.running && show(true), 800);
@@ -243,7 +249,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     const added = c.messages.slice(before).filter((m) => m.from === 'bot' || m.from === 'person');
     if (!open && added.length && !guide.running) dot.hidden = false;
     const m = added.findLast((x) => x.guide);
-    if (live && m?.guide?.start && open) setTimeout(() => open && !gone && showGuide(m), 1100);
+    if (live && m?.guide?.start && open) setTimeout(() => open && !gone && showGuide(m), 260);
     clearTimeout(poll);
     if (c.status === 'waiting' || c.status === 'person') poll = window.setTimeout(refresh, open ? 2500 : 10000);
   };
@@ -295,6 +301,19 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       return false;
     }
   };
+  // Drawing the page takes a moment, so it is done while someone types and not after they press Send.
+  let ahead: { at: number; y: number; page: ReturnType<typeof readPage> } | null = null;
+  const look = () => {
+    const page = ahead && Date.now() - ahead.at < 8000 && ahead.y === scrollY ? ahead.page : readPage(scope, door.eyes);
+    ahead = null;
+    return page;
+  };
+  if (door.eyes) box.addEventListener('input', () => {
+    if (box.value.trim() && !sending && (!ahead || Date.now() - ahead.at > 6000)) {
+      ahead = { at: Date.now(), y: -1, page: null as never };
+      setTimeout(() => { if (!gone) ahead = { at: Date.now(), y: scrollY, page: readPage(scope, true) }; }, 60);
+    }
+  });
   const send = async (words: string) => {
     const said = words.trim();
     if (!said) return;
@@ -308,7 +327,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     box.dispatchEvent(new Event('input'));
     talk = talk ?? { id: '', status: 'bot', botId: lead.id, messages: [] };
     talk.messages.push({ id: 'now', from: 'visitor', text: said, at: '', unsure: false, ...(held && { pin: held }) });
-    const ok = await call('message', { text: said, page: readPage(scope), ...(held && { pin: held }) });
+    const ok = await call('message', { text: said, page: look(), ...(held && { pin: held }) });
     if (!ok) {
       talk.messages = talk.messages.filter((m) => m.id !== 'now');
       if (!box.value) box.value = said;
@@ -461,8 +480,8 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   const extras = (m: VisitorMessage, last: boolean) => {
     const out: Node[] = [];
     if (m.sources?.length)
-      out.push(h('span', { class: 'src' }, `${w.from}: `, ...m.sources.flatMap((s, i) => [i ? ', ' : '', /^https?:\/\//.test(s.url) ? h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.title) : s.title])));
-    if (m.guide) out.push(h('button', { class: `chip${m.guide.state === 'offered' ? ' main' : ''}`, type: 'button', onclick: () => showGuide(m) }, m.guide.state === 'offered' ? w.show : w.again));
+      out.push(h('span', { class: 'src' }, h('span', { class: 'mark', role: 'img', 'aria-label': w.from }, svg(ICONS.book)), ...m.sources.map((s) => (/^https?:\/\//.test(s.url) ? h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.title) : h('span', {}, s.title)))));
+    if (m.guide) out.push(h('button', { class: `chip${m.guide.state === 'offered' ? ' main' : ''}`, type: 'button', onclick: () => showGuide(m) }, svg(ICONS.point), m.guide.state === 'offered' ? w.show : w.again));
     if (m.confirm?.state === 'asking') {
       out.push(h('button', { class: 'chip main', type: 'button', onclick: () => void call('confirm', { messageId: m.id, yes: true }) }, w.yes));
       out.push(h('button', { class: 'chip', type: 'button', onclick: () => void call('confirm', { messageId: m.id, yes: false }) }, w.no));
@@ -487,18 +506,21 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     }
     const all = talk?.messages ?? [];
     const near = log.scrollHeight - log.scrollTop - log.clientHeight < 120;
-    const rows: Node[] = [h('div', { class: 'm' }, pic(lead.id), h('div', { class: 'b' }, richText(door.welcome || w.type)))];
+    const rows: Node[] = [];
+    wrap.classList.toggle('talking', all.length > 0 || sending);
+    again.hidden = !all.length;
     const lastBot = all.findLastIndex((m) => m.from !== 'note');
     all.forEach((m, i) => {
       const isNew = i >= shown ? ' new' : '';
       if (m.from === 'note') return void rows.push(h('div', { class: `line${m.personId ? ' came' : ''}${isNew}` }, m.personId && known(m.personId) && human(known(m.personId)), m.text));
       const mine = m.from === 'visitor';
-      const next = all[i + 1];
+      const was = all[i - 1];
+      const first = !was || was.from !== m.from || was.botId !== m.botId || was.personId !== m.personId;
       rows.push(
         h('div', { class: `m${mine ? ' mine' : ''}${m.from === 'person' ? ' human' : ''}${isNew}` },
-          m.from === 'bot' && pic(m.botId, next?.from === 'bot' && next.botId === m.botId),
-          m.from === 'person' && human(known(m.personId), next?.from === 'person' && next.personId === m.personId ? 'pic gone' : 'pic'),
-          h('div', { class: 'b' }, m.from === 'person' && known(m.personId) && !(all[i - 1]?.from === 'person' && all[i - 1].personId === m.personId) && h('small', {}, known(m.personId)!.name), m.pin && h('span', { class: 'pin' }, svg(ICONS.point), m.pin.label), richText(m.text))),
+          m.from === 'bot' && first && h('div', { class: 'from' }, pic(m.botId), bot(m.botId).name),
+          m.from === 'person' && first && h('div', { class: 'from' }, human(known(m.personId)), known(m.personId)?.name ?? w.withPerson),
+          h('div', { class: 'b' }, m.pin && h('span', { class: 'pin' }, svg(ICONS.point), m.pin.label), richText(m.text))),
       );
       if (m.from !== 'bot') return;
       const more = extras(m, i === lastBot);
@@ -514,7 +536,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     if (talk?.writing && here) rows.push(h('div', { class: 'think' }, human(here), w.writing(here.name), h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'))));
     if (problem) rows.push(h('div', { class: 'err', role: 'alert' }, problem));
     if (!all.length && door.quickReplies.length)
-      rows.push(h('div', { class: 'quick' }, ...door.quickReplies.map((q) => h('button', { class: 'chip', type: 'button', onclick: () => void send(q) }, q))));
+      rows.push(h('div', { class: 'quick' }, h('h2', {}, w.askAbout), ...door.quickReplies.map((q) => h('button', { type: 'button', onclick: () => void send(q) }, q, svg(ICONS.next)))));
     log.replaceChildren(...rows);
     if (near || all.length !== shown || sending) log.scrollTop = log.scrollHeight;
     shown = all.length;

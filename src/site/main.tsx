@@ -8,6 +8,7 @@ import '../dashboard/styles.css';
 import './site.css';
 import './landing.css';
 import { DEFAULT_SETTINGS } from '../core/api.ts';
+import { helpScript, helpStyle } from '../core/help.ts';
 import type { Model } from '../core/model.ts';
 import { blank } from '../core/seed.ts';
 import { Dashboard } from '../dashboard/app.tsx';
@@ -19,8 +20,8 @@ import { findSample, sampleModel, type Sample } from './sample.ts';
 import { mountShop, shopCss } from './shop.ts';
 import { openTab, type Tab } from './tab.ts';
 
-type View = 'home' | 'shop' | 'demo' | 'start';
-const view = (): View => (['shop', 'demo', 'start'] as const).find((v) => location.hash === `#${v}`) ?? 'home';
+type View = 'home' | 'shop' | 'demo' | 'start' | 'help';
+const view = (): View => (/^#help(\/|$)/.test(location.hash) ? 'help' : (['shop', 'demo', 'start'] as const).find((v) => location.hash === `#${v}`) ?? 'home');
 // The demo was at #dashboard until 1.1. Links from then still work.
 const moved = () => { if (location.hash === '#dashboard') location.replace('#demo'); };
 moved();
@@ -44,7 +45,7 @@ const Example = () => {
 };
 
 const SAID: Record<View, string> = {
-  home: '', shop: 'An example shop, the way its customers see it.', demo: 'The shop owner’s side, with sample data.', start: 'What a new owner sees first.',
+  home: '', shop: 'An example shop, the way its customers see it.', demo: 'The shop owner’s side, with sample data.', start: 'What a new owner sees first.', help: 'The public help center, made from the shop’s articles.',
 };
 const NOBODY = { name: 'Rupa Akter', email: 'rupa@nouka.example', password: 'an example password' };
 
@@ -55,6 +56,27 @@ const Fresh = () => {
   const owner = useCallback((method: string, path: string, body?: unknown) => tab.call(method, `/api/owner/${path}`, body, undefined, true), [tab]);
   if (!inside) return <Gate me={{ ready: false, signedIn: false, kept: false, byEmail: false }} sample={NOBODY} send={async () => {}} done={() => setInside(true)} />;
   return <Dashboard call={owner} transport={tab.transport} base="" />;
+};
+
+const hash = () => location.hash;
+/** The public help center. On a real server these are plain pages of their own. */
+const HelpCenter = ({ tab }: { tab: Tab }) => {
+  const at = useSyncExternalStore(watch, hash);
+  const box = useRef<HTMLDivElement>(null);
+  const [q, setQ] = useState('');
+  const here = /^#help(\/|$)/.test(at);
+  useEffect(() => setQ(''), [at]);
+  useEffect(() => {
+    if (!here || !box.current) return;
+    const root = box.current.shadowRoot ?? box.current.attachShadow({ mode: 'open' });
+    const page = tab.help.page(at.replace(/^#help\/?/, ''), q);
+    root.innerHTML = `<style>:host{display:block;height:100%;overflow:auto}${helpStyle}</style>${page?.html ?? '<div class="help"><main><div class="in"><div class="plain"><h1>This help center is switched off</h1><p class="about">Switch it on in the demo, under Settings, Help center.</p></div></div></main></div>'}`;
+    box.current.scrollTop = 0;
+    helpScript(root, tab.help.hits, tab.help.vote);
+    root.querySelector('form')?.addEventListener('submit', (e) => { e.preventDefault(); setQ(root.querySelector('input')!.value); if (location.hash !== '#help') location.hash = 'help'; });
+    for (const a of root.querySelectorAll<HTMLAnchorElement>('.toc a')) a.addEventListener('click', (e) => { e.preventDefault(); root.getElementById(decodeURIComponent(a.hash.slice(1)))?.scrollIntoView({ behavior: 'smooth' }); });
+  }, [at, q, here, tab]);
+  return <div ref={box} className="helpcenter" />;
 };
 
 const Stage = ({ again }: { again: () => void }) => {
@@ -94,6 +116,7 @@ const Stage = ({ again }: { again: () => void }) => {
 
   // On a real website the dashboard opens it in a new tab. Here the shop is next door.
   const record = useCallback((code: string) => { location.hash = 'shop'; void chat.current?.record(code); }, []);
+  const openHelp = useCallback((path = '') => { location.hash = `help${path && `/${path}`}`; }, []);
   const owner = useMemo(() => tab && ((method: string, path: string, body?: unknown) => tab.call(method, `/api/owner/${path}`, body, undefined, true)), [tab]);
   return (
     <div className="stage">
@@ -102,12 +125,14 @@ const Stage = ({ again }: { again: () => void }) => {
         <b className="tag">Demo</b>
         <p>{SAID[at]} Nothing is saved.</p>
         {at !== 'start' && sample && <button type="button" className="ai" aria-pressed={ai} onClick={() => setAi(!ai)}><i />{ai ? 'AI answers on' : 'Turn on AI answers'}</button>}
-        {at === 'demo' && <a href="#start">See the first steps</a>}
+        {at === 'demo' && <a href="#start">First steps</a>}
+        {at === 'help' && <a href="#demo">Back to the dashboard</a>}
         {at === 'start' && <a href="#demo">See a full one</a>}
         <button type="button" onClick={again}>Start over</button>
       </div>
       <div className="side" hidden={at !== 'shop'} ref={shop} />
-      <div className="side" hidden={at !== 'demo'}>{tab && owner && <Dashboard call={owner} transport={tab.transport} base="" tick={tick} record={record} />}</div>
+      <div className="side" hidden={at !== 'demo'}>{tab && owner && <Dashboard call={owner} transport={tab.transport} base="" tick={tick} record={record} openHelp={openHelp} />}</div>
+      <div className="side" hidden={at !== 'help'}>{tab && <HelpCenter tab={tab} />}</div>
       <div className="side" hidden={at !== 'start'}><Fresh /></div>
     </div>
   );
@@ -126,7 +151,7 @@ const show = () => {
   landing.hidden = now !== 'home';
   app.hidden = now === 'home';
   document.documentElement.dataset.view = now;
-  document.title = now === 'shop' ? 'Example shop, Supportium' : now === 'demo' ? 'Demo, Supportium' : now === 'start' ? 'First steps, Supportium' : 'Supportium';
+  document.title = now === 'shop' ? 'Example shop, Supportium' : now === 'demo' ? 'Demo, Supportium' : now === 'start' ? 'First steps, Supportium' : now === 'help' ? 'Example help center, Supportium' : 'Supportium';
   if (now !== 'home' && !root) {
     root = createRoot(app);
     root.render(<StrictMode><Example /></StrictMode>);

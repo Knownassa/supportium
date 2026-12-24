@@ -1,5 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
+import type { Listed } from '../core/analytics.ts';
 import type { Notice } from '../core/api.ts';
 import type { Skill } from '../core/types.ts';
 
@@ -228,4 +229,18 @@ export const sendNotice = async (address: string, notice: Notice) => {
     throw new Error('That address did not answer.');
   });
   if (!res.ok) throw new Error(`That address refused it (${res.status}).`);
+};
+
+/** OpenRouter lists what nearly every model costs. Nothing about this Supportium goes with the question. */
+export const PRICE_LIST = 'https://openrouter.ai/api/v1/models';
+export const findPrices = async (from = PRICE_LIST): Promise<Listed[]> => {
+  const res = await fetch(from, { signal: AbortSignal.timeout(15_000) }).catch(() => { throw new Error('OpenRouter did not answer.'); });
+  if (!res.ok) throw new Error('OpenRouter did not send its list.');
+  const { data } = (await res.json()) as { data?: { id?: string; name?: string; pricing?: Record<string, unknown> }[] };
+  // Listed for one token, and easier to read for a million.
+  const each = (v: unknown) => (v === undefined || v === null || !(Number(v) >= 0) ? undefined : Math.round(Number(v) * 1e12) / 1e6);
+  return (Array.isArray(data) ? data : []).flatMap((m) => {
+    const [cost, out, read, write] = ['prompt', 'completion', 'input_cache_read', 'input_cache_write'].map((k) => each(m.pricing?.[k]));
+    return m.id && cost !== undefined && out !== undefined ? [{ id: String(m.id), name: String(m.name ?? m.id), in: cost, out, ...(read !== undefined && { read }), ...(write !== undefined && { write }) }] : [];
+  });
 };

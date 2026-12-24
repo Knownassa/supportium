@@ -23,6 +23,8 @@ export interface Bot {
   skillIds: Id[];
   /** A model of its own. Without one it uses the same as the others. */
   model?: ModelPick | null;
+  /** The people who get its tickets. Empty means everyone. */
+  teamId?: Id;
   createdAt: string;
   updatedAt: string;
 }
@@ -61,6 +63,8 @@ export interface Group {
   name: string;
   /** The bot that greets the visitor and passes work on. */
   leadId: Id;
+  /** The people who get its tickets, unless the bot that answers has a team of its own. */
+  teamId?: Id;
   memberIds: Id[];
   createdAt: string;
   updatedAt: string;
@@ -115,10 +119,38 @@ export interface Article {
   /** For a web page: when it was read, and a mark of what it said then, to see whether the owner changed it since. */
   read?: { at: string; mark: string };
   live: boolean;
+  /** Anyone can read it in the help center. */
+  public?: boolean;
+  /** One line under the title in the help center. */
+  about?: string;
+  /** Where it stands in the help center. */
+  collectionId?: Id;
+  /** What readers said to "Did this help?". */
+  votes?: { yes: number; no: number };
   /** Times a bot has answered from it. */
   used: number;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Articles that belong together. */
+export interface Collection {
+  id: Id;
+  name: string;
+  about: string;
+  /** The first one is on top. */
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A picture inside an article. */
+export interface Media {
+  id: Id;
+  type: string;
+  /** base64 */
+  data: string;
+  createdAt: string;
 }
 
 /** What an answer rested on. */
@@ -166,6 +198,18 @@ export interface Person {
   updatedAt: string;
 }
 
+/** People who answer the same kind of question. */
+export interface Team {
+  id: Id;
+  name: string;
+  color: string;
+  memberIds: Id[];
+  /** A channel of its own. Without one, its tickets go to the usual channel. */
+  slack?: { channel: string; name: string };
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** What a visitor fills in to reach a person. */
 export interface Ticket {
   number: number;
@@ -198,6 +242,8 @@ export interface Message {
   plan?: boolean;
   helped?: boolean;
   suggestionId?: Id;
+  /** The visitor had left, so this went to their email. */
+  mailed?: boolean;
 }
 
 export interface Conversation {
@@ -215,6 +261,8 @@ export interface Conversation {
   ticket?: Ticket;
   /** Who is, or was last, in charge of this chat. */
   personId?: Id;
+  /** The team whose ticket this is. */
+  teamId?: Id;
   /** Where this ticket stands in Slack. */
   slack?: { channel: string; ts: string };
   /** Two sentences from the bot for the person who takes over. */
@@ -268,13 +316,96 @@ export interface Settings {
   /** The number of the newest ticket. */
   tickets?: number;
   /** Tickets go to this Slack channel, and replies there go to the visitor. The keys are kept encrypted. */
-  slack?: { channel: string; name: string; team: string };
+  slack?: { channel: string; name: string; team: string; /** Only people on the team can answer from there. */ only?: boolean };
+  /** The owner's own mail service. The password is kept encrypted. */
+  mail?: Mail;
+  /** The public help center, made from the articles that are marked as public. */
+  help?: Help;
+  /** Bots may look at a picture of the visitor's page. */
+  eyes?: boolean;
+  /** The page gets a little smaller while a bot guides, so that the frame covers nothing. On unless switched off. */
+  shrink?: boolean;
   /** Delete a chat this many days after its last message. 0 keeps every chat. */
   keepDays?: number;
+  /** What each model costs, by its id. */
+  prices?: Record<string, Price>;
   /** Where the owner is in the first steps. A Supportium from before 1.2 has none, and is not asked. */
   onboarding?: { step: number; done: boolean; hidden?: boolean };
   /** The last website that opened the chat. */
   seen?: { origin: string; at: string };
+}
+
+/** In dollars, for a million tokens. */
+export interface Price {
+  in: number;
+  out: number;
+  /** Tokens the provider had in its cache, and tokens it put there. */
+  read?: number;
+  write?: number;
+}
+
+/** What one bot used of one model on one day. */
+export interface Usage {
+  id: Id;
+  day: string;
+  /** The connection's name, so that it is still known after the connection is gone. */
+  on: string;
+  model: string;
+  botId: Id;
+  /** Answers to visitors, the owner's own chats, or help with writing. */
+  who: 'visitors' | 'owner' | 'writing';
+  /** On the owner's own subscription, so it costs nothing extra. */
+  plan: boolean;
+  calls: number;
+  replies: number;
+  in: number;
+  out: number;
+  read: number;
+  write: number;
+}
+
+/** The numbers of chats that were deleted, for one bot and one day. */
+export interface DayCount {
+  id: Id;
+  day: string;
+  botId: Id;
+  chats: number;
+  person: number;
+  yes: number;
+  no: number;
+  by: Partial<Record<Basis | 'person', number>>;
+}
+
+export interface Mail {
+  host: string;
+  port: number;
+  /** tls: from the first byte. starttls: after a hello. none: only for a server next door. */
+  security: 'tls' | 'starttls' | 'none';
+  user: string;
+  /** The address that mail comes from, and the name beside it. */
+  from: string;
+  name: string;
+  /** Where answers to these mails go. Empty means the same address. */
+  replyTo: string;
+  /** Tell the team when a ticket comes in. */
+  tickets: boolean;
+  /** Send a person's reply to a visitor who has left. */
+  visitors: boolean;
+  /** Where the dashboard opens, for links in mail. */
+  link: string;
+}
+
+export interface Help {
+  on: boolean;
+  title: string;
+  intro: string;
+  color: string;
+  /** A small picture as a data: address. */
+  logo: string;
+  /** The bot or group whose chat is on these pages. Empty for none. */
+  door: Id;
+  /** Where this Supportium is reached, for links to articles. */
+  base: string;
 }
 
 /** What a field still needs. Never what is in it. */
@@ -290,6 +421,8 @@ export interface PageItem {
   says?: string;
   /** Part of the site's menu. */
   menu?: boolean;
+  /** Where it stands on the screen, such as "top right". */
+  at?: string;
 }
 
 /** What the widget reports about the page. Labels only: never what a visitor typed. */
@@ -298,6 +431,8 @@ export interface PageMap {
   path: string;
   headings: string[];
   items: PageItem[];
+  /** The visible part of the page, drawn by the widget with the refs on it. Used for one answer, and never stored. */
+  picture?: string;
 }
 
 export interface Tables {
@@ -309,5 +444,10 @@ export interface Tables {
   suggestions: Suggestion;
   settings: Settings;
   people: Person;
+  teams: Team;
+  collections: Collection;
+  media: Media;
+  usage: Usage;
+  counts: DayCount;
 }
 export type Table = keyof Tables;

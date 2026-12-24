@@ -93,7 +93,7 @@ export const Bubble = ({ m, bots, mine, people = [], me = '' }: { m: Message; bo
   const inside = <>{m.pin && <span className="pin"><Icon name="point" size={14} />{m.pin.label}</span>}<Rich text={m.text} /></>;
   if (m.from === 'note') return <p className={`note ${who ? 'came' : ''}`}>{who && <Avatar p={who} size={24} />}{m.text}</p>;
   if (m.from === 'bot') return <Said bot={bot} after={m.ticket ? <p className="hint">{m.ticket === 'asking' ? 'Asked them to fill in a ticket' : 'They filled in a ticket'}</p> : basisLine(m) && <p className="hint">{basisLine(m)}</p>}>{inside}</Said>;
-  return mine || m.from === 'person' ? <Yours by={who && who.id !== me ? who : undefined}>{inside}</Yours> : <div className="said visitor"><div className="bubble">{inside}</div></div>;
+  return mine || m.from === 'person' ? <Yours by={who && who.id !== me ? who : undefined}>{inside}{m.mailed && <span className="bymail"><Icon name="send" size={13} />Sent by email too</span>}</Yours> : <div className="said visitor"><div className="bubble">{inside}</div></div>;
 };
 
 /** The owner's own chat with a bot or group: ask it something, or teach it the answer. */

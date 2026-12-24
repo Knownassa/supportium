@@ -8,7 +8,8 @@ import { lines } from './lines.ts';
 import { has } from './own.ts';
 import { newId } from './store.ts';
 import { clip } from './text.ts';
-import type { Conversation, Message, Person, Settings, Ticket } from './types.ts';
+import { createMail } from './mail.ts';
+import type { Conversation, Message, Person, Settings, Team, Ticket } from './types.ts';
 
 /** What a visitor may know about someone from the team. */
 export interface FaceOf { id: string; name: string; color: string; /** Changes when the picture does. Empty when there is none. */ photo: string }
@@ -47,12 +48,74 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
   const person = (id?: string) => (id === OWNER ? owner() : id ? store.get('people', id) : undefined);
   const face = (p: Person): FaceOf => ({ id: p.id, name: p.name, color: p.color, photo: p.photo && markOf(p.photo) });
   /** The owner's name comes from their account, until they choose another for visitors. */
-  const nameOwner = (name: string) => {
-    if (name.trim() && !store.get('people', OWNER)) store.put('people', { ...owner(), name: name.trim().slice(0, 40) });
+  const nameOwner = (name: string, email = '') => {
+    const known = store.get('people', OWNER);
+    if (known ? !email || known.email === email : !name.trim() && !email) return;
+    store.put('people', { ...owner(), ...(!known && name.trim() && { name: name.trim().slice(0, 40) }), ...(email && { email }) });
   };
   const nextColor = () => {
-    const used = store.list('people').map((p) => p.color);
+    const used = [...store.list('people'), ...store.list('teams')].map((p) => p.color);
     return COLORS.find((c) => !used.includes(c) && c !== COLORS[0]) ?? COLORS[used.length % COLORS.length];
+  };
+
+  const mail = createMail({ host, now, settings, owner });
+
+  // ------------------------------------------------------------- teams
+
+  const teamOf = (c: Conversation): Team | undefined => {
+    const id = c.teamId ?? (store.get('bots', c.botId)?.teamId || store.get('groups', c.door)?.teamId);
+    return id ? store.get('teams', id) : undefined;
+  };
+  /** Whose tickets someone sees. Someone in no team helps everywhere. */
+  const sees = (me: Person) => {
+    if (me.role === 'owner') return () => true;
+    const all = store.list('teams');
+    const mine = new Set(all.filter((t) => t.memberIds.includes(me.id)).map((t) => t.id));
+    const known = new Set(all.map((t) => t.id));
+    return (c: Conversation) => {
+      if (!mine.size || c.personId === me.id) return true;
+      const id = teamOf(c)?.id;
+      return !id || !known.has(id) || mine.has(id);
+    };
+  };
+  const readTeam = async (body: Record<string, any>, old?: Team): Promise<Team> => {
+    const known = [OWNER, ...store.list('people').map((p) => p.id)];
+    const next: Team = {
+      id: old?.id ?? newId('team'),
+      name: text(body.name, 40, 'Name', true),
+      color: /^#[0-9a-f]{6}$/i.test(body.color) ? body.color : (old?.color ?? nextColor()),
+      memberIds: [...new Set((Array.isArray(body.memberIds) ? body.memberIds : []).map(String))].filter((id) => known.includes(id)),
+      ...(old?.slack && { slack: old.slack }),
+      createdAt: old?.createdAt ?? now(),
+      updatedAt: now(),
+    };
+    const channel = text(body.channel ?? old?.slack?.name, 100, 'Channel').replace(/^#/, '');
+    if (!channel) delete next.slack;
+    else if (channel !== old?.slack?.name) {
+      if (!host.slack || !settings().slack) throw new Refuse(400, 'Connect Slack first.');
+      try {
+        next.slack = await host.slack.join(channel, `Tickets for ${safe(next.name)} show up here now. Answer them in their threads.`);
+      } catch (e) {
+        throw new Refuse(502, (e as Error).message);
+      }
+    }
+    return next;
+  };
+  const teams = async (method: string, id: string | undefined, body: Record<string, any>) => {
+    if (method === 'POST' && !id) {
+      if (store.list('teams').length >= 30) throw new Refuse(400, 'Thirty teams is the most.');
+      return store.put('teams', await readTeam(body));
+    }
+    const old = id ? store.get('teams', id) : undefined;
+    if (!old) throw new Refuse(404, 'That team is not here any more.');
+    if (method === 'PUT') return store.put('teams', await readTeam({ ...old, ...body }, old));
+    if (method === 'DELETE') {
+      store.remove('teams', old.id);
+      for (const t of ['bots', 'groups'] as const)
+        for (const b of store.list(t)) if (b.teamId === old.id) store.put(t, { ...b, teamId: '' } as never);
+      return {};
+    }
+    throw new Refuse(405, 'Not possible.');
   };
 
   const saveMe = (me: Person, body: Record<string, any>) =>
@@ -71,7 +134,13 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
       throw new Refuse(409, (e as Error).message);
     }
   };
-  const team = (method: string, id: string | undefined, verb: string | undefined, body: Record<string, any>) => {
+  /** The link goes to their email when a mail service is connected. link holds {code} where the code belongs. */
+  const invited = async (p: Person, link: unknown, again = false) => {
+    const code = invite(p) ?? '';
+    const at = String(link ?? '').slice(0, 400);
+    return { code, mailed: !!code && at.includes('{code}') && (await mail.invite(p, at.replace('{code}', code), again)) };
+  };
+  const team = async (method: string, id: string | undefined, verb: string | undefined, body: Record<string, any>) => {
     if (method === 'POST' && !id) {
       const name = text(body.name, 40, 'Name', true);
       const email = text(body.email, 200, 'Email', true);
@@ -80,16 +149,23 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
       if (all.some((p) => p.email?.toLowerCase() === email.toLowerCase())) throw new Refuse(409, 'Someone on your team has that email already.');
       if (all.length >= 50) throw new Refuse(400, 'Fifty people is the most.');
       const p: Person = { id: newId('per'), name, email, role: 'agent', color: nextColor(), photo: '', ...(host.team && { invited: true }), createdAt: now(), updatedAt: now() };
-      const code = invite(p);
+      const sent = await invited(p, body.link);
       store.put('people', p);
-      return { person: p, code: code ?? '' };
+      return { person: p, ...sent };
     }
-    const p = id ? store.get('people', id) : undefined;
+    const p = id === OWNER ? owner() : id ? store.get('people', id) : undefined;
+    if (p && method === 'PUT') {
+      // One account in Slack is one person here.
+      const slack = text(body.slack, 40, 'Slack account');
+      if (slack) for (const other of store.list('people')) if (other.slack === slack && other.id !== p.id) other.role === 'slack' ? store.remove('people', other.id) : store.put('people', { ...other, slack: '' });
+      return store.put('people', { ...p, slack, updatedAt: now() });
+    }
     if (!p || p.role === 'owner') throw new Refuse(404, 'That person is not here any more.');
-    if (method === 'POST' && verb === 'link' && p.role === 'agent') return { person: p, code: invite(p) ?? '' };
+    if (method === 'POST' && verb === 'link' && p.role === 'agent') return { person: p, ...(await invited(p, body.link, !p.invited)) };
     if (method === 'DELETE') {
       host.team?.remove(p.id);
       store.remove('people', p.id);
+      for (const t of store.list('teams')) if (t.memberIds.includes(p.id)) store.put('teams', { ...t, memberIds: t.memberIds.filter((m) => m !== p.id) });
       return {};
     }
     throw new Refuse(404, 'Nothing here.');
@@ -106,19 +182,21 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
 
   // One message after another for each chat, so that the first one makes the thread the rest go into.
   const line = new Map<string, Promise<void>>();
+  /** The channel a ticket belongs in: its team's own, or the usual one. */
+  const channelOf = (c: Conversation) => teamOf(c)?.slack?.channel ?? settings().slack!.channel;
   const toSlack = (id: string, words: string, first = false) => {
-    const on = settings().slack;
-    if (!on || !host.slack) return;
+    if (!settings().slack || !host.slack) return;
     const { slack } = host;
     const next: Promise<void> = (line.get(id) ?? Promise.resolve())
       .then(async () => {
         const c = store.get('conversations', id);
         if (!c || (!first && !c.slack)) return;
-        const at = c.slack?.channel === on.channel ? c.slack : undefined;
+        const channel = channelOf(c);
+        const at = c.slack?.channel === channel ? c.slack : undefined;
         if (!at && !first) return;
-        const ts = await slack.post(on.channel, words, at?.ts);
+        const ts = await slack.post(channel, words, at?.ts);
         const fresh = store.get('conversations', id);
-        if (!at && fresh) store.put('conversations', { ...fresh, slack: { channel: on.channel, ts } });
+        if (!at && fresh) store.put('conversations', { ...fresh, slack: { channel, ts } });
       })
       .catch((e) => host.log?.(`Slack did not take it: ${(e as Error).message}`))
       .finally(() => {
@@ -143,14 +221,16 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
   };
 
   /** Someone in Slack becomes someone visitors can see. */
-  const fromSlack = async (user: string): Promise<Person> => {
-    const all = store.list('people');
+  const fromSlack = async (user: string): Promise<Person | null> => {
+    const all = [owner(), ...store.list('people').filter((p) => p.id !== OWNER)];
     const known = all.find((p) => p.slack === user);
     if (known) return known;
-    const found = await host.slack!.who(user).catch(() => ({ name: '', photo: '' }));
+    const found = await host.slack!.who(user).catch(() => ({ name: '', photo: '', email: '' }));
     const name = found.name.trim().slice(0, 40) || 'The team';
     // The same colleague may have a login here too.
-    const same = [owner(), ...all].find((p) => !p.slack && p.name.toLowerCase() === name.toLowerCase());
+    const free = all.filter((p) => !p.slack);
+    const same = free.find((p) => found.email && p.email?.toLowerCase() === found.email.toLowerCase()) ?? free.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    if (!same && settings().slack?.only) return null;
     if (same) return store.put('people', { ...same, slack: user, photo: same.photo || found.photo, updatedAt: now() });
     return store.put('people', { id: newId('per'), name, role: 'slack', slack: user, color: nextColor(), photo: found.photo, createdAt: now(), updatedAt: now() });
   };
@@ -159,7 +239,8 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
   const heard = new Set<string>();
   const hear = async (m: SlackWords) => {
     const key = `${m.channel}/${m.ts}`;
-    if (heard.has(key) || m.channel !== settings().slack?.channel) return;
+    const s = settings().slack;
+    if (heard.has(key) || !s || (m.channel !== s.channel && !store.list('teams').some((t) => t.slack?.channel === m.channel))) return;
     heard.add(key);
     if (heard.size > 500) heard.delete(heard.values().next().value!);
     const id = store.list('conversations').find((c) => c.slack?.ts === m.thread && c.slack.channel === m.channel)?.id;
@@ -170,16 +251,30 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
     const who = await fromSlack(m.user);
     const c = store.get('conversations', id);
     if (!c) return;
+    if (!who) return toSlack(id, `<@${m.user.replace(/\W/g, '')}>, the visitor did not get this. Only people on the team can answer from here. The owner can add you in Supportium, under Settings, People.`);
     if (command === 'bot') back(c);
     else if (command) solve(c);
     else answer(c, who, clip(words, 4000), true);
   };
 
-  const connectSlack = async (method: string, body: Record<string, any>) => {
+  const connectSlack = async (method: string, verb: string | undefined, body: Record<string, any>) => {
     const { slack: _, ...s } = settings();
+    if (method === 'GET' && verb === 'people') {
+      if (!host.slack || !_) throw new Refuse(400, 'Connect Slack first.');
+      try {
+        return { people: await host.slack.people() };
+      } catch (e) {
+        throw new Refuse(502, (e as Error).message);
+      }
+    }
+    if (method === 'PUT' && verb === 'only') {
+      if (!_) throw new Refuse(400, 'Connect Slack first.');
+      return store.put('settings', { ...s, slack: { ..._, only: body.only === true } });
+    }
     if (method === 'DELETE') {
       host.slack?.forget();
       store.put('settings', s);
+      for (const t of store.list('teams')) if (t.slack) store.put('teams', { ...t, slack: undefined });
       return {};
     }
     if (method !== 'PUT') throw new Refuse(405, 'Not possible.');
@@ -193,9 +288,21 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
       const link = text(body.link, 300, 'Link');
       const fresh = settings();
       store.put('settings', { ...fresh, slack, notify: { on: !!fresh.notify?.on, link: /^https?:\/\//.test(link) ? link.replace(/#.*$/, '') : (fresh.notify?.link ?? '') } });
+      await match().catch((e) => host.log?.(`Slack did not list its people: ${(e as Error).message}`));
       return slack;
     } catch (e) {
       throw new Refuse(502, (e as Error).message);
+    }
+  };
+
+  /** Finds everyone's Slack account by their email. */
+  const match = async () => {
+    const there = await host.slack!.people();
+    const all = store.list('people');
+    const taken = new Set(all.map((p) => p.slack));
+    for (const p of all) {
+      const same = !p.slack && p.email && there.find((x) => x.email.toLowerCase() === p.email!.toLowerCase() && !taken.has(x.id));
+      if (same) store.put('people', { ...p, slack: same.id, updatedAt: now() });
     }
   };
 
@@ -220,8 +327,13 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
     const t = ticketOf(c, details);
     if (c.status === 'waiting' || c.status === 'person') return;
     c.status = 'waiting';
+    const team = teamOf(c);
+    if (team) c.teamId = team.id;
     slackTicket(c, t);
     const s = settings();
+    const all = [owner(), ...store.list('people').filter((p) => p.id !== OWNER)];
+    const inTeam = team ? all.filter((p) => team.memberIds.includes(p.id)) : [];
+    mail.ticket(c, t, inTeam.length ? inTeam : all, [t.email && `Email: ${t.email}`, c.page && `On the page: ${c.page}`].filter((x): x is string => !!x));
     if (!s.notify?.on || !host.notify) return;
     const b = has(s, 'brief') ? briefOf(store, c) : null;
     const link = s.notify.link ? `${s.notify.link}#inbox/${c.id}` : '';
@@ -283,7 +395,25 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
     say(c, { from: 'person', personId: who.id, text: words });
     writing.delete(c.id);
     save(c);
+    mail.replied(c.id);
     if (!inSlack) toSlack(c.id, `*${safe(who.name)}:* ${safe(words)}`);
+  };
+  /** Gives a chat to another team. */
+  const move = (c: Conversation, id: string) => {
+    const to = store.get('teams', id);
+    if (!to) throw new Refuse(404, 'That team is not here any more.');
+    if (teamOf(c)?.id === to.id && c.teamId) return;
+    const before = c.slack?.channel;
+    c.teamId = to.id;
+    say(c, { from: 'note', text: speak(c).moved(to.name) });
+    // The one who had it lets go, so that the new team sees it waiting.
+    if (c.status === 'person' && !to.memberIds.includes(c.personId ?? '')) c.status = 'waiting';
+    ticketOf(c);
+    save(c);
+    const { slack } = settings();
+    if (!slack || !host.slack || channelOf(c) === before) return;
+    if (before) void host.slack.post(before, `${safe(to.name)} will take it from here.`, c.slack!.ts).catch(() => {});
+    slackTicket(c, c.ticket!);
   };
   const solve = (c: Conversation) => {
     // What a person solved is worth keeping too, unless an article already covers it.
@@ -331,5 +461,5 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
     };
   };
 
-  return { owner, person, nameOwner, saveMe, team, arrived, hear, connectSlack, waits, handOver, ask, fill, ticketOf, writes, join, answer, solve, back, tell, seen };
+  return { mail, sees, teams, teamOf, move, owner, person, nameOwner, saveMe, team, arrived, hear, connectSlack, waits, handOver, ask, fill, ticketOf, writes, join, answer, solve, back, tell, seen };
 };

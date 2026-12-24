@@ -8,14 +8,15 @@ const WEEK = 7 * 864e5;
 /** Logins for teammates: a link that works once, then a password of their own. */
 export const openTeam = (store: SqliteStore, ready: (email: string) => string) => {
   const drop = (id: string) => store.db.prepare('DELETE FROM sessions WHERE person = ?').run(id);
+  const link = (p: { id: string; email?: string }, ms: number) => {
+    const why = p.id === 'per_owner' ? '' : ready(p.email ?? '');
+    if (why) throw new Error(why);
+    const code = `${p.id}.${randomBytes(24).toString('base64url')}`;
+    store.setSecret(`invite:${p.id}`, JSON.stringify({ hash: sha(code), until: Date.now() + ms }));
+    return code;
+  };
   const host: NonNullable<Host['team']> = {
-    invite(p) {
-      const why = ready(p.email ?? '');
-      if (why) throw new Error(why);
-      const code = `${p.id}.${randomBytes(24).toString('base64url')}`;
-      store.setSecret(`invite:${p.id}`, JSON.stringify({ hash: sha(code), until: Date.now() + WEEK }));
-      return code;
-    },
+    invite: (p) => link(p, WEEK),
     remove(id) {
       store.setSecret(`invite:${id}`, '');
       store.setSecret(`password:${id}`, '');
@@ -34,5 +35,5 @@ export const openTeam = (store: SqliteStore, ready: (email: string) => string) =
     store.setSecret(`invite:${id}`, '');
     drop(id);
   };
-  return { host, invited, setPassword };
+  return { host, link, invited, setPassword };
 };

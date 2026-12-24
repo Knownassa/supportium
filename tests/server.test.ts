@@ -82,7 +82,7 @@ test('login needs the right email and the right password, and says nothing about
   for (const r of wrong) assert.deepEqual([r.status, r.body.error], [401, 'That email and password do not match.']);
   assert.equal((await log({ email: ' Rupa@Nouka.example ', password: 'long enough 1' })).status, 200);
   // A stranger learns that an email is needed, and not which one.
-  assert.deepEqual((await send('GET', '/api/auth/me', undefined, { cookie: '' })).body, { ready: true, signedIn: false, kept: false, byEmail: true });
+  assert.deepEqual((await send('GET', '/api/auth/me', undefined, { cookie: '' })).body, { ready: true, signedIn: false, kept: false, byEmail: true, forgot: false });
   assert.equal((await send('GET', '/api/auth/me')).body.email, rupa.email);
 });
 
@@ -94,7 +94,7 @@ test('a teammate opens their link once, picks a password, and logs in with their
   const out = { cookie: '' };
   const auth = (what: string, body: unknown, as: Record<string, string> = out) => send('POST', `/api/auth/${what}`, body, as);
   assert.equal((await auth('invite', { code: `${code}x` })).status, 404);
-  assert.deepEqual((await auth('invite', { code })).body, { name: 'Tanim', email: mate.email, company: 'Nouka Prints' });
+  assert.deepEqual((await auth('invite', { code })).body, { name: 'Tanim', email: mate.email, company: 'Nouka Prints', again: false });
   assert.equal((await auth('join', { code, name: 'Tanim Das', password: 'short' })).status, 400);
   const joined = await auth('join', { code, name: 'Tanim Das', password: 'tanims password' });
   const tanim = { cookie: joined.headers.get('set-cookie')!.split(';')[0] };
@@ -231,6 +231,31 @@ test('changing the account needs the password, and a new password signs every ot
   for (const old of [here, other]) assert.equal((await send('GET', '/api/owner/state', undefined, { cookie: old })).status, 401);
   assert.equal((await send('GET', '/api/owner/state')).status, 200);
   assert.equal((await send('POST', '/api/auth/login', { ...next, password: 'another long one' }, { cookie: '' })).status, 200);
+});
+
+test('the help center is a public page of its own, and only once the owner switches it on', async () => {
+  const get = async (path: string) => { const r = await fetch(at + path); return { status: r.status, type: r.headers.get('content-type') ?? '', csp: r.headers.get('content-security-policy') ?? '', text: await r.text() }; };
+  assert.equal((await get('/help')).status, 404);
+  assert.equal((await send('PUT', '/api/owner/help', { on: true, title: 'Nouka help', door: 'grp_front', base: 'https://help.example' })).status, 200);
+  const first = await get('/help');
+  assert.equal(first.status, 200);
+  assert.match(first.text, /Nouka help[\s\S]*Matte or glossy paper/);
+  assert.match(first.text, /<link rel="canonical" href="https:\/\/help\.example\/help">/);
+  assert.match((await get('/help/a/paper/anything')).text, /<h1>Matte or glossy paper<\/h1>/);
+  assert.equal((await get('/help/a/nothing')).status, 404);
+  assert.match((await get('/help?q=<script>x')).text, /&lt;script&gt;x/);
+  assert.equal(JSON.parse((await get('/help/find?q=glossy')).text).hits[0].href, '/help/a/paper/matte-or-glossy-paper');
+  assert.match((await get('/help/help.js')).type, /javascript/);
+  new Function((await get('/help/help.js')).text);
+  assert.match((await get('/help/sitemap.xml')).text, /help\.example\/help\/a\/paper/);
+  assert.equal((await send('POST', '/help/vote', { id: 'art_paper', yes: true }, { cookie: '' })).status, 200);
+  assert.deepEqual((await send('GET', '/api/owner/state')).body.articles.find((a: any) => a.id === 'art_paper').votes, { yes: 1, no: 0 });
+  // A picture that the owner put into an article is public too.
+  const { url } = (await send('POST', '/api/owner/media', { data: 'data:image/png;base64,iVBORw0KGgo=' })).body;
+  const pic = await get(url);
+  assert.deepEqual([pic.status, pic.type], [200, 'image/png']);
+  // Asking for a new password says the same to everyone.
+  for (const email of [rupa.email, 'nobody@nouka.example']) assert.deepEqual((await send('POST', '/api/auth/forgot', { email }, { cookie: '' })).body, {});
 });
 
 test('an owner from before 1.2 logs in with the password alone, until they add an email', async () => {

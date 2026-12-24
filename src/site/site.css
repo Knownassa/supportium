@@ -13,3 +13,4 @@ html:not([data-view=home]) body,#app{height:100%}
 .strip .ai{background:#1c4149}.ai i{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 2px #a9c4c8}.ai[aria-pressed=true] i{background:#c6de41;box-shadow:none}
 .side{position:relative;overflow:hidden}.side>.gate{height:100%;overflow:auto}.side[hidden]{display:none}.shoppage{height:100%;overflow:auto;background:#fff}.shoppage>.shop{min-height:100%}
 @media(max-width:640px){.strip p{order:9;flex:1 0 100%;padding:0 7px 2px;font-size:13px}.strip .tag{margin-right:auto}}
+.helpcenter{height:100%;overflow:auto}

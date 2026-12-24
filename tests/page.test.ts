@@ -11,7 +11,7 @@ let dom: JSDOM;
 let d: Document;
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const text = (e: Element | null | undefined) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const text = (e: Element | ShadowRoot | null | undefined) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const until = async <T>(what: string, look: () => T | null | undefined | false) => {
   for (let i = 0; i < 100; i++) {
     const found = look();
@@ -39,7 +39,7 @@ const ask = async (words: string) => {
   box.dispatchEvent(new dom.window.Event('input'));
   chat().querySelector('form.bar')!.dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
   await until(`an answer to “${words}”`, () => !chat().querySelector('.think') && chat().querySelectorAll('.m:not(.mine)').length > count);
-  return text([...chat().querySelectorAll('.m:not(.mine)')].at(-1));
+  return text([...chat().querySelectorAll('.m:not(.mine) .b')].at(-1));
 };
 const comment = (words: string) => until(`the comment “${words}”`, () => text(chat().querySelector('.note.in')).includes(words));
 const shop = () => d.querySelector('.shoppage')!;
@@ -230,7 +230,7 @@ test('the brief for a waiting visitor, then every other page from there', async 
   await press(() => desk().querySelector('.tabs')!, 'Visitors');
   await press(() => desk().querySelector('.lines')!, 'Visitor');
   await until('the brief', () => /Before you answer.*They asked/.test(text(desk().querySelector('main'))));
-  for (const [name, seen] of [['Skills', /Built in/], ['Settings', /Old chats/], ['Knowledge', /Matte/]] as const) {
+  for (const [name, seen] of [['Skills', /Built in/], ['Settings', /Old chats.*What every bot should know/], ['Knowledge', /Matte/]] as const) {
     await press(() => desk().querySelector('.rfoot')!, name);
     await until(`the ${name} page`, () => seen.test(text(d.querySelector('.desk main'))));
   }
@@ -318,19 +318,73 @@ test('a visitor makes a ticket, the owner joins, and the logo of the chat turns 
   assert.deepEqual(errors, []);
 });
 
+test('an article is written on a page that looks like the article, and shows up in the help center', async () => {
+  await visit('demo');
+  await press(() => desk().querySelector('.rfoot')!, 'Knowledge');
+  await press(() => desk().querySelector('.list')!, 'Hang and look after');
+  const page = () => desk().querySelector('.paper')!;
+  const prose = await until('the editor', () => page()?.querySelector('.prose h2') && page().querySelector('.prose'));
+  assert.equal(prose.querySelectorAll('h2').length, 3);
+  assert.equal(prose.querySelectorAll('ol li').length, 3);
+  assert.deepEqual([...prose.querySelectorAll('blockquote')].map((b) => [b.getAttribute('data-tone'), text(b).slice(0, 7)]), [['tip', 'A strip'], ['warning', 'Keep a ']]);
+  assert.match(text(page().querySelector('.stand')), /^Saved/, 'opening an article changes nothing');
+  assert.ok(button(page(), 'Save')!.disabled);
+  // A new one, for everyone.
+  await press(() => desk().querySelector('.list')!, 'Write');
+  const title = await until('an empty page', () => /New article/.test(text(page())) && page().querySelector<HTMLTextAreaElement>('.bigtitle'));
+  Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value')!.set!.call(title, 'Can you print on wood?');
+  title.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  await until('the editor', () => page().querySelector('.prose p'));
+  (page().querySelector('.prose') as any).editor.commands.setContent('Yes, on **birch**, up to 30 × 40 cm.', { contentType: 'markdown' });
+  await press(page, 'Everyone');
+  await press(page, 'Save');
+  await until('it saved', () => /Edit article/.test(text(page())) && /^Saved/.test(text(page().querySelector('.stand'))));
+  await press(page, 'Open in the help center');
+  const help = () => d.querySelector('.helpcenter')!.shadowRoot!;
+  await until('the public page', () => at() === 'help' && text(help().querySelector('h1')) === 'Can you print on wood?');
+  assert.equal(help().querySelector('.body strong')!.textContent, 'birch');
+  await press(help, 'Yes');
+  assert.match(text(help().querySelector('.vote')), /thank you/);
+  dom.window.location.hash = 'help';
+  await until('its first page', () => /Orders and delivery.*Photos and paper.*More answers.*wood/.test(text(help())));
+  assert.deepEqual(errors, []);
+});
+
 test('the owner adds a teammate, and Settings says how to answer from Slack', async () => {
   await visit('demo');
   await press(() => desk().querySelector('.rfoot')!, 'Settings');
-  const part = () => d.querySelector('#teammates')!;
-  await until('the team', () => part() && /Rupa Akter \(you\).*Tanim Das/.test(text(part())));
-  assert.match(text(d.querySelector('#slackpart')), /each ticket becomes a thread/);
+  const part = () => d.querySelector('.setpage')!;
+  const open = async (name: string, seen: RegExp) => {
+    await press(() => d.querySelector('.setnav')!, name);
+    await until(`the settings “${name}”`, () => part() && seen.test(text(part())));
+  };
+  await open('People', /Rupa Akter \(you\).*Tanim Das.*Orders.*Lamia Noor/);
+  await open('Slack', /You connect your workspace once.*Each ticket is a thread/);
+  await open('Email', /SMTP/);
+  await open('Teams', /Billing.*Rupa.*Tickets from Hishab.*Orders.*Tanim, Lamia/);
+  await press(part, 'Add a team');
+  const name = await until('the form', () => part().querySelector<HTMLInputElement>('.connect input'));
+  Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(name, 'Night shift');
+  name.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  await press(() => part().querySelector('.connect')!, 'TDTanim Das');
+  await press(() => part().querySelector('.connect')!, 'Add the team');
+  await until('the new team', () => /Night shift.*Tanim/.test(text(part().querySelector('.people'))));
+  // Something half written follows along from one part to the next, and can be undone.
+  await open('General', /What every bot should know/);
+  const company = part().querySelector<HTMLInputElement>('input')!;
+  Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(company, 'Nouka Prints and Frames');
+  company.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  await open('Old chats', /not saved/);
+  await press(() => part().querySelector('.unsaved')!, 'Undo');
+  await until('nothing left to save', () => !part().querySelector('.unsaved'));
   assert.deepEqual(errors, []);
 });
 
 test('the owner tries the choice of AI models, and a subscription is only for the owner', async () => {
   await visit('demo');
   await press(() => desk().querySelector('.rfoot')!, 'Settings');
-  const part = () => [...d.querySelectorAll('.setup section')].find((x) => text(x).startsWith('AI model'))!;
+  await press(() => d.querySelector('.setnav')!, 'AI model');
+  const part = () => [...d.querySelectorAll('.setpage section')].find((x) => text(x).startsWith('AI model'))!;
   await until('the providers', () => part() && button(part(), 'OpenRouter'));
   await press(part, 'OpenRouter');
   await press(part, 'Connect');

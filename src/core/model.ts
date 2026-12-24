@@ -1,11 +1,24 @@
+import type { Tokens } from './analytics.ts';
+
 export interface Tool {
   name: string;
   description: string;
   /** JSON Schema for the input. */
   schema: { type: 'object'; properties: Record<string, unknown>; required: string[] };
   /** Returns what the model reads next, or `stop` when the turn is over. */
-  run(input: Record<string, unknown>): Promise<string | typeof STOP>;
+  run(input: Record<string, unknown>): Promise<string | Seen | typeof STOP>;
 }
+
+/** Something to look at, with words for a model that cannot see. */
+export interface Seen {
+  text: string;
+  /** A data: address. */
+  image: string;
+  /** What to say when the provider does not take pictures. */
+  blind: string;
+}
+/** The words of a result, for a provider that only takes text. */
+export const wordsOf = (r: string | Seen) => (typeof r === 'string' ? r : r.blind);
 
 export const STOP = Symbol('stop');
 
@@ -19,6 +32,8 @@ export interface ModelRequest {
   messages: Turn[];
   tools: Tool[];
   maxSteps: number;
+  /** Told after each call how many tokens it took, when the provider says so. */
+  used?(tokens: Tokens): void;
 }
 
 /**

@@ -5,7 +5,7 @@ import type { Bot, Group } from '../../core/types.ts';
 import { ago, count, useDesk } from '../client.ts';
 import { Composer } from '../composer.tsx';
 import { Bubble, Draft, Room, Said, ScriptLine, useTalk, Waiting, Yours } from '../feed.tsx';
-import { Button, Choice, Delete, Empty, Face, Faces, Icon, Switch, Text, useDraft } from '../ui.tsx';
+import { Button, Choice, Delete, Empty, Face, Faces, Field, Icon, Switch, Text, useDraft } from '../ui.tsx';
 import { ModelField } from './models.tsx';
 
 const NEW_BOT: Bot = { id: 'new', name: '', role: '', instructions: '', color: BOT_COLORS[1], welcome: 'Hi! What can I help you with?', quickReplies: [], beyond: 'careful', guide: true, skillIds: [], createdAt: '', updatedAt: '' };
@@ -68,6 +68,12 @@ const Channel = ({ bot, group }: { bot?: Bot; group?: Group }) => {
   );
 };
 
+/** Which people get the tickets. */
+const TeamField = ({ value, set, hint }: { value: string; set: (id: string) => void; hint: string }) => {
+  const { state: s } = useDesk();
+  return s.teams.length ? <Field label="Tickets go to" hint={hint}>{(id) => <select id={id} value={value} onChange={(e) => set(e.target.value)}><option value="">Everyone</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>}</Field> : null;
+};
+
 const SaveBar = ({ save, ok, isNew }: { save: () => void; ok: boolean; isNew: boolean }) => (
   <div className={`savebar ${ok || isNew ? 'on' : ''}`}><Button look="main" disabled={!ok} onClick={save}>{isNew ? 'Create' : 'Save changes'}</Button></div>
 );
@@ -112,6 +118,7 @@ const BotEditor = ({ saved }: { saved: Bot }) => {
           {(s.settings.models.connections.some((c) => !isPlan(c.kind)) || d.model) && <ModelField label="AI model" hint="Give a bot with hard questions a stronger one, or a simple bot a cheaper one." none="The same as the others" value={d.model} set={set('model')} />}
           {!!s.skills.length && <fieldset className="choice"><legend>Skills</legend><p className="hint">{all ? 'It can use all of them, new ones too.' : `It can use ${d.skillIds.length}.`}</p>
             <div className="ticks">{s.skills.map((k) => { const on = all || d.skillIds.includes(k.id); return <button key={k.id} type="button" role="checkbox" aria-checked={on} onClick={() => toggle(k.id)}><i>{on && <Icon name="check" size={16} />}</i>{k.name}</button>; })}</div></fieldset>}
+          <TeamField value={d.teamId ?? ''} set={set('teamId')} hint="The team that answers when someone asks this bot for a person." />
           {!isNew && <Install door={saved.id} />}
           {!isNew && <Delete what="bot" run={() => act(() => call('DELETE', `bots/${saved.id}`), 'Deleted').then((r) => r && go('home'))} />}
         <SaveBar save={save} ok={changed && !!d.name.trim() && !!d.role.trim()} isNew={isNew} />
@@ -146,6 +153,7 @@ const GroupEditor = ({ saved }: { saved: Group }) => {
               </div>
             );
           })}</div></fieldset>
+        <TeamField value={d.teamId ?? ''} set={set('teamId')} hint="Used when the bot that answered has no team of its own." />
         {!isNew && <Install door={saved.id} />}
         {!isNew && <Delete what="group" run={() => act(() => call('DELETE', `groups/${saved.id}`), 'Deleted').then(() => go('home'))} />}
         <SaveBar save={save} ok={changed && !!d.name.trim() && d.memberIds.length > 1} isNew={isNew} />

@@ -127,7 +127,9 @@ test('a ticket becomes a thread in Slack, and a reply there reaches the visitor'
       connect: async (_k, name) => ({ channel: 'C1', name, team: 'Nouka' }),
       forget: () => {},
       post: async (channel, text, thread) => (posts.push({ channel, text, thread }), `${posts.length}.0`),
-      who: async (user) => ({ name: user === 'U1' ? 'Tanim Das' : 'Someone', photo: PNG }),
+      who: async (user) => ({ name: user === 'U1' ? 'Tanim Das' : 'Someone', photo: PNG, email: '' }),
+      join: async (name) => ({ channel: `C-${name}`, name }),
+      people: async () => [],
     },
   });
   assert.equal((await owner('PUT', 'slack', { token: 'xoxp-1', secret: 's', channel: '#help' })).status, 400);
@@ -187,7 +189,7 @@ test('Slack: only signed requests count, and its way of writing becomes plain te
   assert.deepEqual(await host.connect({ token: 'xoxb-1', secret: 'shh' }, '#help'), { channel: 'C9', name: 'help', team: 'Nouka' });
   assert.equal(await host.post('C9', 'Hello', '1.1'), '5.5');
   assert.deepEqual([heard.at(-1)!.auth, heard.at(-1)!.body.get('thread_ts')], ['Bearer xoxb-1', '1.1']);
-  assert.deepEqual(await host.who('U1'), { name: 'Tanim', photo: '' }, 'pictures only come from Slack itself');
+  assert.deepEqual(await host.who('U1'), { name: 'Tanim', photo: '', email: '' }, 'pictures only come from Slack itself');
   slackSide.close();
 
   const got: SlackWords[] = [];

@@ -3,6 +3,7 @@
 // skips anything inside [data-supportium-private].
 
 import type { PageMap, Problem } from '../core/types.ts';
+import { paint } from './paint.ts';
 
 export const PRESS =
   'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=switch],[role=checkbox],[role=radio],[data-supportium],[data-supportium-say]';
@@ -75,7 +76,22 @@ export const problemOf = (el: Element): Problem | undefined => {
 const MENU = 'nav,[role=navigation],[role=tablist],[role=menubar]';
 const pressable = (scope: Element) => [...scope.querySelectorAll(PRESS)].filter(visible);
 
-export const readPage = (scope: Element): PageMap => {
+/** Where something stands on the screen, in words. */
+const placeOf = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  if (r.bottom < 0) return 'above the screen';
+  if (r.top > innerHeight) return 'below the screen';
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const box = p.getBoundingClientRect();
+    if ((r.bottom <= box.top || r.top >= box.bottom || r.right <= box.left || r.left >= box.right) && /auto|scroll|hidden/.test(getComputedStyle(p).overflow)) return 'scrolled out of sight';
+  }
+  const y = (r.top + r.height / 2) / innerHeight;
+  const x = (r.left + r.width / 2) / (document.documentElement.clientWidth || innerWidth);
+  return [y < 0.33 ? 'top' : y > 0.67 ? 'bottom' : 'middle', x < 0.33 ? 'left' : x > 0.67 ? 'right' : 'center'].join(' ');
+};
+
+/** eyes adds a picture of what is on the screen. */
+export const readPage = (scope: Element, eyes = false): PageMap => {
   const seen = new Set<string>();
   const middle = innerHeight / 2;
   const items = pressable(scope)
@@ -83,13 +99,14 @@ export const readPage = (scope: Element): PageMap => {
     .filter((i) => i.label && !seen.has(`${i.role}|${i.label}`) && seen.add(`${i.role}|${i.label}`))
     // On a long page, what is near and what needs attention comes first.
     .sort((a, b) => Number(!(a.problem || a.says)) - Number(!(b.problem || b.says)) || a.far - b.far)
-    .slice(0, 80)
-    .map(({ el, role, label, problem, says }) => ({ ref: refOf(el), role, label, ...(problem && { problem }), ...(says && { says }), ...(el.closest(MENU) && { menu: true }) }));
+    .slice(0, 80);
+  const picture = eyes ? paint(scope, items.map(({ el }) => ({ el, ref: refOf(el) }))) : undefined;
   return {
+    ...(picture && { picture }),
     title: tidy(document.title),
     path: location.pathname,
     headings: [...scope.querySelectorAll('h1,h2,h3')].filter(visible).map((e) => tidy(e.textContent)).filter(Boolean).slice(0, 12),
-    items,
+    items: items.map(({ el, role, label, problem, says }) => ({ ref: refOf(el), role, label, at: placeOf(el), ...(problem && { problem }), ...(says && { says }), ...(el.closest(MENU) && { menu: true }) })),
   };
 };
 

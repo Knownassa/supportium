@@ -9,10 +9,12 @@ export interface Me {
   kept: boolean;
   /** The owner logs in with an email. Without one, the password alone is enough. */
   byEmail: boolean;
+  /** A mail service is connected, so a new password can be asked for. */
+  forgot?: boolean;
 }
 /** A teammate opens the link the owner sent them, and picks a password. */
 export const Join = ({ code, send, done }: { code: string; send: (what: 'invite' | 'join', body: Record<string, string>) => Promise<any>; done: () => void }) => {
-  const [who, setWho] = useState<{ name: string; email: string; company: string } | null>(null);
+  const [who, setWho] = useState<{ name: string; email: string; company: string; again?: boolean } | null>(null);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [bad, setBad] = useState('');
@@ -22,14 +24,14 @@ export const Join = ({ code, send, done }: { code: string; send: (what: 'invite'
     <div className="gate">
       <div className="hello"><Face color="#3fb6c9" size={210} /><p>{who ? `Hi ${who.name.split(' ')[0]}! When I get stuck, I will call you.` : 'One moment.'}</p></div>
       <form onSubmit={submit}>
-        <div><h1>{who ? `Join ${who.company || 'the team'}` : bad ? 'This link is used up' : 'Opening your link'}</h1>{who && <p>You will answer visitors who ask for a person. They see your name.</p>}</div>
+        <div><h1>{who?.again ? 'Choose a new password' : who ? `Join ${who.company || 'the team'}` : bad ? 'This link is used up' : 'Opening your link'}</h1>{who && !who.again && <p>You will answer visitors who ask for a person. They see your name.</p>}</div>
         {who && <>
-          <label>Your name<input id="name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={40} required /></label>
+          {!who.again && <label>Your name<input id="name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={40} required /></label>}
           <label>Email<input id="email" type="email" value={who.email} autoComplete="username" readOnly /></label>
           <label>Password<input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={10} required /><small>At least 10 characters.</small></label>
         </>}
         {bad && <p className="bad" role="alert">{bad}</p>}
-        {who ? <Button look="main" type="submit">Join</Button> : bad && <Button onClick={done}>Go to the login</Button>}
+        {who ? <Button look="main" type="submit">{who.again ? 'Save and log in' : 'Join'}</Button> : bad && <Button onClick={done}>Go to the login</Button>}
       </form>
     </div>
   );
@@ -39,7 +41,7 @@ interface GateProps {
   me: Me;
   /** From the address that the terminal prints. */
   code?: string;
-  send: (what: 'setup' | 'login', body: Record<string, string>) => Promise<unknown>;
+  send: (what: 'setup' | 'login' | 'forgot', body: Record<string, string>) => Promise<unknown>;
   done: () => void;
   /** Shows the form with these details, and takes no real ones. */
   sample?: { name: string; email: string; password: string };
@@ -52,6 +54,7 @@ export const Gate = ({ me, code = '', send, done, sample }: GateProps) => {
   const [show, setShow] = useState(false);
   const [bad, setBad] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
   const put = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -84,7 +87,9 @@ export const Gate = ({ me, code = '', send, done, sample }: GateProps) => {
         {bad && <p className="bad" role="alert">{bad}</p>}
         <Button look="main" type="submit" disabled={busy}>{press}</Button>
         {read && <small>This is an example. Nothing is sent or saved.</small>}
-        {!first && <details><summary>I forgot my password</summary><p>On the computer that runs Supportium, stop it and run <code>npm run reset-password</code>. Start it again and open the link it prints. Nothing else changes.</p></details>}
+        {!first && me.forgot && <details><summary>I forgot my password</summary>{sent ? <p role="status">If {f.email} belongs to someone here, a link is on its way. It works for one hour.</p>
+          : <><p>We email you a link to choose a new one.</p><Button disabled={!/^\S+@\S+\.\S+$/.test(f.email)} onClick={() => send('forgot', { email: f.email }).then(() => setSent(true), (x) => setBad((x as Error).message))}>{f.email ? `Email it to ${f.email}` : 'Fill in your email first'}</Button></>}</details>}
+        {!first && !me.forgot && <details><summary>I forgot my password</summary><p>On the computer that runs Supportium, stop it and run <code>npm run reset-password</code>. Start it again and open the link it prints. Nothing else changes.</p></details>}
       </form>
     </div>
   );

@@ -19,6 +19,7 @@ const I: Record<string, ReactNode> = {
   panel: <path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5v-11A1.5 1.5 0 0 1 5 5ZM14.5 5v14" />,
   eye: <path d="M3 12s3.2-6 9-6 9 6 9 6-3.2 6-9 6-9-6-9-6ZM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />,
   back: <path d="M14.5 5.5 8 12l6.5 6.5" />,
+  analytics: <path d="M5 20v-7M12 20V4M19 20v-10" />,
   copy: <path d="M9 9h10v10H9zM15 9V5H5v10h4" />,
   point: <path d="m5 4 5.9 14.7 2.1-6.5 6.5-2.1L5 4Z" />,
   form: <path d="M5 4h14v16H5zM8.5 9h7M8.5 13h7M8.5 16.5h3" />,
@@ -26,6 +27,13 @@ const I: Record<string, ReactNode> = {
   link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
   send: <path d="M20 4 4 10.5l6 2.5 2.5 6L20 4Z" />,
   people: <path d="M9 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 9 11ZM3 19.5c.5-3.3 3-5 6-5s5.5 1.7 6 5M15.5 5a3 3 0 0 1 0 5.7M17.5 14.9c2 .6 3.2 2.2 3.5 4.6" />,
+  globe: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3.5 9.5h17M3.5 14.5h17M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3Z" />,
+  pencil: <path d="m4 20 1-4.5L16.5 4a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L8.5 19 4 20ZM14.5 6l3.5 3.5" />,
+  spark: <path d="M11 4.5 12.8 10l5.7 1.8-5.7 1.9L11 19.5l-1.8-5.8-5.7-1.9L9.2 10 11 4.5ZM18.5 3.5v4M16.5 5.5h4" />,
+  stack: <path d="m12 4 8.5 4.5L12 13 3.5 8.5 12 4ZM4 13l8 4.2L20 13" />,
+  get: <path d="M12 4v11M7.5 11 12 15.5l4.5-4.5M5 19.5h14" />,
+  up: <path d="m6 14.5 6-6 6 6" />,
+  down: <path d="m6 9.5 6 6 6-6" />,
   out: <path d="M14 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8M10 12h10M17 8.5l3.5 3.5-3.5 3.5" />,
 };
 export type IconName = keyof typeof I;
@@ -102,11 +110,12 @@ export const Empty = ({ title, children, color = '#c6de41' }: { title: string; c
 );
 
 const inlines = (parts: Inline[]) => parts.map((p, i) =>
-  p.t === 'bold' ? <strong key={i}>{p.v}</strong> : p.t === 'code' ? <code key={i}>{p.v}</code> : p.t === 'link' ? <a key={i} href={p.href} target="_blank" rel="noopener noreferrer">{p.v}</a> : p.v);
+  p.t === 'bold' ? <strong key={i}>{p.v}</strong> : p.t === 'code' ? <code key={i}>{p.v}</code> : p.t === 'em' ? <em key={i}>{p.v}</em> : p.t === 'del' ? <del key={i}>{p.v}</del> : p.t === 'link' ? <a key={i} href={p.href} target="_blank" rel="noopener noreferrer">{p.v}</a> : p.v);
+/** Pictures stay away: this shows words from strangers too, and a picture would tell its owner who looked. */
 export const Rich = ({ text }: { text: string }) => (
   <div className="rich">{rich(text).map((b, i) => 'items' in b
     ? b.t === 'ol' ? <ol key={i}>{b.items.map((x, j) => <li key={j}>{inlines(x)}</li>)}</ol> : <ul key={i}>{b.items.map((x, j) => <li key={j}>{inlines(x)}</li>)}</ul>
-    : b.t === 'pre' ? <pre key={i}>{b.v}</pre> : <p key={i} className={b.t === 'h' ? 'head' : ''}>{inlines(b.in)}</p>)}</div>
+    : b.t === 'pre' ? <pre key={i}>{b.v}</pre> : b.t === 'hr' ? <hr key={i} /> : b.t === 'img' ? <p key={i}>{b.alt || 'Picture'}</p> : b.t === 'quote' ? <blockquote key={i}>{b.in.map((x, j) => <p key={j}>{inlines(x)}</p>)}</blockquote> : <p key={i} className={b.t === 'h' ? 'head' : ''}>{inlines(b.in)}</p>)}</div>
 );
 
 /** The top of a page that has its own list. */

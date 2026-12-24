@@ -1,7 +1,7 @@
 // "Sign in with ChatGPT", OpenAI's own way for an open source app that someone runs on
 // their own computer to use their ChatGPT plan: https://developers.openai.com/siwc/token-sharing-open-source
 import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto';
-import { callTool, ModelError, STOP, type Model, type ModelInfo, type ModelRequest } from '../core/model.ts';
+import { callTool, ModelError, STOP, wordsOf, type Model, type ModelInfo, type ModelRequest } from '../core/model.ts';
 
 const SCOPE = 'openid profile email offline_access resource.invoke chatgpt.tokens.use.direct';
 const PLAN = 'chatgpt.tokens.use.direct';
@@ -198,7 +198,7 @@ export const openChatgpt = ({ read, write, auth = 'https://auth.openai.com', api
             }
             const result = await callTool(tools.find((t) => t.name === c.name), given);
             if (result === STOP) return '';
-            input.push(c, { type: 'function_call_output', call_id: c.call_id, output: result });
+            input.push(c, { type: 'function_call_output', call_id: c.call_id, output: wordsOf(result) });
           }
         }
         throw new ModelError('The model took too many steps.');

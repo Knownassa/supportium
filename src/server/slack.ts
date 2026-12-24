@@ -9,7 +9,7 @@ const WHY: Record<string, string> = {
   token_revoked: 'This Slack app was removed from the workspace. Install it again.',
   not_in_channel: 'The app is not in that channel yet. Write /invite and the name of the app there, then try again.',
   channel_not_found: 'Slack cannot find that channel. For a private one, invite the app to it first.',
-  missing_scope: 'The Slack app may not write messages yet. Make it again with the button here.',
+  missing_scope: 'The Slack app may not do this yet. Disconnect it here and make it again with the button.',
   is_archived: 'That channel is archived.',
   ratelimited: 'Slack asks us to slow down. Try again in a minute.',
 };
@@ -66,7 +66,22 @@ export const openSlack = ({ read, write, api = API }: { read: () => string; writ
     return bytes.length > 80_000 ? '' : `data:${type};base64,${bytes.toString('base64')}`;
   };
 
+  const face = (u: Record<string, any>) => ({ name: String(u.profile?.display_name || u.profile?.real_name || u.real_name || ''), email: String(u.profile?.email ?? '') });
   const host: NonNullable<Host['slack']> = {
+    async join(channel, hello) {
+      const first = await send(keys().token, channel, hello);
+      return { channel: String(first.channel), name: channel.replace(/^#/, '') };
+    },
+    async people() {
+      const out: { id: string; name: string; email: string }[] = [];
+      for (let cursor = '', i = 0; i < 10; i++) {
+        const r = await call(keys().token, 'users.list', { limit: '200', ...(cursor && { cursor }) });
+        for (const u of r.members ?? []) if (!u.deleted && !u.is_bot && u.id !== 'USLACKBOT') out.push({ id: String(u.id), ...face(u) });
+        cursor = String(r.response_metadata?.next_cursor ?? '');
+        if (!cursor) break;
+      }
+      return out.sort((a, b) => a.name.localeCompare(b.name));
+    },
     async connect(given, channel) {
       const me = await call(given.token, 'auth.test', {});
       const first = await send(given.token, channel, 'Supportium is connected. Tickets from your website show up here, and you answer them in their threads.');
@@ -78,7 +93,7 @@ export const openSlack = ({ read, write, api = API }: { read: () => string; writ
     async who(user) {
       const { user: u } = await call(keys().token, 'users.info', { user });
       const p = u?.profile ?? {};
-      return { name: p.display_name || p.real_name || u?.real_name || '', photo: await photoOf(p.image_192 || p.image_72 || '').catch(() => '') };
+      return { ...face(u ?? {}), photo: await photoOf(p.image_192 || p.image_72 || '').catch(() => '') };
     },
   };
 

@@ -32,7 +32,7 @@ const scripted = (...scripts: [string, Record<string, unknown>][][]) => {
         assert.ok(tool, `the bot was not offered ${name}`);
         const r = await tool.run(input);
         if (r === STOP) return '';
-        results.push(r);
+        results.push(typeof r === 'string' ? r : r.blind);
       }
       return '';
     },
@@ -170,6 +170,17 @@ test('with a model: hand-off, guide and a draft for the owner', async () => {
   assert.equal(c.messages.at(-1)!.guide?.steps[0].target, 'e2|Gift receipt');
   assert.equal(store.list('suggestions')[0].title, 'Gift receipts');
   assert.doesNotMatch(store.list('suggestions')[0].body, /someone@example/);
+});
+
+test('one call is enough to answer and start the cursor', async () => {
+  const { model, seen } = scripted([
+    ['guide', { goal: 'Find it', steps: [{ target: 'e2', say: 'Press here.' }], reply: 'Right here.', question: 'Where is the gift receipt?', draft_title: 'Gift receipts', draft_body: 'Press Gift receipt.' }],
+  ]);
+  const { visit, store } = setup(model);
+  const m = (await (await visit('bot_nila')).ask('gift receipt??')).messages.at(-1)!;
+  assert.equal(seen.length, 1);
+  assert.deepEqual([m.text, m.guide?.start, m.guide?.steps.length], ['Right here.', true, 1]);
+  assert.equal(store.list('suggestions')[0].title, 'Gift receipts');
 });
 
 test('a plain text reply is sorted by what it rested on', async () => {

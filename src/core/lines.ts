@@ -36,6 +36,7 @@ const en = {
   ticketMade: (n: number) => `Ticket #${n} is with the team`,
   joined: (who: string) => `${who} joined`,
   back: (bot: string) => `${bot} is back`,
+  moved: (team: string) => `${team} will take it from here`,
   thing: (label: string) => `You are pointing at “${label}”. I have no more on it yet, so I have noted it for the team. Would you like a person to help?`,
 };
 const bn: typeof en = {
@@ -71,6 +72,7 @@ const bn: typeof en = {
   ticketMade: (n) => `টিকেট #${n} দলের কাছে গেছে`,
   joined: (who) => `${who} যোগ দিয়েছেন`,
   back: (bot) => `${bot} আবার এসেছে`,
+  moved: (team) => `এখন থেকে ${team} দেখবে`,
   thing: (label) => `আপনি “${label}” দেখাচ্ছেন। এটা নিয়ে আমার কাছে এখনও আর কিছু নেই, তাই দলের জন্য লিখে রাখলাম। একজন মানুষের সাথে কথা বলতে চান?`,
 };
 

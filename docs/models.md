@@ -60,3 +60,9 @@ Start Ollama or LM Studio with a model that supports tools, then press its name 
 - A key is dropped when its address changes, so it cannot be sent to the wrong place
 - `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` in the environment work too, and only for Anthropic and OpenAI themselves
 - The daily limit in Settings counts replies from online and local models. A subscription has limits of its own
+
+## What it costs
+
+**Analytics** shows the tokens and the cost of every day, bot and model. For the cost it needs a price: type what your provider charges for a million tokens, or press **Look up prices**, which reads OpenRouter's public list. Your provider may charge something else.
+
+The **token calculator** on the same page starts from what your own bots use for a reply and compares up to four models. It also says what your daily limit can cost at most in a month.

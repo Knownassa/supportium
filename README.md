@@ -20,11 +20,17 @@ One small Node.js app, one database file, one line on your website. It works wit
 
 **Answers people can check.** Every question goes to your articles first, and the reply names the one it came from. Give it your website's address and it reads your pages, then looks at them again once a week. Add articles and text files for the rest.
 
-**A guide on the page.** The bot's cursor moves to the right button and leaves a comment beside it. It points, and the visitor does the pressing.
+**A guide on the page.** The bot's cursor moves to the right button and leaves a comment beside it. It points, and the visitor does the pressing. While it guides, the page steps back into a frame in the bot's colour, with the bot's name and a Stop button on it.
 
 **Learning you approve.** When a bot solves something your articles lack, or has no answer, a draft waits for you. Approve it, and every bot uses it from the next question.
 
-**A person when it matters.** A visitor fills in a short ticket. Someone from your team joins, and the chat's logo turns into them, with their name and picture. Answer from the dashboard, or in the ticket's own thread in Slack. [Tickets, teammates and Slack](docs/people.md).
+**A person when it matters.** A visitor fills in a short ticket. Someone from your team joins, and the chat's logo turns into them, with their name and picture. Answer from the dashboard, or in the ticket's own thread in Slack. Teams get the tickets of their own bots. [Tickets, teams and Slack](docs/people.md).
+
+**A help center from the same articles.** Write in an editor with headings, steps, pictures and tip boxes. Choose who can read each article: everyone, or only your bots.
+
+**Numbers that count the cost.** Analytics shows what bots solved alone, and the tokens and cost of every day, bot and model. A calculator compares models before you switch.
+
+**Mail through your own service.** Invites, new tickets, forgotten passwords, and your reply to a visitor who already left.
 
 ## Nine skills built in
 
@@ -136,7 +142,7 @@ While `npm run dev` is running, an example shop with the chat on it is at <http:
 
 </details>
 
-This is version 1.4. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
+This is version 1.5. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
 
 Read [SECURITY.md](SECURITY.md) before you put Supportium on a public address.
 

@@ -3,7 +3,7 @@ import type { Brief } from '../../core/brief.ts';
 import type { Conversation } from '../../core/types.ts';
 import { ago, useDesk } from '../client.ts';
 import { Bubble, Room, Said } from '../feed.tsx';
-import { Avatar, Button, Delete, Empty, Face } from '../ui.tsx';
+import { Avatar, Button, Delete, Empty, Face, Field } from '../ui.tsx';
 import { Composer } from '../composer.tsx';
 
 type Chat = Conversation & { notes: Brief | null };
@@ -47,6 +47,7 @@ export const Inbox = () => {
   const bot = s.bots.find((b) => b.id === chat.botId);
   const who = chat.personId ? s.people.find((p) => p.id === chat.personId) : undefined;
   const mine = who?.id === s.me.id;
+  const team = s.teams.find((x) => x.id === s.conversations.find((c) => c.id === id)?.teamId);
   const joined = chat.status === 'person';
   const change = (verb: string, said?: string, body?: unknown) => act(async () => setChat(await call('POST', `conversations/${id}/${verb}`, body ?? {})), said);
   const status = { waiting: 'Waiting for a person', person: mine ? 'With you' : `With ${who?.name ?? 'your team'}`, bot: 'With the bot', solved: 'Solved' }[chat.status];
@@ -56,9 +57,10 @@ export const Inbox = () => {
     <Room picture={<span className="turning" key={joined ? chat.personId : 'bot'}>{joined && who ? <Avatar p={who} size={36} /> : <Face color={bot?.color ?? '#c6de41'} size={36} />}</span>} title={chat.visitor} tag={<span className={`state ${chat.status}`}>{status}</span>}
       tools={chat.status !== 'solved' && <>{!(joined && mine) && <span className="wide">{join}</span>}<Button className="wide" look={joined && mine ? 'main' : 'plain'} icon="check" onClick={() => change('solve', 'Marked as solved')}>Mark as solved</Button></>}
       side={<div className="form">
-        <dl>{t && <><dt>Ticket</dt><dd>#{t.number}</dd></>}{t?.email && <><dt>Email</dt><dd><a href={`mailto:${t.email}?subject=${encodeURIComponent(`Ticket #${t.number}: ${t.about.slice(0, 80)}`)}`}>{t.email}</a></dd></>}<dt>Answered by</dt><dd>{who && chat.status !== 'bot' && chat.status !== 'waiting' ? (mine ? 'You' : who.name) : bot?.name}</dd><dt>Page</dt><dd>{chat.page || 'Unknown'}</dd><dt>Started</dt><dd>{new Date(chat.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</dd></dl>
+        <dl>{t && <><dt>Ticket</dt><dd>#{t.number}</dd></>}{t?.email && <><dt>Email</dt><dd><a href={`mailto:${t.email}?subject=${encodeURIComponent(`Ticket #${t.number}: ${t.about.slice(0, 80)}`)}`}>{t.email}</a></dd></>}<dt>Answered by</dt><dd>{who && chat.status !== 'bot' && chat.status !== 'waiting' ? (mine ? 'You' : who.name) : bot?.name}</dd>{team && <><dt>Team</dt><dd>{team.name}</dd></>}<dt>Page</dt><dd>{chat.page || 'Unknown'}</dd><dt>Started</dt><dd>{new Date(chat.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</dd></dl>
         {chat.status !== 'solved' && !(joined && mine) && join}
         {chat.status !== 'solved' && <Button icon="check" onClick={() => change('solve', 'Marked as solved')}>Mark as solved</Button>}
+        {!!s.teams.length && chat.status !== 'solved' && t && <Field label="Move to another team" hint="They are told at once. Whoever answered steps back.">{(x) => <select id={x} value={team?.id ?? ''} onChange={(e) => change('team', `${s.teams.find((g) => g.id === e.target.value)?.name} has it now`, { teamId: e.target.value })}>{!team && <option value="">Everyone</option>}{s.teams.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>}</Field>}
         {live && <Button onClick={() => change('bot', `${bot?.name} is back`)}>Give back to {bot?.name}</Button>}
         {chat.messages.some((m) => m.from === 'person') && chat.status !== 'solved' && <p className="hint">Marking it as solved also turns the reply into a draft for the knowledge base.</p>}
         {!agent && <Delete what="chat" run={() => act(() => call('DELETE', `conversations/${id}`), 'Deleted').then(() => go('home'))} />}

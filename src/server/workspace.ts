@@ -6,10 +6,11 @@ import { FIRST, isPlan } from '../core/connect.ts';
 import { openChatgpt } from './chatgpt.ts';
 import { cliModel, cliModels, cliState } from './cli.ts';
 import { anthropicModel, anthropicModels, openaiModel, openaiModels } from './models.ts';
+import { openMail } from './mail.ts';
 import { openSlack } from './slack.ts';
 import { SqliteStore } from './sqlite.ts';
 import { openVault } from './vault.ts';
-import { callAction, findPages, readPage, sendNotice } from './web.ts';
+import { callAction, findPages, findPrices, readPage, sendNotice } from './web.ts';
 
 export interface WorkspaceOptions {
   /** Provider keys to use when the owner has not saved one of their own. */
@@ -18,12 +19,14 @@ export interface WorkspaceOptions {
   plans?: boolean;
   /** How teammates get a login. Each version has its own way. */
   team?: (store: SqliteStore) => Host['team'];
+  /** Where this workspace is on its server, such as /w/ws_1. Empty when it is the only one. */
+  at?: string;
 }
 
 const OPENAI = 'https://api.openai.com/v1';
 
 /** One business: its folder, its database and everything its bots can do. */
-export const openWorkspace = (dataDir: string, { keys = {}, plans = false, team }: WorkspaceOptions = {}) => {
+export const openWorkspace = (dataDir: string, { keys = {}, plans = false, team, at = '' }: WorkspaceOptions = {}) => {
   mkdirSync(dataDir, { recursive: true });
   const store = new SqliteStore(join(dataDir, 'supportium.sqlite'));
   const vault = openVault(dataDir);
@@ -41,6 +44,9 @@ export const openWorkspace = (dataDir: string, { keys = {}, plans = false, team 
     store,
     slack: slack.host,
     team: team?.(store),
+    mail: openMail({ read: () => vault.open(store.secret('mail') ?? ''), write: (v) => store.setSecret('mail', v && vault.seal(v)), anywhere: plans }),
+    mediaAt: (id) => `${at}/api/media/${id}`,
+    ...(process.env.SUPPORTIUM_MAIL_WAIT && { mailWait: Number(process.env.SUPPORTIUM_MAIL_WAIT) }),
     serverKeys: [...(keys.anthropic ? ['anthropic' as const] : []), ...(keys.openai ? ['openai' as const] : [])],
     model(pick, on) {
       if (!pick || !on || (isPlan(on.kind) && !chatgpt)) return null;
@@ -73,6 +79,7 @@ export const openWorkspace = (dataDir: string, { keys = {}, plans = false, team 
       await sendNotice(address, notice);
     },
     readPage,
+    findPrices,
     findPages: (url) => findPages(url),
     callAction,
     log: (m) => console.error(m),
@@ -80,6 +87,6 @@ export const openWorkspace = (dataDir: string, { keys = {}, plans = false, team 
   app.tidy();
   /** Someone wrote in Slack. Slack wants an answer at once, so the work goes on after it. */
   const slackEvent = (raw: string, headers: Record<string, unknown>) => slack.event(raw, headers, (m) => void app.hear(m).catch((e) => console.error(e)));
-  return { store, app, begin: app.begin, chatgpt, slackEvent };
+  return { store, app, at, begin: app.begin, chatgpt, slackEvent };
 };
 export type Workspace = ReturnType<typeof openWorkspace>;

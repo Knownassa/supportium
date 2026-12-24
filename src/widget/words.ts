@@ -14,6 +14,7 @@ const en = {
   recordWords: 'This is what the cursor will say at each stop. Change it as you like.', recordSave: 'Save', recordStop: 'Stop without saving', recorded: 'Saved to the skill. You can close this page.',
   ticket: 'Your ticket', name: 'Your name', email: 'Email', need: 'What do you need?', makeTicket: 'Make a ticket', badEmail: 'That email does not look right.', waitingShort: 'Waiting', isSolved: 'Solved',
   withWho: (n: string) => `With ${n}`, writing: (n: string) => `${n} is writing`, undo: 'Undo', pressIt: (t: string) => `Press “${t}”.`, fillIn: (t: string) => `Fill in “${t}”.`,
+  guiding: (n: string) => `${n} is guiding`, askAbout: 'People often ask', site: 'Supportium, opens in a new tab',
 };
 const bn: typeof en = {
   open: 'সাপোর্ট চ্যাট খুলুন', close: 'বন্ধ করুন', fresh: 'নতুন চ্যাট শুরু করুন', type: 'আপনার প্রশ্ন লিখুন', send: 'পাঠান',
@@ -29,6 +30,7 @@ const bn: typeof en = {
   recordWords: 'প্রতিটি জায়গায় কার্সর এই কথাগুলো বলবে। ইচ্ছেমতো বদলে নিন।', recordSave: 'সেভ করুন', recordStop: 'সেভ না করে বন্ধ করুন', recorded: 'স্কিলে সেভ হয়েছে। এই পেজ বন্ধ করতে পারেন।',
   ticket: 'আপনার টিকেট', name: 'আপনার নাম', email: 'ইমেইল', need: 'আপনার কী দরকার?', makeTicket: 'টিকেট তৈরি করুন', badEmail: 'ইমেইলটা ঠিক মনে হচ্ছে না।', waitingShort: 'অপেক্ষায়', isSolved: 'সমাধান হয়েছে',
   withWho: (n) => `${n} সাথে আছেন`, writing: (n) => `${n} লিখছেন`, undo: 'বাদ দিন', pressIt: (t) => `“${t}” চাপুন।`, fillIn: (t) => `“${t}” পূরণ করুন।`,
+  guiding: (n) => `${n} পথ দেখাচ্ছে`, askAbout: 'সবাই যা জানতে চান', site: 'Supportium, নতুন ট্যাবে খুলবে',
 };
 export const speak = () => (document.documentElement.lang.startsWith('bn') ? bn : en);
 export type Words = typeof en;

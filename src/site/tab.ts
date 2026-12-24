@@ -1,6 +1,7 @@
 // A whole Supportium inside one browser tab: the real API over an in-memory store.
 
 import { createApp } from '../core/api.ts';
+import { helpHits, helpPage, helpVote } from '../core/help.ts';
 import type { Model } from '../core/model.ts';
 import { MemoryStore } from '../core/store.ts';
 import type { Store } from '../core/store.ts';
@@ -32,6 +33,9 @@ export const openTab = (fill: (store: Store) => void, model: () => Model | null 
       if (!page) throw new Error('Reading real web pages works once Supportium runs on your own server.');
       return { title: page[0], body: page[1] };
     },
+    // Pictures stay in this tab.
+    mediaAt: (_, type, data) => URL.createObjectURL(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type })),
+    findPrices: async () => (await pause(500), [['large', 'Large', 5, 25, 0.5], ['medium', 'Medium', 1, 5, 0.1], ['small', 'Small', 0.1, 0.5, 0.01]] as const).map(([id, name, cost, out, read]) => ({ id: `example-${id}`, name: `Example ${name}`, in: cost, out, read })),
     listModels: async () => ['Large', 'Medium', 'Small'].map((n) => ({ id: `example-${n.toLowerCase()}`, name: `Example ${n}` })),
     plans: { state: async () => ({ chatgpt: example, codex: example, 'claude-code': example }), signIn: async () => '', signOut: async () => {} },
     now: () => clock().toISOString(), log: (m) => console.info(m) });
@@ -43,8 +47,13 @@ export const openTab = (fill: (store: Store) => void, model: () => Model | null 
   const transport: Transport = {
     get: (path, token) => call('GET', path, undefined, token),
     // A short pause, so an answer does not land in the same instant as the question.
-    post: async (path, body, token) => (await Promise.all([call('POST', path, body, token), new Promise((ok) => setTimeout(ok, 650))]))[0],
+    post: async (path, body, token) => (await Promise.all([call('POST', path, body, token), new Promise((ok) => setTimeout(ok, 380))]))[0],
   };
-  return { call, transport };
+  const help = {
+    page: (path: string, q: string) => helpPage(store, app.settings(), path, q, '#help'),
+    hits: async (q: string) => helpHits(store, app.settings(), q, '#help'),
+    vote: (id: string, yes: boolean) => void helpVote(store, app.settings(), id, yes),
+  };
+  return { call, transport, help };
 };
 export type Tab = ReturnType<typeof openTab>;

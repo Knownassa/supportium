@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { callTool, ModelError, STOP, type Model, type ModelInfo, type ModelRequest } from '../core/model.ts';
+import { callTool, ModelError, STOP, wordsOf, type Seen, type Model, type ModelInfo, type ModelRequest } from '../core/model.ts';
 
 const TIMEOUT = 60_000;
 
@@ -14,13 +14,18 @@ const explain = (status: number | undefined) =>
           ? 'The provider refused the request. This model may not support tools.'
           : 'The provider did not answer.';
 
+/** Models that can be told to think less. A visitor is waiting, and support questions are short. */
+const QUICK = /^claude-(opus|sonnet|fable)-5|^claude-haiku-5/;
+
 /** Claude, through Anthropic's own SDK. */
 export const anthropicModel = (apiKey: string, model: string, baseURL?: string): Model => {
   const client = new Anthropic({ apiKey, timeout: TIMEOUT, maxRetries: 1, ...(baseURL && { baseURL }) });
   return {
-    async run({ system, messages, tools, maxSteps }: ModelRequest) {
+    async run({ system, messages, tools, maxSteps, used }: ModelRequest) {
       const turns: Anthropic.MessageParam[] = messages.map((m) => ({ role: m.role, content: m.content }));
       const defs: Anthropic.Tool[] = tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema }));
+      // Set once a picture was sent, to take it back if this model cannot see.
+      let shown: { block: Anthropic.ToolResultBlockParam; seen: Seen } | undefined;
       for (let i = 0; i < maxSteps; i++) {
         let r: Anthropic.Message;
         try {
@@ -30,11 +35,18 @@ export const anthropicModel = (apiKey: string, model: string, baseURL?: string):
             system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
             messages: turns,
             ...(defs.length && { tools: defs }),
+            ...(QUICK.test(model) && { output_config: { effort: 'low' as const } }),
           });
         } catch (e) {
+          if (shown && e instanceof Anthropic.APIError && e.status === 400) {
+            shown.block.content = shown.seen.blind;
+            shown = undefined;
+            continue;
+          }
           if (e instanceof Anthropic.APIError) throw new ModelError(explain(e.status));
           throw e;
         }
+        used?.({ in: r.usage.input_tokens, out: r.usage.output_tokens, read: r.usage.cache_read_input_tokens ?? 0, write: r.usage.cache_creation_input_tokens ?? 0 });
         if (r.stop_reason !== 'tool_use') {
           if (r.stop_reason !== 'end_turn') throw new ModelError(`The model stopped early (${r.stop_reason}).`);
           return r.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
@@ -45,7 +57,12 @@ export const anthropicModel = (apiKey: string, model: string, baseURL?: string):
           if (b.type !== 'tool_use') continue;
           const result = await callTool(tools.find((t) => t.name === b.name), b.input);
           if (result === STOP) return '';
-          results.push({ type: 'tool_result', tool_use_id: b.id, content: result });
+          const block: Anthropic.ToolResultBlockParam = { type: 'tool_result', tool_use_id: b.id, content: wordsOf(result) };
+          if (typeof result !== 'string') {
+            block.content = [{ type: 'text', text: result.text }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: result.image.slice(result.image.indexOf(',') + 1) } }];
+            shown = { block, seen: result };
+          }
+          results.push(block);
         }
         turns.push({ role: 'user', content: results });
       }
@@ -74,8 +91,10 @@ interface ToolCall {
 
 /** Anything that speaks the chat completions format: OpenAI, OpenRouter, Gemini, Groq, Ollama and others. */
 export const openaiModel = (apiKey: string, model: string, baseUrl: string): Model => ({
-  async run({ system, messages, tools, maxSteps }: ModelRequest) {
+  async run({ system, messages, tools, maxSteps, used }: ModelRequest) {
     const turns: Record<string, unknown>[] = [{ role: 'system', content: system }, ...messages];
+    // Set once a picture was sent, to take it back if this model cannot see.
+    let shown: { at: Record<string, unknown>; words: string } | undefined;
     for (let i = 0; i < maxSteps; i++) {
       const res = await fetch(`${baseUrl}/chat/completions`, {
         method: 'POST',
@@ -89,13 +108,24 @@ export const openaiModel = (apiKey: string, model: string, baseUrl: string): Mod
           }),
         }),
       });
+      if (!res.ok && shown && [400, 404, 415, 422].includes(res.status)) {
+        shown.at.content = shown.words;
+        shown = undefined;
+        continue;
+      }
       if (!res.ok) throw new ModelError(explain(res.status));
-      const message = ((await res.json()) as { choices?: { message?: { content?: string | null; tool_calls?: ToolCall[] } }[] }).choices?.[0]
-        ?.message;
+      const said = (await res.json()) as { choices?: { message?: { content?: string | null; tool_calls?: ToolCall[] } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } };
+      const message = said.choices?.[0]?.message;
+      if (said.usage) {
+        // Here the cached tokens are part of the others.
+        const read = said.usage.prompt_tokens_details?.cached_tokens ?? 0;
+        used?.({ in: (said.usage.prompt_tokens ?? 0) - read, out: said.usage.completion_tokens ?? 0, read, write: 0 });
+      }
       if (!message) throw new ModelError('The provider sent an empty answer.');
       const calls = message.tool_calls ?? [];
       if (!calls.length) return message.content ?? '';
       turns.push({ role: 'assistant', content: message.content ?? '', tool_calls: calls });
+      let seen: Seen | undefined;
       for (const c of calls) {
         let input: unknown;
         try {
@@ -105,7 +135,14 @@ export const openaiModel = (apiKey: string, model: string, baseUrl: string): Mod
         }
         const result = await callTool(tools.find((t) => t.name === c.function.name), input);
         if (result === STOP) return '';
-        turns.push({ role: 'tool', tool_call_id: c.id, content: result });
+        if (typeof result !== 'string') seen = result;
+        turns.push({ role: 'tool', tool_call_id: c.id, content: typeof result === 'string' ? result : 'The picture is in the next message.' });
+      }
+      // This format takes pictures from the user only.
+      if (seen) {
+        const at = { role: 'user', content: [{ type: 'text', text: seen.text }, { type: 'image_url', image_url: { url: seen.image } }] };
+        turns.push(at);
+        shown = { at, words: seen.blind };
       }
     }
     throw new ModelError('The model took too many steps.');

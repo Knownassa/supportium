@@ -8,10 +8,11 @@ import { Inbox } from './pages/inbox.tsx';
 import { Knowledge } from './pages/knowledge.tsx';
 import { Bots } from './pages/bots.tsx';
 import { Skills } from './pages/skills.tsx';
+import { Analytics } from './pages/analytics.tsx';
 import { Setup } from './pages/setup.tsx';
 import { Start } from './pages/start.tsx';
 
-const VIEWS = { home: Home, inbox: Inbox, knowledge: Knowledge, bots: Bots, skills: Skills, setup: Setup };
+const VIEWS = { home: Home, inbox: Inbox, knowledge: Knowledge, bots: Bots, skills: Skills, analytics: Analytics, setup: Setup };
 
 export interface DashboardProps {
   call: Call;
@@ -28,6 +29,8 @@ export interface DashboardProps {
   account?: ReactNode;
   /** How this place shows a website to record on. Without it, the owner's own website opens. */
   record?: (code: string) => void;
+  /** How this place shows the help center. Without it, its own address opens. */
+  openHelp?: (path?: string) => void;
   /** Changes when something outside the dashboard changed the data. */
   tick?: number;
   start?: PageName;
@@ -55,7 +58,7 @@ const fromHash = (): [PageName, string?] => {
   return p in VIEWS ? [p as PageName, id] : ['home'];
 };
 
-export const Dashboard = ({ call, transport, base, hash, signOut, joinAt, notice, account, record, tick, start = 'home' }: DashboardProps) => {
+export const Dashboard = ({ call, transport, base, hash, signOut, joinAt, notice, account, record, openHelp, tick, start = 'home' }: DashboardProps) => {
   const [state, setState] = useState<State | null>(null);
   const [[page, id], setPlace] = useState<[PageName, string?]>(() => (hash ? fromHash() : [start]));
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -111,7 +114,7 @@ export const Dashboard = ({ call, transport, base, hash, signOut, joinAt, notice
   }, [trying, transport, load]);
 
   const desk = useMemo<Desk | null>(() => state && ({
-    state, call, go, id, base, transport, signOut, notice, account, record, panel, joinAt: joinAt ?? ((code) => `${base}/?join=${code}`), setPanel, look,
+    state, call, go, id, base, transport, signOut, notice, account, record, openHelp, panel, joinAt: joinAt ?? ((code) => `${base}/?join=${code}`), setPanel, look,
     leave: () => { setInside(false); if (hash) history.replaceState(null, '', location.pathname); },
     setLook: (v) => {
       chooseLook(v);
@@ -129,7 +132,7 @@ export const Dashboard = ({ call, transport, base, hash, signOut, joinAt, notice
         return null;
       }
     },
-  }), [state, call, go, id, base, transport, signOut, joinAt, notice, account, record, load, panel, look, hash]);
+  }), [state, call, go, id, base, transport, signOut, joinAt, notice, account, record, openHelp, load, panel, look, hash]);
 
   if (!desk || !state) return <div className="boot">{toast ? toast.text : <Face color="#c6de41" size={72} />}</div>;
   // A teammate has visitors to answer, and a page about themselves.
@@ -219,7 +222,7 @@ const Roster = ({ state: s, go, page, id }: { state: State; go: Desk['go']; page
         </div>
       </>}
       <div className="rfoot">
-        {(agent ? [['inbox', 'Visitors'], ['setup', 'You']] as [PageName, string][] : [['knowledge', 'Knowledge'], ['skills', 'Skills'], ['setup', 'Settings']] as [PageName, string][]).map(([p, label]) => <button key={p} type="button" aria-current={page === p ? 'page' : undefined} onClick={() => go(p)}><Icon name={p} size={21} />{label}</button>)}
+        {(agent ? [['inbox', 'Visitors'], ['setup', 'You']] as [PageName, string][] : [['knowledge', 'Knowledge'], ['skills', 'Skills'], ['analytics', 'Analytics'], ['setup', 'Settings']] as [PageName, string][]).map(([p, label]) => <button key={p} type="button" aria-current={page === p ? 'page' : undefined} onClick={() => go(p)}><Icon name={p} size={21} />{label}</button>)}
       </div>
     </nav>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { PlanState } from '../../core/api.ts';
 import { isPlan, LOCAL, ONLINE, PLANS, type Place, type Plan } from '../../core/connect.ts';
 import type { ModelInfo } from '../../core/model.ts';
@@ -143,8 +143,7 @@ const BACK: Record<string, string> = {
 
 /** Connects models, and says which one answers whom. */
 export const ModelsPart = ({ limit }: { limit: ReactNode }) => {
-  const { state: s, call, act, base, id } = useDesk();
-  const top = useRef<HTMLElement>(null);
+  const { state: s, call, act, base } = useDesk();
   const m = s.settings.models;
   const demo = !base;
   const [adding, setAdding] = useState(false);
@@ -162,8 +161,6 @@ export const ModelsPart = ({ limit }: { limit: ReactNode }) => {
     if (back === 'ok') setFresh('chatgpt');
     else void act(() => Promise.reject(new Error(BACK[back] ?? BACK.unsure)));
   }, []);
-  // From the home page, straight to this part.
-  useEffect(() => { if (id === 'models') top.current?.scrollIntoView?.(); }, [id]);
   const next = m.connections.find((c) => c.id === fresh);
   const plan = !!next && isPlan(next.kind);
   const choose = (model: string) => void picks({ [plan ? 'desk' : m.main ? 'backup' : 'main']: { on: next!.id, model } }).then((r) => r && setFresh(''));
@@ -173,7 +170,7 @@ export const ModelsPart = ({ limit }: { limit: ReactNode }) => {
     {s.plans && <Tiles title="On the computer that runs Supportium" places={LOCAL} press={setPlace} />}
   </>;
   return (
-    <section className="form" ref={top}>
+    <section className="form">
       <h2>AI model</h2>
       <p className="hint">Without one, bots quote your articles, run skills and point at the page. With one, they understand any wording, solve new problems and draft the articles you are missing.</p>
       {demo && <p className="notice">Try it: pick any of these. In this demo nothing is really connected, so no key is asked for, and the bots go on without AI.</p>}

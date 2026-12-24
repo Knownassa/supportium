@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
-import { forgive, https, ip, limited, send, serveApi, servePage, type Who } from './http.ts';
+import { forgive, https, ip, limited, send, serveApi, serveHelp, servePage, type Who } from './http.ts';
 import { openTeam } from './team.ts';
 import { checkPassword, hashPassword, sha } from './vault.ts';
 import { openWorkspace } from './workspace.ts';
+import { OWNER } from '../core/live.ts';
 
 const env = process.env;
 const port = Number(env.PORT || 4100);
@@ -52,7 +53,7 @@ const auth = async (req: IncomingMessage, res: ServerResponse, what: string, bod
     const mate = me && me !== 'owner' ? store.get('people', me.agent) : undefined;
     const inside = me === 'owner' || !!mate;
     // An owner from before 1.2 has no email yet, so the login page asks for the password alone.
-    return send(res, 200, { ready: !!saved, signedIn: inside, kept: !saved && !!store.list('bots').length, byEmail: !!account.email || !!agents().length, ...(inside && (mate ? { name: mate.name, email: mate.email } : account)) });
+    return send(res, 200, { ready: !!saved, signedIn: inside, kept: !saved && !!store.list('bots').length, byEmail: !!account.email || !!agents().length, forgot: !!workspace.app.settings().mail?.link, ...(inside && (mate ? { name: mate.name, email: mate.email } : account)) });
   }
   if (req.method !== 'POST') return send(res, 405, { error: 'Not possible.' });
   if (what === 'logout') {
@@ -72,7 +73,7 @@ const auth = async (req: IncomingMessage, res: ServerResponse, what: string, bod
     if (password.length < 10) return send(res, 400, { error: SHORT });
     store.setSecret('password', hashPassword(password));
     store.setSecret('account', JSON.stringify({ name: next.name || account.name, email: next.email }));
-    workspace.app.nameOwner(next.name || account.name);
+    workspace.app.nameOwner(next.name || account.name, next.email);
     // After a password reset the bots are still here, so nothing is added.
     if (!store.list('bots').length) workspace.begin({ example: !!body.example, company: String(body.company ?? '') });
     signIn(req, res);
@@ -80,10 +81,25 @@ const auth = async (req: IncomingMessage, res: ServerResponse, what: string, bod
   }
   if (what === 'invite') {
     const p = team.invited(body.code);
-    return p ? send(res, 200, { name: p.name, email: p.email, company: workspace.app.settings().company }) : send(res, 404, { error: 'This link does not work any more. Ask for a new one.' });
+    return p ? send(res, 200, { name: p.name, email: p.email, company: workspace.app.settings().company, again: p.role === 'owner' || !p.invited }) : send(res, 404, { error: 'This link does not work any more. Ask for a new one.' });
+  }
+  if (what === 'forgot') {
+    // The answer is the same for every address, so it tells nobody who works here.
+    const email = next.email.toLowerCase();
+    const p = email && email === account.email.toLowerCase() ? { id: OWNER, ...account } : agent(next.email);
+    if (p?.email && !limited(`forgot:${email}`, 3, 3600e3)) void workspace.app.mail.reset({ name: p.name, email: p.email }, `?join=${team.link(p, 3600e3)}`);
+    return send(res, 200, {});
   }
   if (what === 'join') {
     const p = team.invited(body.code);
+    if (p?.role === 'owner') {
+      if (password.length < 10) return send(res, 400, { error: SHORT });
+      store.setSecret('password', hashPassword(password));
+      store.setSecret(`invite:${OWNER}`, '');
+      store.db.exec("DELETE FROM sessions WHERE person = ''");
+      signIn(req, res);
+      return send(res, 200, {});
+    }
     if (!p) return send(res, 404, { error: 'This link does not work any more. Ask for a new one.' });
     if (password.length < 10) return send(res, 400, { error: SHORT });
     team.setPassword(p.id, password);
@@ -115,7 +131,7 @@ const auth = async (req: IncomingMessage, res: ServerResponse, what: string, bod
     if (password && password.length < 10) return send(res, 400, { error: SHORT });
     if (agent(next.email)) return send(res, 409, { error: 'Someone here has that email already.' });
     store.setSecret('account', JSON.stringify(next));
-    workspace.app.nameOwner(next.name);
+    workspace.app.nameOwner(next.name, next.email);
     if (!password) return send(res, 200, next);
     store.setSecret('password', hashPassword(password));
     // Every other device has to sign in again.
@@ -145,7 +161,7 @@ const back = async (res: ServerResponse, query: URLSearchParams) => {
   const done = await chatgpt?.finish(query);
   if (!done) return send(res, 400, { error: 'This sign-in is not known here, or it took too long. Start again in Settings.' });
   if (done.how === 'ok') workspace.app.connectPlan('chatgpt');
-  res.writeHead(303, { location: `${done.home}/?chatgpt=${done.how}#setup`, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
+  res.writeHead(303, { location: `${done.home}/?chatgpt=${done.how}#setup/models`, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
   res.end();
 };
 
@@ -166,6 +182,14 @@ export const server = createServer((req, res) => {
         console.error(e);
         if (!res.headersSent) send(res, 500, { error: 'Something went wrong here.' });
       });
+    } else if (path === '/help' || path.startsWith('/help/')) {
+      serveHelp(req, res, url, workspace, dist).catch((e) => {
+        console.error(e);
+        if (!res.headersSent) send(res, 500, { error: 'Something went wrong here.' });
+      });
+    } else if (path === '/' && env.HELP_HOST && req.headers.host === env.HELP_HOST) {
+      res.writeHead(302, { location: '/help' });
+      res.end();
     } else servePage(req, res, path, dist, path.startsWith('/example') ? { fallback: 'example.html' } : {});
   } catch {
     if (!res.headersSent) send(res, 400, { error: 'That address is not right.' });
@@ -173,7 +197,7 @@ export const server = createServer((req, res) => {
 });
 
 // An install from before 1.4 knows its owner's name already.
-if (owner().name) workspace.app.nameOwner(owner().name);
+if (owner().name) workspace.app.nameOwner(owner().name, owner().email);
 server.listen(port, () => {
   const at = `http://localhost:${port}`;
   console.log(store.secret('password') ? `Supportium is running at ${at}` : `Supportium is running. Sign up here:\n\n  ${at}/?setup=${setupCode}\n`);

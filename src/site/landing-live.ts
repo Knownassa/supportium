@@ -68,7 +68,8 @@ export const startLanding = (page: HTMLElement) => {
     if (!queued) requestAnimationFrame(measure);
     queued = true;
   };
-  addEventListener('scroll', soon, { passive: true });
+  // Also when the page scrolls inside the guide's frame.
+  addEventListener('scroll', soon, { passive: true, capture: true });
   addEventListener('resize', () => { soon(); point(); });
   steps[0].classList.add('now');
   measure();

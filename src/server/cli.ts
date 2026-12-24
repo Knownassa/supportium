@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import type { PlanState } from '../core/api.ts';
-import { callTool, ModelError, STOP, type Model, type ModelInfo, type ModelRequest } from '../core/model.ts';
+import { callTool, ModelError, STOP, wordsOf, type Model, type ModelInfo, type ModelRequest } from '../core/model.ts';
 
 type Kind = 'codex' | 'claude-code';
 const STEP = 120_000;
@@ -237,7 +237,7 @@ export const cliModel = (kind: Kind, model: string): Model => {
         const input = typeof said?.input === 'string' ? parse(said.input) : said?.input;
         const result = await callTool(tools.find((t) => t.name === said?.tool), input);
         if (result === STOP) return '';
-        steps.push(`You used ${String(said?.tool)} with ${JSON.stringify(input)}\nIt returned:\n${result}`);
+        steps.push(`You used ${String(said?.tool)} with ${JSON.stringify(input)}\nIt returned:\n${wordsOf(result)}`);
       }
       throw new ModelError('The model took too many steps.');
     },

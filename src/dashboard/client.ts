@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import type { Article, Bot, Group, Person, Settings, Skill, Suggestion, Basis, Conversation } from '../core/types.ts';
+import type { Article, Bot, Collection, Group, Person, Settings, Skill, Suggestion, Basis, Conversation, Team } from '../core/types.ts';
+import { HOME } from '../core/links.ts';
 import type { OwnKey } from '../core/own.ts';
 import type { Transport } from '../widget/chat.ts';
 
@@ -9,6 +10,8 @@ export interface Row {
   ticket: number;
   /** Who is in charge, or was last. */
   personId: string;
+  /** The team whose ticket this is. */
+  teamId: string;
 }
 export interface State {
   settings: Settings;
@@ -16,6 +19,8 @@ export interface State {
   groups: Group[];
   skills: Skill[];
   articles: Article[];
+  collections: Collection[];
+  teams: Team[];
   suggestions: Suggestion[];
   conversations: Row[];
   /** The skills that come with Supportium, and which are switched on. */
@@ -31,13 +36,15 @@ export interface State {
   people: Person[];
   /** Tickets can go to Slack from here. */
   slack: boolean;
+  /** A mail service can be connected here. */
+  mail: boolean;
   /** The owner's own subscription can be used here. */
   plans: boolean;
   /** The owner has asked a bot something already. */
   tried: boolean;
 }
 export type Call = (method: string, path: string, body?: unknown) => Promise<any>;
-export type PageName = 'home' | 'inbox' | 'knowledge' | 'bots' | 'skills' | 'setup';
+export type PageName = 'home' | 'inbox' | 'knowledge' | 'bots' | 'skills' | 'analytics' | 'setup';
 
 export type Look = 'dark' | 'light' | 'auto';
 
@@ -57,6 +64,8 @@ export interface Desk {
   setLook: (look: Look) => void;
   /** Opens the chat on top of the dashboard, with a first question if there is one. */
   tryBot: (door: string, ask?: string) => void;
+  /** Shows the help center, where it has no address of its own. */
+  openHelp?: (path?: string) => void;
   /** Shows the website in the recording state. Only the demo has one of its own. */
   record?: (code: string) => void;
   transport: Transport;
@@ -74,7 +83,7 @@ export const DeskContext = createContext<Desk>(null as unknown as Desk);
 export const useDesk = () => useContext(DeskContext);
 
 /** The guide for owners, on the website. */
-export const DOCS = 'https://supportium.vercel.app/docs/';
+export const DOCS = `${HOME}/docs/`;
 
 export const ago = (iso: string) => {
   const s = (Date.now() - Date.parse(iso)) / 1000;

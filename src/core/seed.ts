@@ -12,7 +12,7 @@ export const blank = (store: Store, now: string, settings: Settings) => {
     id: 'bot_first', name: 'Sunny', role: 'Answers questions about our business.', instructions: '', color: LIME,
     welcome: 'Hi! What can I help you with?', quickReplies: [], beyond: 'careful', guide: true, skillIds: [], createdAt: now, updatedAt: now,
   });
-  store.put('settings', { ...settings, onboarding: { step: 0, done: false } });
+  store.put('settings', { ...settings, eyes: true, onboarding: { step: 0, done: false } });
 };
 
 export const seed = (store: Store, now: string) => {
@@ -21,8 +21,10 @@ export const seed = (store: Store, now: string) => {
     store.put('skills', { steps: '', walkthrough: [], form: [], action: null, on: true, ...t, ...s });
   const bot = (b: Partial<Bot> & Pick<Bot, 'id' | 'name' | 'role' | 'color'>) =>
     store.put('bots', { instructions: '', welcome: '', quickReplies: [], beyond: 'careful', guide: true, skillIds: [], ...t, ...b });
-  const article = (a: Pick<Article, 'id' | 'title' | 'body'>) =>
-    store.put('articles', { url: '', source: 'written', live: true, used: 0, ...t, ...a });
+  const article = (a: Pick<Article, 'id' | 'title' | 'body' | 'about' | 'collectionId'>) =>
+    store.put('articles', { url: '', source: 'written', live: true, public: true, used: 0, ...t, ...a });
+  store.put('collections', { id: 'col_orders', name: 'Orders and delivery', about: 'From the moment you order until it is at your door.', order: 0, ...t });
+  store.put('collections', { id: 'col_prints', name: 'Photos and paper', about: 'How to get the print you had in mind.', order: 1, ...t });
 
   store.put('settings', {
     id: 'settings',
@@ -32,6 +34,7 @@ export const seed = (store: Store, now: string) => {
     theme: 'auto',
     models: { connections: [], main: null, backup: null, desk: null },
     dailyLimit: 300,
+    eyes: true,
     // The example shows everything, also the skill that is off in a new workspace.
     own: { stuck: true },
   });
@@ -89,21 +92,29 @@ export const seed = (store: Store, now: string) => {
   article({
     id: 'art_delivery',
     title: 'How long delivery takes',
+    about: 'Printing, posting and tracking, in days.',
+    collectionId: 'col_orders',
     body: 'Prints leave our lab in 2 working days. Albums and frames take 4.\n\nInside Bangladesh the post takes 1 to 3 days. Everywhere else it takes 7 to 14 days. You get a tracking link by email the moment your parcel leaves.',
   });
   article({
     id: 'art_photo',
     title: 'Which photo size to upload',
+    about: 'The smallest size that still prints sharp.',
+    collectionId: 'col_prints',
     body: 'For a sharp print, upload the original file from your phone or camera, not a copy from a chat app.\n\n- 4 × 6 inch print: at least 1200 × 1800 pixels\n- 8 × 10 inch print: at least 2400 × 3000 pixels\n- Album page: at least 3000 pixels on the long side',
   });
   article({
     id: 'art_refund',
     title: 'Refunds and cancelling an order',
+    about: 'Until when you can cancel, and when the money is back.',
+    collectionId: 'col_orders',
     body: 'You can cancel for a full refund until your order is printed. The Cancel button on the order disappears once printing starts.\n\nRefunds go back to the card or wallet you paid with, usually within 5 working days.',
   });
   article({
     id: 'art_paper',
     title: 'Matte or glossy paper',
+    about: 'Which one suits frames, albums and bright photos.',
+    collectionId: 'col_prints',
     body: 'Matte has a soft surface that hides fingerprints, so it suits frames and photos people will hold. Glossy makes colours stronger, but it shows glare behind glass.',
   });
   return group;

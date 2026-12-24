@@ -2,7 +2,9 @@
 // moves on when the visitor has pressed it. It never presses anything itself.
 
 import type { WalkStep } from '../core/types.ts';
+import { faceSvg } from '../core/face.ts';
 import { h, svg, ICONS } from './dom.ts';
+import { canFrame, frame, roomNow } from './frame.ts';
 import { find, problemOf } from './page.ts';
 import type { Words } from './words.ts';
 
@@ -18,6 +20,9 @@ export class Guide {
   private cursor: HTMLElement;
   private ring = h('div', { class: 'ring' });
   private note = h('div', { class: 'note', role: 'status', 'aria-live': 'polite' });
+  /** All around the page, so that nobody wonders whose cursor this is. */
+  private edge = h('div', { class: 'edge', 'aria-hidden': 'true' });
+  private bar = h('div', { class: 'lead', role: 'status' });
   private state: GuideState | null = null;
   private target: Element | null = null;
   private frame = 0;
@@ -34,13 +39,18 @@ export class Guide {
   /** Called when the visitor leaves a stop that never showed up. */
   private missed: (index: number) => void = () => {};
   private lost = false;
+  /** Puts the page back to its own size. */
+  private unframe: ((atOnce?: boolean) => void) | null = null;
+  /** The owner may leave the page as it is, and have the border only. */
+  private shrink: boolean;
 
-  constructor(root: ShadowRoot, scope: Element, words: Words, save: (s: GuideState | null) => void) {
+  constructor(root: ShadowRoot, scope: Element, words: Words, save: (s: GuideState | null) => void, shrink = true) {
+    this.shrink = shrink;
     this.scope = scope;
     this.words = words;
     this.save = save;
     this.cursor = h('div', { class: 'cursor', 'aria-hidden': 'true' }, svg(ARROW), h('span', { class: 'tag' }));
-    this.layer.append(this.ring, this.cursor, this.note);
+    this.layer.append(this.edge, this.ring, this.cursor, this.note, this.bar);
     root.append(this.layer);
   }
 
@@ -55,7 +65,18 @@ export class Guide {
     this.layer.style.setProperty('--c', who.color);
     this.layer.style.setProperty('--on', who.ink);
     this.cursor.querySelector('.tag')!.textContent = who.name;
+    this.bar.replaceChildren(svg(faceSvg(who.color), 'pic'), h('b', {}, this.words.guiding(who.name)), h('span', { class: 'steps' }), h('button', { type: 'button', onclick: () => this.stop(false) }, this.words.end));
+    this.bar.classList.remove('low');
     this.layer.hidden = false;
+    if (canFrame()) {
+      // In the browser's top layer it is above everything, and stays its own size.
+      this.layer.popover = 'manual';
+      this.layer.showPopover();
+      if (this.shrink) this.unframe = frame(this.quiet.matches);
+    }
+    this.layer.classList.toggle('framed', !!this.unframe);
+    this.fit();
+    addEventListener('resize', this.fit);
     this.at = { ...from };
     document.addEventListener('click', this.pressed, true);
     document.addEventListener('change', this.changed, true);
@@ -72,6 +93,10 @@ export class Guide {
     this.target = null;
     this.save(null);
     this.layer.hidden = true;
+    if (this.layer.matches('[popover]')) this.layer.hidePopover();
+    this.unframe?.(silent);
+    this.unframe = null;
+    removeEventListener('resize', this.fit);
     cancelAnimationFrame(this.frame);
     document.removeEventListener('click', this.pressed, true);
     document.removeEventListener('change', this.changed, true);
@@ -79,10 +104,17 @@ export class Guide {
     if (!silent) this.end(finished);
   }
 
+  private fit = () => {
+    const { side, top } = this.unframe ? roomNow() : { side: 6, top: 6 };
+    this.layer.style.setProperty('--side', `${side}px`);
+    this.layer.style.setProperty('--top', `${top}px`);
+  };
+
   private go(state: GuideState) {
     if (state.index >= state.steps.length) return this.stop(true);
     this.state = state;
     this.save(state);
+    this.bar.querySelector('.steps')?.replaceChildren(...(state.steps.length > 1 ? state.steps : []).map((_, i) => h('i', { class: i < state.index ? 'was' : i === state.index ? 'now' : '' })));
     this.target = null;
     this.arrived = false;
     this.lookSince = performance.now();
@@ -106,7 +138,7 @@ export class Guide {
     // Saved before the page can change, so the guide carries on after a full page load.
     this.save({ ...this.state, index: this.state.index + 1 });
     const now = this.state;
-    setTimeout(() => this.state === now && this.move(1), 280);
+    setTimeout(() => this.state === now && this.move(1), 150);
   };
   private changed = (e: Event) => {
     if (!this.target || !e.composedPath().includes(this.target)) return;
@@ -114,7 +146,7 @@ export class Guide {
     // A field that is filled in well is done. Pressing Next at the same moment counts once.
     if (!this.target.matches('input:not([type=checkbox],[type=radio]),textarea') || !(this.target as HTMLInputElement).value.trim() || problemOf(this.target)) return;
     const now = this.state;
-    setTimeout(() => this.state === now && this.move(1), 280);
+    setTimeout(() => this.state === now && this.move(1), 150);
   };
 
   private write(lost: boolean) {
@@ -149,7 +181,7 @@ export class Guide {
         this.from = { ...this.at };
         this.note.classList.remove('in');
         const r = el.getBoundingClientRect();
-        if (r.top < 70 || r.bottom > innerHeight - 70) el.scrollIntoView({ block: 'center', behavior: this.quiet.matches ? 'auto' : 'smooth' });
+        if (r.top < 120 || r.bottom > innerHeight - 90) el.scrollIntoView({ block: 'center', behavior: this.quiet.matches ? 'auto' : 'smooth' });
       } else {
         this.target = null;
         this.ring.classList.remove('in');
@@ -162,7 +194,7 @@ export class Guide {
     const to = { x: r.left + Math.min(r.width * 0.72, r.width - 6), y: r.top + r.height * 0.62 };
     if (!this.arrived) {
       const far = Math.hypot(to.x - this.from.x, to.y - this.from.y);
-      const time = this.quiet.matches ? 0 : Math.min(1100, 420 + far * 0.7);
+      const time = this.quiet.matches ? 0 : Math.min(620, 240 + far * 0.4);
       const t = time ? Math.min(1, (now - this.began) / time) : 1;
       const ease = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
       // A hand does not move in a straight line.
@@ -187,8 +219,9 @@ export class Guide {
 
   /** Puts the comment where it covers neither the target nor the bot's name, inside the screen. */
   private place(r: DOMRect | null) {
-    // Without the scroll bar, which would cover the end of the comment.
-    const wide = document.documentElement.clientWidth || innerWidth;
+    // Without the scroll bar, which would cover the end of the comment, and inside the frame.
+    const { side, top } = this.unframe ? roomNow() : { side: 0, top: 0 };
+    const wide = this.unframe ? innerWidth - side - (document.body.offsetWidth - document.body.clientWidth) : document.documentElement.clientWidth || innerWidth;
     const w = this.note.offsetWidth;
     const hgt = this.note.offsetHeight;
     let x = wide - w - 20;
@@ -201,13 +234,19 @@ export class Guide {
         { x: r.left - w - 20, y: r.top + r.height / 2 - 10 },
       ];
       const inside = spots
-        .map((s) => ({ x: Math.min(Math.max(12, s.x), wide - w - 12), y: Math.min(Math.max(12, s.y), innerHeight - hgt - 12) }))
+        .map((s) => ({ x: Math.min(Math.max(side + 12, s.x), wide - w - 12), y: Math.min(Math.max(top + 12, s.y), innerHeight - side - hgt - 12) }))
         .filter((s) => s.x + w < r.left - 4 || s.x > r.right + 4 || s.y + hgt < r.top - 4 || s.y > r.bottom + 4);
       const name = { left: this.at.x, right: this.at.x + this.cursor.offsetWidth, top: this.at.y, bottom: this.at.y + this.cursor.offsetHeight };
       const clear = inside.find((s) => s.x + w < name.left || s.x > name.right || s.y + hgt < name.top || s.y > name.bottom - 4) ?? inside[0];
       if (clear) ({ x, y } = clear);
     }
     this.note.style.transform = `translate(${x}px, ${y}px)`;
+    // In the frame, the box covers nothing. Without one, it keeps out of the way of what is being shown.
+    if (this.unframe) return;
+    const high = Math.min(r ? Math.min(r.top - 8, this.at.y) : innerHeight, this.note.classList.contains('in') ? y : innerHeight);
+    const deep = Math.max(r ? r.bottom + 8 : 0, this.note.classList.contains('in') ? y + hgt : 0);
+    if (high < 72 && deep < innerHeight - 72) this.bar.classList.add('low');
+    else if (high >= 72) this.bar.classList.remove('low');
   }
 
   destroy() {

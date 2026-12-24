@@ -29,6 +29,8 @@ export const ICONS = {
   point: icon('<path d="M4 4l6.2 15.5 2.2-6.9 6.9-2.2L4 4Z"/>'),
   close: icon('<path d="M6 6l12 12M18 6L6 18"/>'),
   fresh: icon('<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4.5V8h3.5"/>'),
+  next: icon('<path d="m9 5 7 7-7 7"/>'),
+  book: icon('<path d="M12 6.5C10 5 7.5 4.6 4 4.8v13.4c3.5-.2 6 .2 8 1.7 2-1.5 4.5-1.9 8-1.7V4.8c-3.5-.2-6 .2-8 1.7Zm0 0v13.4"/>'),
   person: icon('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.6-3.6 3.4-5.5 7-5.5s6.4 1.9 7 5.5"/>'),
 };
 
@@ -44,6 +46,10 @@ export const richText = (text: string) => {
   const box = h('div', { class: 'rich' });
   for (const b of rich(text)) {
     if (b.t === 'pre') box.append(h('pre', {}, b.v));
+    else if (b.t === 'hr') box.append(h('hr', {}));
+    // Pictures stay in the help center: the website around the chat may not allow them.
+    else if (b.t === 'img') { if (b.alt) box.append(h('p', {}, b.alt)); }
+    else if (b.t === 'quote') box.append(h('blockquote', {}, ...b.in.map((p) => h('p', {}, ...inlines(p)))));
     else if ('items' in b) box.append(h(b.t, {}, ...b.items.map((i) => h('li', {}, ...inlines(i)))));
     else box.append(h('p', b.t === 'h' ? { class: 'head' } : {}, ...inlines(b.in)));
   }

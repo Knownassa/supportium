@@ -60,7 +60,8 @@ export interface Passage {
 export const passages = (article: Article) => {
   const out: string[] = [];
   let now = '';
-  for (const para of article.body.split(/\n\s*\n/)) {
+  // A picture says nothing to a search, only its description does.
+  for (const para of article.body.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').split(/\n\s*\n/)) {
     const p = para.trim();
     if (!p) continue;
     if (now && now.length + p.length > 700) {
