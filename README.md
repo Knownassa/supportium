@@ -79,7 +79,7 @@ npm run test:page   # the website, the chat, the guide and the dashboard in a si
 npm run build:site  # the website as one file, dist-site/index.html, for any static host
 ```
 
-The website's words are in `src/site/landing.ts`. `REPO` there is the link to the code.
+The website's words are in `src/site/landing.ts`. `REPO` there is the link to the code. The live website is put online from [supportium-landing-page](https://github.com/Knownassa/supportium-landing-page), a copy of this code.
 
 ## Safety
 
