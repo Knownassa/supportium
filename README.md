@@ -1,9 +1,9 @@
 <p align="center">
-  <a href="https://supportium.vercel.app"><img src="docs/pictures/cover.svg" width="100%" alt="Supportium: support that points at the answer. Open source, for any website."></a>
+  <a href="https://supportium.itsthesa.com"><img src="docs/pictures/cover.svg" width="100%" alt="Supportium: support that points at the answer. Open source, for any website."></a>
 </p>
 
 <p align="center">
-  <a href="https://supportium.vercel.app"><img src="docs/pictures/see.svg" height="52" alt="See it working"></a>
+  <a href="https://supportium.itsthesa.com"><img src="docs/pictures/see.svg" height="52" alt="See it working"></a>
   &nbsp;
   <a href="#run-it"><img src="docs/pictures/run.svg" height="52" alt="Run it yourself"></a>
 </p>
@@ -33,6 +33,8 @@ One small Node.js app, one database file, one line on your website. It works wit
 **Your brand.** Your colour is the main colour of every chat. It also shows on the help center, with your logo, and your icon on the browser tab.
 
 **Every token, counted.** Analytics shows what bots solved alone, and the tokens and cost of every day, bot and model. It also lists the chats that used the most.
+
+**A message field that helps.** Type `/` for commands and saved replies, put in the article that answers the question, let your AI model fix or translate what you wrote, and leave notes that only your team reads.
 
 **Mail through your own service.** Invites, new tickets, forgotten passwords, and your reply to a visitor who already left.
 
@@ -69,9 +71,9 @@ Need a new bot? Tell the main bot: "Make a bot for returns and refunds". It writ
 
 ## A dashboard like a chat app
 
-<a href="https://supportium.vercel.app/#demo"><img src="docs/pictures/dashboard.png" width="100%" alt="The dashboard: bots listed like chats, with what needs an answer in the middle"></a>
+<a href="https://supportium.itsthesa.com/#demo"><img src="docs/pictures/dashboard.png" width="100%" alt="The dashboard: bots listed like chats, with what needs an answer in the middle"></a>
 
-Your bots and visitors are listed like people you message. The main bot tells you what needs you. Ask it what a visitor would, teach it something new, or tell it how a bot should work. [Try the demo](https://supportium.vercel.app/#demo).
+Your bots and visitors are listed like people you message. The main bot tells you what needs you. Ask it what a visitor would, teach it something new, or tell it how a bot should work. [Try the demo](https://supportium.itsthesa.com/#demo).
 
 ## Run it
 
@@ -94,7 +96,7 @@ The terminal prints a link. Open it and sign up with your name, your email and a
 5. **Try it:** ask it something, and teach it what it did not know
 6. **Your website:** one line to paste, and a sign that it works
 
-Skip what you like and come back to it later. [Try the first steps with an example](https://supportium.vercel.app/#start), or read [the docs](https://supportium.vercel.app/docs/).
+Skip what you like and come back to it later. [Try the first steps with an example](https://supportium.itsthesa.com/#start), or read [the docs](https://supportium.itsthesa.com/docs/).
 
 Prefer Docker? Run `docker compose up --build`.
 

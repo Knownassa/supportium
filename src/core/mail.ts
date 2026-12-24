@@ -139,6 +139,18 @@ export const createMail = ({ host, settings, now, owner }: Tools) => {
         }));
   };
 
+  /** Someone is named in a note. */
+  const named = (c: Conversation, by: Person, note: string, people: Person[]) => {
+    const m = on();
+    if (!m) return;
+    for (const p of people)
+      if (p.email && !p.invited)
+        void quietly(letter(p.email, `${by.name} needs you${c.ticket ? ` on ticket #${c.ticket.number}` : ''}`, {
+          title: `${by.name} left you a note`, words: [`It is about the chat with ${c.visitor}. The visitor does not see it.`], quote: [note],
+          ...(m.link && { button: { label: 'Open the chat', href: `${m.link}#inbox/${c.id}` } }), company: company(),
+        }));
+  };
+
   // ------------------------------------------------------------- a visitor who has left
 
   /** When each visitor's chat last asked for news. */
@@ -180,5 +192,5 @@ export const createMail = ({ host, settings, now, owner }: Tools) => {
     store.put('conversations', { ...fresh, messages: fresh.messages.map((x) => (ids.has(x.id) ? { ...x, mailed: true } : x)) });
   };
 
-  return { on, manage, invite, reset, ticket, seen, replied };
+  return { on, manage, invite, reset, ticket, named, seen, replied };
 };

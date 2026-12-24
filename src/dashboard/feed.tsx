@@ -1,9 +1,10 @@
 // The pieces every chat in the dashboard is made of.
 import { useEffect, useState, type ReactNode } from 'react';
 import { MAIN } from '../core/crew.ts';
-import type { Bot, Message, Person, Suggestion } from '../core/types.ts';
+import type { Bot, Jot, Message, Person, Suggestion } from '../core/types.ts';
 import { ago, count, left, owns, useDesk, type Row } from './client.ts';
 import { FileList } from './files.tsx';
+import { botIn } from './quick.tsx';
 import { Area, Avatar, Button, Face, Icon, Rich } from './ui.tsx';
 
 const LIME = '#c6de41';
@@ -98,6 +99,18 @@ export const Bubble = ({ m, bots, mine, people = [], me = '' }: { m: Message; bo
   return mine || m.from === 'person' ? <Yours by={who && who.id !== me ? who : undefined}>{inside}{m.mailed && <span className="bymail"><Icon name="send" size={13} />Sent by email too</span>}</Yours> : <div className="said visitor"><div className="bubble">{inside}</div></div>;
 };
 
+/** A note between people on the team, in the place where it was written. */
+export const JotCard = ({ j, by, people, drop }: { j: Jot; by?: Person; people: Person[]; drop?: () => void }) => {
+  const names = people.filter((p) => j.for?.includes(p.id)).map((p) => p.name).sort((a, b) => b.length - a.length);
+  const cut = names.length ? new RegExp(`(@(?:${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')}))`, 'gi') : null;
+  return (
+    <div className="jot">
+      <p className="name">{by && <Avatar p={by} size={24} />}{by?.name ?? 'Someone'}<i><Icon name="lock" size={14} />Only your team</i>{drop && <button type="button" aria-label="Delete this note" title="Delete this note" onClick={drop}><Icon name="bin" size={16} /></button>}</p>
+      <p>{cut ? j.text.split(cut).map((t, n) => (n % 2 ? <b key={n}>{t}</b> : t)) : j.text}</p>
+    </div>
+  );
+};
+
 /** A bot that the main bot wrote. The owner reads it, changes a word, and puts it to work. */
 export const Proposal = ({ m, decide }: { m: Message; decide: (id: string, body: Record<string, unknown>) => Promise<unknown> }) => {
   const { state: s, go } = useDesk();
@@ -122,7 +135,7 @@ export const Proposal = ({ m, decide }: { m: Message; decide: (id: string, body:
 
 /** The owner's own chat with a bot: ask it something, teach it the answer, or have the main bot make another. */
 export const useTalk = (door: string) => {
-  const { call, act } = useDesk();
+  const { call, act, state } = useDesk();
   const [own, setOwn] = useState<Message[]>([]);
   const [saying, setSaying] = useState('');
   const [mode, setMode] = useState<'ask' | 'teach' | 'make'>('ask');
@@ -135,7 +148,7 @@ export const useTalk = (door: string) => {
   const send = async (text: string) => {
     setSaying(text);
     const words = mode === 'make' && !/\bbot\b|বট/i.test(text) ? `Make a bot for ${text}` : text;
-    const r = await act(() => call('POST', `desk/${door}/${mode === 'teach' ? 'teach' : 'ask'}`, { text: words, ...(mode === 'teach' && { question }) }));
+    const r = await act(() => call('POST', `desk/${door}/${mode === 'teach' ? 'teach' : 'ask'}`, { ...(mode === 'ask' ? botIn(words, state) : { text: words }), ...(mode === 'teach' && { question }) }));
     setSaying('');
     if (!r) return false;
     setOwn(r.messages);

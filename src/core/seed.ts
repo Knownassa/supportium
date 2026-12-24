@@ -13,6 +13,9 @@ export const blank = (store: Store, now: string, settings: Settings) => {
     welcome: 'Hi! What can I help you with?', quickReplies: [], beyond: 'careful', guide: true, skillIds: [], createdAt: now, updatedAt: now,
   });
   store.put('settings', { ...settings, mainId: 'bot_first', ticketDays: 7, eyes: true, onboarding: { step: 0, done: false } });
+  const t = { by: 'per_owner', used: 0, createdAt: now, updatedAt: now };
+  store.put('replies', { id: 'rep_hello', name: 'Say hello', text: 'Hi {name}, this is {me} from {company}. I am looking into it now.', ...t });
+  store.put('replies', { id: 'rep_close', name: 'Anything else', text: 'Is there anything else I can help you with, {name}? If not, I will close {ticket}.', ...t });
 };
 
 export const seed = (store: Store, now: string) => {
@@ -40,6 +43,12 @@ export const seed = (store: Store, now: string) => {
     // The example shows everything, also the skill that is off in a new workspace.
     own: { stuck: true },
   });
+
+  const reply = (id: string, name: string, text: string, used: number) => store.put('replies', { id, name, text, by: 'per_owner', used, ...t });
+  reply('rep_hello', 'Say hello', 'Hi {name}, this is {me} from {company}. I am looking into it now.', 12);
+  reply('rep_order', 'Ask for the order number', 'Could you send me your order number, {name}? It starts with N and is in the email we sent you.', 9);
+  reply('rep_photo', 'Ask for a photo', 'Could you send a photo of it here in the chat? Then I can start a free reprint right away.', 6);
+  reply('rep_close', 'Anything else', 'Is there anything else I can help you with, {name}? If not, I will close {ticket}.', 4);
 
   skill({
     id: 'skl_address',

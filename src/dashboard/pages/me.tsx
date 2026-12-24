@@ -62,7 +62,7 @@ export const Me = () => {
         </label>
         <div className="mewho">
           <h2>{seen.name}</h2>
-          <p>{[position.trim(), owner ? 'Owner' : 'Answers visitors'].filter(Boolean).join(', ')}</p>
+          <p>{position.trim() || (owner ? 'Owner' : 'Answers visitors')}</p>
           {me.email && <p>{me.email}</p>}
           {me.photo ? <Button look="quiet" onClick={() => save({ photo: '' })}>Remove picture</Button>
             : <div className="swatches minis" role="group" aria-label="Colour behind your letters">{[...new Set([...COLORS, me.color])].map((c) => <button key={c} type="button" style={{ background: c }} aria-label={c} aria-pressed={me.color === c} onClick={() => save({ color: c })} />)}</div>}

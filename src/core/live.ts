@@ -11,7 +11,7 @@ import { has } from './own.ts';
 import { newId } from './store.ts';
 import { clip } from './text.ts';
 import { createMail } from './mail.ts';
-import type { Attached, Conversation, Message, Person, Settings, Team, Ticket } from './types.ts';
+import type { Attached, Conversation, Jot, Message, Person, Settings, Team, Ticket } from './types.ts';
 
 /** What a visitor may know about someone from the team. */
 export interface FaceOf { id: string; name: string; color: string; /** Their job, when they gave one. */ position?: string; /** Changes when the picture does. Empty when there is none. */ photo: string }
@@ -75,7 +75,7 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
     const mine = new Set(all.filter((t) => t.memberIds.includes(me.id)).map((t) => t.id));
     const known = new Set(all.map((t) => t.id));
     return (c: Conversation) => {
-      if (!mine.size || c.personId === me.id) return true;
+      if (!mine.size || c.personId === me.id || c.jots?.some((j) => j.for?.includes(me.id))) return true;
       const id = teamOf(c)?.id;
       return !id || !known.has(id) || mine.has(id);
     };
@@ -437,6 +437,13 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
     mail.replied(c.id);
     if (!inSlack) toSlack(c.id, `*${safe(who.name)}:* ${safe([words, inWords(files)].filter(Boolean).join('\n'))}`);
   };
+  /** A note for the team: it goes into the ticket's thread in Slack, and to whoever is named in it. */
+  const noted = (c: Conversation, who: Person, jot: Jot) => {
+    const to = (jot.for ?? []).map(person).filter((p): p is Person => !!p);
+    const there = to.flatMap((p) => (p.slack ? `<@${p.slack.replace(/\W/g, '')}>` : [])).join(' ');
+    toSlack(c.id, `_Note from ${safe(who.name)}, only for the team:_ ${safe(jot.text)}${there && ` ${there}`}`);
+    mail.named(c, who, jot.text, to);
+  };
   /** Gives a chat to another team. */
   const move = (c: Conversation, id: string) => {
     const to = store.get('teams', id);
@@ -501,5 +508,5 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
     };
   };
 
-  return { mail, until, expire, reopen, sees, teams, teamOf, move, owner, person, nameOwner, saveMe, team, arrived, hear, connectSlack, waits, handOver, ask, fill, ticketOf, writes, join, answer, solve, back, tell, seen };
+  return { mail, until, expire, reopen, sees, teams, teamOf, move, owner, person, nameOwner, saveMe, team, arrived, hear, connectSlack, waits, handOver, ask, fill, ticketOf, writes, join, answer, noted, solve, back, tell, seen };
 };

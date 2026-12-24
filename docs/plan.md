@@ -7,6 +7,7 @@ The goal is a support bot that is simple to start and strong enough to keep: one
 - Sign-up and login for the owner with an email and a password, and six first steps that set up everything
 - Teammates with a login of their own, who see visitors and answer them, and teams that get the tickets of their own bots
 - Tickets: a visitor says who they are and what they need, and a person joins the chat with their picture, name and position. A ticket closes after the days you choose without a message
+- A message field with quick commands, saved replies, answers from articles, help with writing from your own model, and notes for the team
 - Answers from Slack: each ticket is a thread, and a reply there reaches the visitor. Teams can have their own channel
 - Mail through your own service: invites, new tickets, forgotten passwords, and replies to visitors who left
 - An editor for articles, and a public help center made from them

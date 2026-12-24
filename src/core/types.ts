@@ -270,6 +270,29 @@ export interface Message {
   mailed?: boolean;
 }
 
+/** A note beside a chat, for the team. It is kept apart from the messages, so that it cannot reach the visitor. */
+export interface Jot {
+  id: Id;
+  personId: Id;
+  text: string;
+  at: string;
+  /** People who are named in it. */
+  for?: Id[];
+}
+
+/** Words that someone on the team sends again and again. */
+export interface Saved {
+  id: Id;
+  /** What it is found by. */
+  name: string;
+  /** May hold {name}, {me}, {company} and {ticket}. */
+  text: string;
+  by: Id;
+  used: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Conversation {
   id: Id;
   /** What the visitor opened: main, or a bot or group that an older script names. */
@@ -281,6 +304,8 @@ export interface Conversation {
   status: 'bot' | 'waiting' | 'person' | 'solved';
   page: string;
   messages: Message[];
+  /** Notes of the team. Visitors never get them. */
+  jots?: Jot[];
   /** Made when the visitor asks for a person. It stays the same when they ask again. */
   ticket?: Ticket;
   /** When its ticket ran out without a message. It opens again when the visitor writes. */
@@ -572,5 +597,6 @@ export interface Tables {
   counts: DayCount;
   files: ChatFile;
   stopped: Stopped;
+  replies: Saved;
 }
 export type Table = keyof Tables;

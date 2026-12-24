@@ -9,6 +9,7 @@ import { BrandPart } from './brand.tsx';
 import { HelpPart } from './helpcenter.tsx';
 import { MailPart } from './mail.tsx';
 import { ModelsPart } from './models.tsx';
+import { RepliesPart } from './replies.tsx';
 import { SafetyPart } from './safety.tsx';
 import { AsksPart, SlackPart, TeamPart, TeamsPart } from './team.tsx';
 
@@ -45,6 +46,7 @@ export const Setup = () => {
     ['People', [
       { id: 'people', icon: 'people', name: 'People', now: count(own, 'person', 'people'), body: <TeamPart /> },
       { id: 'teams', icon: 'bots', name: 'Teams', now: state.teams.length ? count(state.teams.length, 'team') : 'Everyone answers everything', body: <TeamsPart /> },
+      { id: 'replies', icon: 'saved', name: 'Saved replies', now: state.replies.length ? count(state.replies.length, 'reply', 'replies') : 'None yet', body: <RepliesPart /> },
     ]],
     ['Reaching you', [
       { id: 'tickets', icon: 'form', name: 'Tickets and notices', now: d.ticketDays ? `A ticket closes after ${count(d.ticketDays, 'day')}` : 'Tickets stay open', body: <section className="form">

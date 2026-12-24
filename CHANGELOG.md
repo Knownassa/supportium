@@ -18,6 +18,15 @@
 - **A page about you,** behind your picture at the top: your picture, name and position, what visitors see when you join, the tickets you have now, the look, and how you log in
 - **A new bar at the bottom,** which floats and marks the open page
 
+### The message field
+
+- **Quick commands:** type `/` to solve a chat, give it back, move it to a team or go to the next visitor. In your own chat it teaches, makes bots and opens every part of the dashboard. Type `@` there to ask one bot by name
+- **Saved replies** for the whole team, found by their name. They fill in the visitor's name, yours, your business and the ticket
+- **Answers from your articles:** one that fits the visitor's question stands above the field, and any other is found from there, as words or as a link
+- **Help with writing** from your own AI model: a first draft from your articles, fewer mistakes, shorter, clearer, friendlier, or in the visitor's language. You can always take your own words back
+- **Notes for your team** beside a chat, which the visitor never gets and no model reads. Name someone with `@`, and they are told
+- Emoji, bold with a key, links by pasting over words, and Ctrl and Enter to send and solve. What is half written waits in its chat
+
 ### When you update
 
 - Nothing to do. A chat changes colour if you had set a brand colour that is not your main bot's
@@ -26,7 +35,8 @@
 ### For developers
 
 - Under `/api/owner/`: `guard`, `bucket` and `bucket/move`. `GET /api/door/main` has `color`
-- New: `src/core/keep.ts`, `src/server/guard.ts` and `src/server/bucket.ts`. No new packages
+- Also `replies`, and `find`, `draft`, `reword`, `note` and `unnote` under `conversations/:id/`. Notes are `jots` on a conversation, apart from its messages
+- New: `src/core/assist.ts`, `src/core/keep.ts`, `src/server/guard.ts` and `src/server/bucket.ts`. No new packages
 
 ## 1.6.0, 24 December 2026
 

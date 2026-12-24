@@ -4,6 +4,7 @@ import type { Basis } from '../../core/types.ts';
 import { broken, count, mainOf, useDesk } from '../client.ts';
 import { Composer } from '../composer.tsx';
 import { Bubble, Draft, Proposal, Room, Said, useTalk, Waiting, Yours } from '../feed.tsx';
+import { useOwnTools } from '../quick.tsx';
 import { Button, Face, Icon } from '../ui.tsx';
 import { BotEditor } from './bots.tsx';
 import { STEPS } from './start.tsx';
@@ -13,7 +14,7 @@ const SOURCES: [Basis | 'person', string][] = [
 ];
 
 const HOW = {
-  ask: 'Ask what a visitor would, or say how a bot should work. Only you see this.',
+  ask: 'Only you see this. Type / for quick commands, or @ to ask one of your bots.',
   teach: 'It goes into your knowledge base, so every bot knows it.',
   make: 'I write it, you read it, and it starts when you press the button.',
 };
@@ -24,6 +25,7 @@ export const Home = () => {
   const main = mainOf(s);
   const others = s.bots.filter((b) => b.id !== main?.id);
   const { own, saying, mode, setMode, question, setQuestion, send, teach, unsure, clear, decide } = useTalk(MAIN);
+  const { commands, names } = useOwnTools(MAIN, (m) => pick(m), { make: true, ...(own.length && { clear: () => void clear() }), tryIt: () => tryBot(MAIN) });
   const end = useRef<HTMLDivElement>(null);
   const [side, setSide] = useState<'today' | 'how'>(id && id === main?.id ? 'how' : 'today');
   const pick = (m: typeof mode) => { setMode(m); setQuestion(''); setTimeout(() => document.getElementById('say')?.focus()); };
@@ -42,7 +44,7 @@ export const Home = () => {
     <Room picture={<Face color={main?.color ?? '#c6de41'} size={34} />} title={name} tag={<span className="state">Main bot</span>}
       tools={<Button className="wide" icon="eye" onClick={() => tryBot(MAIN)}>View as a visitor</Button>}
       side={<><div className="tabs sidetabs" role="tablist" aria-label="Details">{([['today', 'Overview'], ['how', 'How it works']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={side === k} onClick={() => setSide(k)}>{l}</button>)}</div>{side === 'how' && main ? <BotEditor key={main.id} saved={main} /> : <Report />}</>}
-      foot={<Composer label={mode === 'teach' ? (question ? `The answer to “${question}”` : `Teach ${name} something`) : mode === 'make' ? 'What should the new bot look after?' : `Ask ${name}, or tell it what to change`} hint={HOW[mode]} send={send}
+      foot={<Composer label={mode === 'teach' ? (question ? `The answer to “${question}”` : `Teach ${name} something`) : mode === 'make' ? 'What should the new bot look after?' : `Ask ${name}, or tell it what to change`} hint={HOW[mode]} send={send} keep={MAIN} commands={commands} names={mode === 'ask' ? names : undefined} most={mode === 'teach' ? 60000 : 2000}
         before={<div className="mode" role="group" aria-label="What to do with your message">{([['ask', 'Ask'], ['teach', 'Teach'], ['make', 'New bot']] as const).map(([m, l]) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => pick(m)}>{l}</button>)}</div>} />}>
       <div className="intro">
         <Face color={main?.color ?? '#c6de41'} size={84} />

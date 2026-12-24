@@ -6,6 +6,7 @@ import { hasSkill } from '../../core/crew.ts';
 import { ago, count, mainOf, useDesk } from '../client.ts';
 import { Composer } from '../composer.tsx';
 import { Bubble, Draft, Room, Said, ScriptLine, useTalk, Waiting, Yours } from '../feed.tsx';
+import { useOwnTools } from '../quick.tsx';
 import { Button, Choice, Delete, Empty, Face, Faces, Field, Icon, Switch, Text, useDraft } from '../ui.tsx';
 import { Home } from './home.tsx';
 import { ModelField } from './models.tsx';
@@ -34,6 +35,7 @@ const Channel = ({ bot, group }: { bot?: Bot; group?: Group }) => {
   const members = group ? group.memberIds.map((m) => s.bots.find((b) => b.id === m)!).filter(Boolean) : [bot!];
   const { own, saying, mode, setMode, question, setQuestion, send, teach, unsure, clear } = useTalk(door.id);
   const end = useRef<HTMLDivElement>(null);
+  const { commands } = useOwnTools(door.id, (m) => { setMode(m); setQuestion(''); }, { ...(own.length && { clear: () => void clear() }), tryIt: () => tryBot(door.id) });
   useEffect(() => { if (own.length || saying) void end.current?.scrollIntoView({ block: 'end' }); }, [own.length, saying]);
 
   const visits = s.conversations.filter((c) => (group ? c.door === group.id : c.botId === bot!.id));
@@ -47,7 +49,7 @@ const Channel = ({ bot, group }: { bot?: Bot; group?: Group }) => {
       side={group ? <OldGroup key={group.id} g={group} /> : <BotEditor key={bot!.id} saved={bot!} />}
       foot={<Composer label={mode === 'teach' ? (question ? `The answer to “${question}”` : `Teach ${door.name} something`) : `Ask ${door.name} what a visitor would`}
         before={<div className="mode" role="group" aria-label="What to do with your message">{(['ask', 'teach'] as const).map((m) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); setQuestion(''); }}>{m === 'ask' ? 'Ask' : 'Teach'}</button>)}</div>}
-        hint={mode === 'teach' ? 'It goes into your knowledge base, so every bot knows it.' : 'Only you see this. It stays out of your visitors and reports.'} send={send} />}>
+        hint={mode === 'teach' ? 'It goes into your knowledge base, so every bot knows it.' : 'Only you see this. Type / for quick commands.'} send={send} keep={door.id} commands={commands} most={mode === 'teach' ? 60000 : 2000} />}>
       <div className="intro">
         {group ? <Faces bots={members} size={104} /> : <Face color={bot!.color} size={84} />}
         <h2>{door.name}</h2>

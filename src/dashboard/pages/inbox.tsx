@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Found } from '../../core/assist.ts';
 import type { Brief } from '../../core/brief.ts';
 import { allTokens } from '../../core/analytics.ts';
 import type { Conversation } from '../../core/types.ts';
 import { ago, left, useDesk } from '../client.ts';
-import { Bubble, Room, Said } from '../feed.tsx';
+import { Bubble, JotCard, Room, Said } from '../feed.tsx';
+import type { Item } from '../palette.tsx';
+import { Hunch, useChatTools, useNames } from '../quick.tsx';
 import { Avatar, Button, Delete, Empty, Face, Field } from '../ui.tsx';
 import { Composer } from '../composer.tsx';
 import { FilesContext } from '../files.tsx';
 
 type Chat = Conversation & { notes: Brief | null };
+/** Chats where a note is half written. It must not come back as a reply. */
+const noting = new Set<string>();
 
 /** What the bot would tell a colleague before leaving the room. */
 const Notes = ({ b, chat }: { b: Brief; chat: Chat }) => {
@@ -30,6 +35,11 @@ const Notes = ({ b, chat }: { b: Brief; chat: Chat }) => {
 export const Inbox = () => {
   const { state: s, call, act, go, id, transport } = useDesk();
   const [chat, setChat] = useState<Chat | null>(null);
+  const [aside, setAside] = useState(false);
+  const [hunch, setHunch] = useState<Found | null>(null);
+  const { panels, saved } = useChatTools(chat?.id === id ? chat : null);
+  const names = useNames();
+  useEffect(() => setAside(!!id && noting.has(id)), [id]);
   const end = useRef<HTMLDivElement>(null);
   const stamp = s.conversations.find((c) => c.id === id)?.updatedAt;
   const live = chat?.status === 'person' || chat?.status === 'waiting';
@@ -42,8 +52,18 @@ export const Inbox = () => {
     const t = live ? setInterval(() => document.visibilityState === 'visible' && look().catch(() => {}), 2500) : 0;
     return () => { off = true; clearInterval(t); };
   }, [id, stamp, call, live]);
+  // What the visitor asked last may have an answer already.
+  const last = chat?.messages.findLast((m) => m.from !== 'note');
+  const asks = chat?.id === id && chat?.status !== 'solved' && last?.from === 'visitor' ? last.id : '';
+  useEffect(() => {
+    setHunch(null);
+    if (!asks) return;
+    let off = false;
+    call('POST', `conversations/${id}/find`, {}).then((r) => { const f = (r.found as Found[])[0]; if (!off && f?.sure) setHunch(f); }).catch(() => {});
+    return () => { off = true; };
+  }, [id, asks, call]);
   // In braces: newer browsers return a promise here, and React would take it for a cleanup.
-  useEffect(() => { void end.current?.scrollIntoView({ block: 'nearest' }); }, [chat?.id, chat?.messages.length, chat?.status]);
+  useEffect(() => { void end.current?.scrollIntoView({ block: 'nearest' }); }, [chat?.id, chat?.messages.length, chat?.jots?.length, chat?.status]);
   const at = `/api/owner/conversations/${id}/file`;
   const openFile = useCallback((file: string) => transport.open(`${at}/${file}`), [transport, at]);
   const agent = s.me.role !== 'owner';
@@ -57,6 +77,29 @@ export const Inbox = () => {
   const status = { waiting: 'Waiting for a person', person: mine ? 'With you' : `With ${who?.name ?? 'your team'}`, bot: 'With the bot', solved: chat.expired ? 'Expired' : 'Solved' }[chat.status];
   const until = s.conversations.find((c) => c.id === id)?.until;
   const t = chat.ticket;
+  const write = (note: boolean) => { setAside(note); note ? noting.add(chat.id) : noting.delete(chat.id); setTimeout(() => document.getElementById('say')?.focus()); };
+  const open = chat.status !== 'solved';
+  const next = s.conversations.filter((c) => c.status === 'waiting' && c.id !== chat.id).at(-1);
+  const solve = () => change('solve', 'Marked as solved');
+  const does = (key: string, icon: string, name: string, about: string, run: Item['run'], find = ''): Item => ({ key, icon, name, about, run, find });
+  const commands: Item[] = [
+    ...(aside ? [does('reply', 'inbox', 'Reply to the visitor', 'Instead of a note', () => write(false), 'answer')] : [does('note', 'lock', 'Note for your team', 'The visitor never sees it', () => write(true), 'internal private comment')]),
+    ...(aside ? [] : [
+      does('saved', 'saved', 'Saved replies', 'Pick one, or save what you wrote', (w) => w.open('saved'), 'canned template'),
+      does('articles', 'knowledge', 'Answer from an article', 'Look in your knowledge base', (w) => w.open('articles'), 'knowledge link help search'),
+      does('write', 'spark', 'Help with writing', 'A first draft, fewer mistakes, another language', (w) => w.open('write'), 'ai draft translate fix'),
+    ]),
+    ...(open ? [does('solve', 'check', 'Mark as solved', 'Ctrl and Enter sends your reply and does this too', () => solve(), 'close done finish')] : []),
+    ...(open && !(joined && mine) ? [does('join', 'people', joined ? 'Take over' : 'Join the chat', 'The visitor sees you there', () => void change('join'))] : []),
+    ...(live ? [does('bot', 'bots', `Give back to ${bot?.name}`, 'It answers again', () => void change('bot', `${bot?.name} is back`), 'return')] : []),
+    ...(open && t ? s.teams.filter((g) => g.id !== team?.id).map((g) => does(g.id, 'stack', `Move to ${g.name}`, 'They are told at once', () => void change('team', `${g.name} has it now`, { teamId: g.id }), 'team hand over')) : []),
+    ...(next ? [does('next', 'ticket', 'Next visitor who waits', next.visitor, () => go('inbox', next.id), 'ticket')] : []),
+    // Typing the name of a reply finds it here too.
+    ...(aside ? [] : saved),
+  ];
+  // Notes stand between the messages, at the time they were written.
+  const lines = [...chat.messages.map((m) => ({ at: m.at, id: m.id, show: <Bubble key={m.id} m={m} bots={s.bots} people={s.people} me={s.me.id} /> })),
+    ...(chat.jots ?? []).map((j) => ({ at: j.at, id: j.id, show: <JotCard key={j.id} j={j} by={s.people.find((p) => p.id === j.personId)} people={s.people} drop={j.personId === s.me.id || !agent ? () => void change('unnote', '', { id: j.id }) : undefined} /> }))].sort((a, b) => a.at.localeCompare(b.at));
   const join = <Button look={chat.status === 'waiting' ? 'main' : 'plain'} onClick={() => change('join')}>{joined ? 'Take over' : 'Join the chat'}</Button>;
   return (
     <Room picture={<span className="turning" key={joined ? chat.personId : 'bot'}>{joined && who ? <Avatar p={who} size={36} /> : <Face color={bot?.color ?? '#c6de41'} size={36} />}</span>} title={chat.visitor} tag={<span className={`state ${chat.status}`}>{status}</span>}
@@ -70,10 +113,13 @@ export const Inbox = () => {
         {chat.messages.some((m) => m.from === 'person') && chat.status !== 'solved' && <p className="hint">Marking it as solved also turns the reply into a draft for the knowledge base.</p>}
         {!agent && <Delete what="chat" run={() => act(() => call('DELETE', `conversations/${id}`), 'Deleted').then(() => go('home'))} />}
       </div>}
-      foot={<Composer key={id} label={`Reply to ${chat.visitor}`} hint={joined ? (mine ? '' : `${who?.name ?? 'Someone'} is in this chat. You join it when you reply.`) : `${bot?.name} steps back once you reply.`} typing={() => joined && mine && void call('POST', `conversations/${id}/writing`).catch(() => {})} files={{ send: (data, name, secs) => transport.file(at, data, { name, secs }), drop: (file) => void call('POST', `conversations/${id}/drop`, { id: file }).catch(() => {}) }}
-        send={async (text, files) => !!(await change('reply', '', { text, files: files.map((f) => f.id) }))} />}>
+      foot={<Composer key={id} keep={id} label={aside ? 'Note for your team, or @name' : `Reply to ${chat.visitor}, or type /`} aside={aside} commands={commands} names={aside ? names : undefined} panels={aside ? panels.slice(3) : panels} most={4000} then={solve}
+        above={(w) => !aside && hunch && <Hunch f={hunch} w={w} off={() => setHunch(null)} />}
+        before={<div className="mode two" role="group" aria-label="Who reads it"><button type="button" aria-pressed={!aside} onClick={() => write(false)}>Reply</button><button type="button" aria-pressed={aside} onClick={() => write(true)}>Note</button></div>}
+        hint={aside ? 'Only your team reads this. Type @ to name someone, and they are told.' : joined ? (mine ? '' : `${who?.name ?? 'Someone'} is in this chat. You join it when you reply.`) : `${bot?.name} steps back once you reply.`} typing={() => !aside && joined && mine && void call('POST', `conversations/${id}/writing`).catch(() => {})} files={aside ? undefined : { send: (data, name, secs) => transport.file(at, data, { name, secs }), drop: (file) => void call('POST', `conversations/${id}/drop`, { id: file }).catch(() => {}) }}
+        send={async (text, files) => !!(await (aside ? change('note', '', { text }) : change('reply', '', { text, files: files.map((f) => f.id) })))} />}>
       {t && <div className={`stub ${chat.status}`}><b>#{t.number}</b><span><strong>{t.about || 'They asked for a person'}</strong><i>{[t.name || chat.visitor, t.email].filter(Boolean).join(', ')}</i></span><time>{until ? `${left(until)} left` : ago(t.at)}</time></div>}
-      <FilesContext.Provider value={openFile}>{chat.messages.map((m) => <Bubble key={m.id} m={m} bots={s.bots} people={s.people} me={s.me.id} />)}</FilesContext.Provider>
+      <FilesContext.Provider value={openFile}>{lines.map((l) => l.show)}</FilesContext.Provider>
       {chat.notes && chat.status === 'waiting' && <Notes b={chat.notes} chat={chat} />}
       <div ref={end} />
     </Room>

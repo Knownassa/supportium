@@ -359,6 +359,73 @@ test('a visitor makes a ticket, the owner joins, and the logo of the chat turns 
   assert.deepEqual(errors, []);
 });
 
+test('the message field has commands, saved replies, articles and notes for the team', async () => {
+  await visit('demo');
+  const main = () => desk().querySelector('.talk')!;
+  const field = () => main().querySelector<HTMLTextAreaElement>('#say')!;
+  const type = (words: string) => {
+    Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value')!.set!.call(field(), words);
+    field().setSelectionRange(words.length, words.length);
+    field().dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  };
+  const key = (k: string, more = {}) => field().dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...more }));
+  const rows = () => [...main().querySelectorAll('.palette [role=option]')];
+  await press(() => desk().querySelector('.roster')!, 'Tickets');
+  (await until('a ticket', () => [...desk().querySelectorAll<HTMLElement>('.roster .line')].find((l) => /Arif Hossain/.test(text(l))))).click();
+  await until('the chat', () => /Arif Hossain/.test(text(main().querySelector('header'))));
+
+  // "/" and a name, picked with the keyboard, filled in for this visitor.
+  type('/say');
+  await until('the reply in the list', () => rows().length && /Say hello/.test(text(rows()[0])));
+  key('Enter');
+  await until('the words in the field', () => /^Hi Arif, this is \w+ from Nouka Prints\./.test(field().value));
+  type('24/7');
+  await wait(60);
+  assert.equal(rows().length, 0, 'a slash inside a word opens nothing');
+  type('');
+
+  // An article, from the button.
+  main().querySelector<HTMLElement>('[aria-label=Articles]')!.click();
+  const look = await until('the search', () => main().querySelector<HTMLInputElement>('.pfind input'));
+  Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(look, 'delivery');
+  look.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  (await until('the article', () => rows().find((r) => /delivery/i.test(text(r))) as HTMLElement)).click();
+  await until('its answer in the field', () => field().value.length > 30);
+
+  // What was half written waits for them.
+  const half = field().value;
+  await press(() => desk().querySelector('.roster')!, 'Bots');
+  (desk().querySelector('.roster .line') as HTMLElement).click();
+  await until('the main bot', () => /Main bot/.test(text(main().querySelector('header'))));
+  await press(() => desk().querySelector('.roster')!, 'Tickets');
+  [...desk().querySelectorAll<HTMLElement>('.roster .line')].find((l) => /Arif Hossain/.test(text(l)))!.click();
+  await until('the same words', () => field()?.value === half);
+
+  // A note is for the team, and names a teammate.
+  await press(() => main().querySelector('.mode')!, 'Note');
+  type('Please check the paper, @tan');
+  await until('the teammate', () => /Tanim Das/.test(text(rows()[0])));
+  key('Enter');
+  await until('the name', () => /@Tanim Das $/.test(field().value));
+  key('Enter');
+  await until('the note', () => /Only your team.*check the paper, @Tanim Das/.test(text(main().querySelector('.jot'))));
+  assert.match(text(main().querySelector('header')), /Waiting for a person/, 'a note does not answer the visitor');
+  await press(() => main().querySelector('.mode')!, 'Reply');
+
+  // The main bot takes commands too, and passes a question to the bot that is named.
+  await press(() => desk().querySelector('.roster')!, 'Bots');
+  (desk().querySelector('.roster .line') as HTMLElement).click();
+  await until('the main bot', () => /Main bot/.test(text(main().querySelector('header'))));
+  type('/teach');
+  await until('the command', () => /Teach an answer/.test(text(rows()[0])));
+  key('Enter');
+  await until('the other way to use the field', () => /Teach Supportium/.test(field().placeholder) && !field().value);
+  await press(() => main().querySelector('.mode')!, 'Ask');
+  type('@Dak hello');
+  key('Enter');
+  await until('an answer from Dak', () => /^Dak/.test(text([...main().querySelectorAll('.feed .turn .said')].at(-1))));
+});
+
 test('an article is written on a page that looks like the article, and shows up in the help center', async () => {
   await visit('demo');
   await press(() => desk().querySelector('.rfoot')!, 'Knowledge');

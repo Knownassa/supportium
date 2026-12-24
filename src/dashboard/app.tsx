@@ -196,7 +196,7 @@ const Roster = ({ state: s, go, page, id }: { state: State; go: Desk['go']; page
   const bots: Line[] = s.bots.filter((b) => b.id !== main?.id).map((b) => ({ key: b.id, page: 'bots', id: b.id, name: b.name, tag: b.off ? 'Resting' : '', picture: <Face color={b.color} size={46} />, ...line(b, b.id) }));
   const rank = { waiting: 0, person: 1, bot: 2, solved: 2 };
   const visitors: Line[] = [...s.conversations].sort((a, b) => rank[a.status] - rank[b.status] || b.updatedAt.localeCompare(a.updatedAt)).map((c) => ({
-    key: c.id, page: 'inbox', id: c.id, name: c.visitor, picture: c.status === 'person' && who(c.personId) ? <Avatar p={who(c.personId)!} size={46} /> : <Face color={bot(c.botId)?.color ?? '#c6de41'} size={46} />, tag: c.status === 'waiting' ? `Ticket #${c.ticket}${c.until && Date.parse(c.until) - Date.now() < 864e5 ? `, ${left(c.until)} left` : ''}` : c.expired ? 'Expired' : c.status === 'person' ? (c.personId === s.me.id ? 'With you' : `With ${who(c.personId)?.name.split(' ')[0] ?? 'your team'}`) : '', text: c.last, time: ago(c.updatedAt), strong: c.status === 'waiting',
+    key: c.id, page: 'inbox', id: c.id, name: c.visitor, picture: c.status === 'person' && who(c.personId) ? <Avatar p={who(c.personId)!} size={46} /> : <Face color={bot(c.botId)?.color ?? '#c6de41'} size={46} />, tag: c.calls.includes(s.me.id) ? 'Needs you' : c.status === 'waiting' ? `Ticket #${c.ticket}${c.until && Date.parse(c.until) - Date.now() < 864e5 ? `, ${left(c.until)} left` : ''}` : c.expired ? 'Expired' : c.status === 'person' ? (c.personId === s.me.id ? 'With you' : `With ${who(c.personId)?.name.split(' ')[0] ?? 'your team'}`) : '', text: c.last, time: ago(c.updatedAt), strong: c.status === 'waiting' || c.calls.includes(s.me.id),
   }));
 
   // The same chats, listed by what they are about and who has them.
@@ -204,7 +204,7 @@ const Roster = ({ state: s, go, page, id }: { state: State; go: Desk['go']; page
   const ticket = (c: Row): Line => ({
     key: c.id, page: 'inbox', id: c.id, name: c.about || c.last || 'They asked for a person',
     picture: c.status === 'person' && who(c.personId) ? <Avatar p={who(c.personId)!} size={46} /> : <span className={`sq tick ${c.status}`}><Icon name="ticket" size={22} /></span>,
-    text: [`#${c.ticket}`, c.visitor, c.status === 'person' && c.personId !== s.me.id && `with ${who(c.personId)?.name.split(' ')[0] ?? 'your team'}`, c.until && `${left(c.until)} left`, c.expired && 'expired'].filter(Boolean).join(', '), time: ago(c.updatedAt),
+    text: [c.calls.includes(s.me.id) && 'Needs you', `#${c.ticket}`, c.visitor, c.status === 'person' && c.personId !== s.me.id && `with ${who(c.personId)?.name.split(' ')[0] ?? 'your team'}`, c.until && `${left(c.until)} left`, c.expired && 'expired'].filter(Boolean).join(', '), time: ago(c.updatedAt),
   });
   const tickets: [string, Row[]][] = [['Waiting for a person', waiting.filter((c) => c.ticket)], ['With you', open.filter((c) => c.status === 'person' && c.personId === s.me.id)], ['With your team', open.filter((c) => c.status === 'person' && c.personId !== s.me.id)], ['Closed', s.conversations.filter((c) => c.ticket && !open.includes(c))]];
 
