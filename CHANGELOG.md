@@ -1,5 +1,44 @@
 # What changed
 
+## 1.6.0, 24 December 2026
+
+### One main bot
+
+- **It opens every chat.** Your website has one chat. The main bot answers what it can, and brings in another bot or a person when the question is theirs. It is called Supportium until you give it a name, and any bot can take its place
+- **It makes bots for you.** Tell it "Make a bot for returns and refunds", and it writes the name, the job, the instructions and the skills. Tell it "Dak should always ask for the order number", and it changes how Dak works. You read it first, and nothing happens until you press the button. With an AI model it understands any wording
+- **One line for the whole website**, with no bot in it: `<script src="https://your-server/widget.js" defer></script>`. It is in Settings, under **Chat on your website**
+- **Skills for the bots you pick.** A skill's page shows which bots have it, and each bot can have every skill, only some, or none. **New skill** on a bot's page makes one for that bot alone
+- A bot can rest: the main bot leaves it out, and nothing about it is lost
+
+### Real people, and tickets that end
+
+- **A position for everyone,** such as "Customer care". When someone joins, the visitor sees their picture, their name and what they do. From Slack, their job title comes along
+- **Tickets expire** after 1, 3, 7, 14 or 30 days without a message, or never. The visitor sees until when, and the ticket opens again when they write
+
+### Files, screenshots and voice
+
+- **A new input box,** for visitors and for your team: add a file, paste or drop a picture, take a screenshot and cut out the part you mean, or record a voice message
+- **Every file is checked** before anyone can open it. What a file really is has to match its name. Pictures lose their hidden data, such as where a photo was taken. Programs, scripts, macros and files that hide another file are turned away
+- **A virus scanner:** connect ClamAV with one setting, and every file goes through it too. PDF and Office files are only taken with a scanner. When it does not answer, no file gets through
+- With an AI model that takes pictures, a bot can look at what a visitor sent. With OpenAI or Groq connected, voice messages are written down so that bots can answer them
+
+### Your brand
+
+- **Settings, Brand:** your name, logo, colour and a few words about you in one place. The logo shows in your help center, and a tab icon is made from it. Empty edges and a white background are cut off for you
+
+### When you update
+
+- Nothing to change on your website: a line with `data-bot` in it keeps working. The main bot is whoever greeted visitors before
+- Groups are not needed any more. One that the main bot leads is the whole team now. Any other still answers to its own line, until you delete it
+- Tickets stay open until you choose a number of days
+- Slack only sends job titles for people it meets from now on
+
+### For developers
+
+- `GET /api/door/main`, and under `/api/owner/`: `main`, `skills/:id/bots`, `desk/main/idea`, `brand`, `safety` and `hears`. Files go through `POST /api/chat/:id/file`
+- New: `src/core/crew.ts` says who answers at a door, `src/core/maker.ts` writes bots, and `src/core/files.ts` checks files
+- Settings for a scanner: `CLAMAV=host:port`. With Docker: `COMPOSE_PROFILES=scan`
+
 ## 1.5.0, 24 December 2026
 
 ### A new chat

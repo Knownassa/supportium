@@ -321,14 +321,16 @@ dl.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));g
 .crew{margin-top:14px;display:grid;gap:10px;justify-items:center}.crew>p{font-size:14.5px}.crew>div{display:flex;flex-wrap:wrap;justify-content:center;gap:7px}.crew button{display:flex;align-items:center;gap:9px;min-height:42px;padding:4px 16px 4px 7px;border:1.5px solid var(--line);border-radius:22px 22px 8px 22px;background:none;font-weight:650;font-size:15px;transition:transform .16s var(--go),border-color .16s}.crew button:hover{border-color:var(--edge);transform:translateY(-2px)}.crew .off{opacity:.55}.crew .more{padding:4px 15px 4px 11px;border-style:dashed;color:var(--mute)}.crew .more:hover{color:var(--ink)}
 .intro .crew .facebox{animation:none}.intro .via{font-size:14.5px}
 .turn{display:contents}.idea{align-self:flex-start;width:min(620px,100%);margin:-4px 0 6px;padding:18px;background:light-dark(#fff,#0c2126);border:1.5px solid color-mix(in oklab,var(--c) 45%,transparent);border-radius:6px 24px 24px 24px;animation:line .4s var(--go) backwards}.ideatop{display:flex;align-items:center;gap:14px;margin-bottom:10px}.ideatop label{flex:1;margin:0}.ideatop .facebox{flex:none;animation:hello .7s var(--spring)}.ideaskills{display:flex;align-items:center;gap:8px;margin:2px 0 14px;font-size:14.5px;color:var(--mute)}
-.slip.made{align-self:flex-start;display:flex;align-items:center;gap:12px;width:min(420px,100%);margin:-4px 0 6px}.slip.made>span:nth-child(2){flex:1;display:grid;text-align:left}.hint.made{margin:-4px 0 8px 34px}
-.sidetabs{margin:0 0 20px}.sq.mini{width:30px;height:30px;border-radius:11px 11px 4px 11px}
+.slip.made{align-self:flex-start;display:flex;align-items:center;gap:12px;width:min(420px,100%);margin:-4px 0 6px}.slip .facebox,.opens .facebox{flex:none}.slip.made>span:nth-child(2){flex:1;display:grid;text-align:left}.hint.made{margin:-4px 0 8px 34px}
+.sidetabs{flex:none;padding:0 18px 18px}.sq.mini{width:30px;height:30px;border-radius:11px 11px 4px 11px}
 .having{display:flex;flex:none!important;align-items:center;margin-left:auto}.having .facebox+.facebox{margin-left:-8px}.having b{margin-left:4px;font-size:13px}.having em{font-style:normal;font-size:13px;color:var(--warm)}
 .whohas{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.whohas button{display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 10px 5px 8px;border:1.5px solid var(--line);border-radius:17px 17px 7px 17px;background:none;font-weight:650;opacity:.72;transition:opacity .16s,border-color .16s}.whohas button:hover,.whohas [aria-checked=true]{opacity:1}.whohas [aria-checked=true]{border-color:var(--edge)}.whohas i{display:grid;place-items:center;width:22px;height:22px;border:1.5px solid var(--edge);border-radius:8px}.whohas [aria-checked=true] i{background:var(--lime);border-color:var(--lime);color:#071c21}
-.choice .btn.under{margin-top:10px}.desk .choice>.ticks{margin-top:8px}
+.desk .choice .btn.under{margin:10px 0 0}.desk .choice>.ticks{margin-top:8px}
 .opens{display:flex;align-items:center;gap:13px;padding:12px 14px;border-radius:20px 20px 8px 20px;background:var(--soft)}.opens>span:nth-child(2){flex:1}.opens b,.opens i{display:block;font-style:normal;line-height:1.35}.opens i{font-size:14px;color:var(--mute)}
 .desk .people .does{color:var(--ink)}
 .desk .field label.btn,.desk label.btn{display:inline-flex;margin:0}
-.room.open .talk>header .btn.wide,.room.open .talk>header span.wide{display:none}
-@media(min-width:1500px){.room.open .talk>header .btn.wide{display:inline-flex}.room.open .talk>header span.wide{display:contents}}
+/* Beside the details, a visitor's chat has these buttons there already. */
+.room.open .talk>header:has(.state.waiting,.state.person,.state.bot) .wide{display:none}
+@media(min-width:1560px){.room.open .talk>header:has(.state.waiting,.state.person,.state.bot) .btn.wide{display:inline-flex}.room.open .talk>header:has(.state.waiting,.state.person,.state.bot) span.wide{display:contents}}
 .desk .choice>.swatches button::after,.anycolor::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px light-dark(rgba(7,28,33,.16),rgba(234,244,241,.34));pointer-events:none}
+@media(max-width:760px){.writeline:has(.mode){flex-wrap:wrap}.writeline .mode{flex:1 0 100%}.writeline .mode button{flex:1}.opens{flex-wrap:wrap}.idea{padding:14px}}

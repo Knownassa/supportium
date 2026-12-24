@@ -2,7 +2,15 @@
 
 ## Add the chat
 
-Open a bot or group, copy the line from its **Details**, and paste it before the end of the body. `data-bot` takes a bot or a group. The chat keeps to itself: its styles cannot touch your page, and your page's styles cannot touch it.
+Copy the line from **Settings**, **Chat on your website**, and paste it before the end of the body on every page:
+
+```html
+<script src="https://support.example.com/widget.js" defer></script>
+```
+
+It names no bot. The main bot opens every chat and brings in your other bots, or a person, when they are needed. A line from before version 1.6 with `data-bot` in it keeps working.
+
+The chat keeps to itself: its styles cannot touch your page, and your page's styles cannot touch it.
 
 Add your site's address in **Settings** first. Other sites are turned away.
 

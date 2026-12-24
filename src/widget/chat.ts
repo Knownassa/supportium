@@ -125,7 +125,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       return transport.file(`/api/chat/${saved!.id}/file`, data, { name }, saved!.token);
     },
     drop: (id) => { if (saved) void transport.post(`/api/chat/${saved.id}/drop`, { id }, saved.token).catch(() => {}); },
-    changed: () => ready(),
+    changed: () => { if (tray.any && oops.textContent === w.noMic) tellOff(); ready(); },
   });
   const viewer = openViewer(root, w, (id) => transport.open(`/api/chat/${saved!.id}/file/${id}`, saved!.token));
   const tool = (icon: string, label: string, press: () => void) => h('button', { class: 'tool', type: 'button', title: label, 'aria-label': label, onclick: press }, svg(icon));
@@ -134,6 +134,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   const mic = takes.voice && canRecord() && h('button', { class: 'go mic', type: 'button', title: w.voice, 'aria-label': w.voice, onclick: () => void speakUp() }, svg(ICONS.mic));
   /** Something about the file or the voice message, right where they are looking. */
   const oops = h('p', { class: 'oops', role: 'alert', hidden: true });
+  /** A line in the input box: what went wrong with it just now. */
   const tellOff = (words = '') => { oops.textContent = words; oops.hidden = !words; };
   const talkbar = h('div', { class: 'talkbar', hidden: true });
   const bar = h('form', { class: 'bar', onsubmit: (e: Event) => { e.preventDefault(); void send(box.value); } },

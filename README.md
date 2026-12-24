@@ -24,9 +24,13 @@ One small Node.js app, one database file, one line on your website. It works wit
 
 **Learning you approve.** When a bot solves something your articles lack, or has no answer, a draft waits for you. Approve it, and every bot uses it from the next question.
 
-**A person when it matters.** A visitor fills in a short ticket. Someone from your team joins, and the chat's logo turns into them, with their name and picture. Answer from the dashboard, or in the ticket's own thread in Slack. Teams get the tickets of their own bots. [Tickets, teams and Slack](docs/people.md).
+**A real person when it matters.** A visitor fills in a short ticket. Someone from your team joins, and the chat shows them: their picture, their name and what they do. Answer from the dashboard, or in the ticket's own thread in Slack. A ticket that nobody writes in closes after the days you choose. [Tickets, teams and Slack](docs/people.md).
 
 **A help center from the same articles.** Write in an editor with headings, steps, pictures and tip boxes. Choose who can read each article: everyone, or only your bots.
+
+**Files, screenshots and voice.** Visitors add or paste a picture, take a screenshot of the part they mean, or record a message. Every file is checked before anyone can open it, and a virus scanner can look too. [What is checked](SECURITY.md#files-that-people-send).
+
+**Your brand.** Your logo and colour on the help center, on its browser tab and on your dashboard.
 
 **Every token, counted.** Analytics shows what bots solved alone, and the tokens and cost of every day, bot and model. It also lists the chats that used the most.
 
@@ -55,17 +59,19 @@ They rest on what Supportium has: a cursor of its own, bots that work as a team,
 
 Write your own next to them. A skill is a job written down once: it can walk a visitor through the page, collect details in a short form, or call an address of yours. Yours are plain `SKILL.md` files, so you can share them. [More about skills](docs/skills.md).
 
-## One bot, or a team
+## One main bot, and everyone it brings in
 
-<img src="docs/pictures/team.svg" width="100%" alt="A group of three bots. Supportium greets people and answers first. Dak takes orders, delivery and damaged parcels. Hishab takes payments, invoices and refunds.">
+<img src="docs/pictures/team.svg" width="100%" alt="One main bot and two that it brings in. Supportium opens every chat. Dak takes orders, delivery and damaged parcels. Hishab takes payments, invoices and refunds.">
 
-Start with a single bot that does everything. When it gets busy, make a group: the first bot greets people and passes each question to the one that knows it best.
+Your website has one chat, and the main bot opens it. It answers what it can, and brings in another bot or a real person when the question is theirs.
+
+Need a new bot? Tell the main bot: "Make a bot for returns and refunds". It writes the name, the job and the instructions. You read it, change what you like, and put it to work with one press. Each bot has every skill, or only the ones you pick for it.
 
 ## A dashboard like a chat app
 
-<a href="https://supportium.vercel.app/#demo"><img src="docs/pictures/dashboard.png" width="100%" alt="The dashboard: bots and groups listed like chats, with what needs an answer in the middle"></a>
+<a href="https://supportium.vercel.app/#demo"><img src="docs/pictures/dashboard.png" width="100%" alt="The dashboard: bots listed like chats, with what needs an answer in the middle"></a>
 
-Your bots, groups and visitors are listed like people you message. Open a bot to see what it needs from you, ask it what a visitor would, or teach it something new. [Try the demo](https://supportium.vercel.app/#demo).
+Your bots and visitors are listed like people you message. The main bot tells you what needs you. Ask it what a visitor would, teach it something new, or tell it how a bot should work. [Try the demo](https://supportium.vercel.app/#demo).
 
 ## Run it
 
@@ -82,7 +88,7 @@ npm start
 The terminal prints a link. Open it and sign up with your name, your email and a password. Six short steps follow:
 
 1. **Your business:** its name, what you do, and your website
-2. **Your bot:** its name, its colour and how it talks
+2. **Your main bot:** its name, its colour and how it talks
 3. **What it knows:** write an answer, add text files, or read a page you already have
 4. **AI model:** pick one, or go on without
 5. **Try it:** ask it something, and teach it what it did not know
@@ -94,14 +100,14 @@ Prefer Docker? Run `docker compose up --build`.
 
 ## Put it on your website
 
-The last of the six steps does this with you. For another bot or website later:
+The last of the six steps does this with you. For another website later:
 
 1. In **Settings**, add your website's address to the list of sites that can show the chat.
-2. Open a bot or group and copy its line of code from **Details**.
-3. Paste it before the end of the body on every page:
+2. Copy the line from **Settings**, **Chat on your website**.
+3. Paste it before the end of the body on every page. It is the same line everywhere:
 
 ```html
-<script src="https://support.example.com/widget.js" data-bot="bot_..." defer></script>
+<script src="https://support.example.com/widget.js" defer></script>
 ```
 
 [What the guide can see, and how to keep parts of a page private](docs/website.md)
@@ -142,7 +148,7 @@ While `npm run dev` is running, an example shop with the chat on it is at <http:
 
 </details>
 
-This is version 1.5. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
+This is version 1.6. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
 
 Read [SECURITY.md](SECURITY.md) before you put Supportium on a public address.
 

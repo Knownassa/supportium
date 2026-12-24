@@ -22,6 +22,12 @@ Every bot has these. Open **Skills** in the dashboard to read what each one does
 
 Your own skills come first. If you wrote a skill for tours, the built in tour stays out of its way.
 
+## Which bots have a skill
+
+A skill you write is for every bot, until you pick. Open it, and under **Which bots have it** press the bots that should. Or open a bot and choose **Pick them** under **Skills**. **New skill** on a bot's page makes one for that bot alone.
+
+When a question needs a skill that the main bot does not have, it passes the chat to a bot that does.
+
 ## Your own
 
 A skill is one file:

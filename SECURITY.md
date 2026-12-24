@@ -26,7 +26,28 @@ Please report it privately, through **Report a vulnerability** on the repository
 - Subscriptions refused for visitors, both when settings are saved and when a question comes in
 - Codes for recording a path that work once, for one skill, for 30 minutes. They can change that skill's stops and nothing else
 - Web page import that refuses private network addresses
-- Visitor messages, articles and page text go to the model as content, and a bot has no tool that can change your settings or articles
+- Visitor messages, articles and page text go to the model as content, and in a visitor's chat a bot has no tool that can change your settings, bots or articles. Only your own chat with the main bot can propose a new or changed bot, and it starts working when you press the button
+
+## Files that people send
+
+Files in chats come from strangers, so nobody can open one before it was checked. The same checks hold for files from your own team.
+
+**Always on**
+
+- What a file is goes by its bytes, never by its name or by what the browser says. Its name gets the ending that fits
+- Taken: JPG, PNG, WebP and GIF pictures, voice messages, and plain text such as a log or a CSV. Everything else is refused: programs, scripts, web pages, SVG, archives and disk images
+- Pictures come out as a clean copy: only the picture, without where it was taken, without notes, and without anything hidden behind it
+- PDF files with scripts, files inside them, or things that start by themselves are refused. So are Office files with macros or parts they fetch from elsewhere, and packed files that unpack without end
+- At most 10 MB a file and five files a message, with a limit on how many one visitor can send in ten minutes
+- Files are encrypted at rest, away from the database, under names that say nothing. They are only sent to the two sides of that chat, as a download that a browser may not run, and they go when the chat is deleted
+
+**With a virus scanner**
+
+Connect [ClamAV](https://www.clamav.net), which is free, by setting `CLAMAV` to its address, such as `clamav:3310`, or to the path of its socket. With Docker, two lines in a `.env` file start one beside Supportium: `COMPOSE_PROFILES=scan` and `CLAMAV=clamav:3310`. It needs about 3 GB of memory.
+
+Every file then goes through it as well. When it does not answer, no file gets through. PDF, Word, Excel and PowerPoint files are only taken when a scanner is connected.
+
+No check finds everything. Open files from strangers with the same care as files from a mail.
 
 ## What to know
 

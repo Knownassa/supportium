@@ -1,6 +1,6 @@
 {
   "name": "supportium",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Open source support bots that answer from your knowledge base, show visitors around your site with a second cursor, and tell you what to write down next.",
   "license": "Apache-2.0",
   "homepage": "https://supportium.vercel.app",

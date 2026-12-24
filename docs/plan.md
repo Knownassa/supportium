@@ -2,19 +2,22 @@
 
 The goal is a support bot that is simple to start and strong enough to keep: one small app, one database file, one line on your website.
 
-## Works in 1.5
+## Works in 1.6
 
 - Sign-up and login for the owner with an email and a password, and six first steps that set up everything
 - Teammates with a login of their own, who see visitors and answer them, and teams that get the tickets of their own bots
-- Tickets: a visitor says who they are and what they need, and a person joins the chat with their name and picture
+- Tickets: a visitor says who they are and what they need, and a person joins the chat with their picture, name and position. A ticket closes after the days you choose without a message
 - Answers from Slack: each ticket is a thread, and a reply there reaches the visitor. Teams can have their own channel
 - Mail through your own service: invites, new tickets, forgotten passwords, and replies to visitors who left
 - An editor for articles, and a public help center made from them
 - Analytics for chats, token usage and cost, down to the single chat
-- Single bots and groups that pass questions on, or work out an answer together
+- One main bot that opens every chat, passes questions on to the others or works out an answer with them, and writes new bots when you ask
+- One line of script for the whole website
+- Files, screenshots and voice messages in the chat, each one checked first, with ClamAV as an extra virus scanner
+- Your logo, colour and tab icon on the help center and the dashboard
 - Knowledge base with articles, your whole website and text files, searched before every answer
 - Pages from your website are read again once a week, until you change the words yourself
-- Nine built in skills, and your own with walkthroughs, forms and calls to an address of yours
+- Nine built in skills, and your own, for every bot or the ones you pick, with walkthroughs, forms and calls to an address of yours
 - The second cursor with comments, a frame around the page while a bot guides, a picture of the page for models that can see, and pointing at something on the page to ask about it
 - Drafts for the knowledge base from solved questions, from unanswered questions and from your own replies
 - A dashboard laid out like a chat app, dark or light, where you ask a bot or teach it in its own chat
@@ -34,6 +37,8 @@ Not tested yet:
 - A real ChatGPT, Codex or Claude Code subscription. The real Codex and Claude Code apps were run against a stand-in, and the ChatGPT sign-in is tested against one too
 - A real Slack workspace. The requests are tested against a stand-in, and the signatures by Slack's own rules
 - A real mail service. Mail is tested against a small mail server of our own. **Send a test** in Settings tells you whether yours works
+- A real ClamAV scanner and real voice transcription, which are tested against stand-ins
+- Voice messages and screenshots with a real microphone and a real screen
 - OpenRouter's live price list, which is tested against a copy of its shape
 - Codex and Claude Code on Windows
 - A busy website

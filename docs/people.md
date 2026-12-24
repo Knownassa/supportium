@@ -12,21 +12,29 @@ The ticket gets a number, and you find it under **Visitors** in the dashboard. P
 - **Mark as solved** closes the ticket, and turns your reply into a draft for the knowledge base
 - When the same visitor asks for a person again, they keep their ticket and its number
 
+### When a ticket expires
+
+In **Settings**, **Tickets and notices**, choose after how many days without a message a ticket closes: 1, 3, 7, 14 or 30, or never. A new Supportium starts with 7. An older one keeps tickets open until you choose.
+
+The days start again with every message, from either side. The visitor sees until when their ticket is open, and you see how much time is left. An expired ticket is marked **Expired** and doesn't count as solved. It opens again under the same number when the visitor writes, or when you reply.
+
 A visitor who left still gets your reply when you connected [your mail service](#mail). Without one, their email is in the details of the chat, and pressing it opens your own mail app.
 
 You can switch the form off in **Settings**, **Tickets and notices**. Then a visitor waits at once, without saying who they are.
 
-## Your name and picture
+## A real person in the chat
 
-In **Settings**, **How visitors see you**, choose the name and picture that visitors see. Without a picture they see your first letters.
+In **Settings**, **How visitors see you**, add your picture, your name and your position, such as "Customer care". When you join a chat, the visitor sees all three. Without a picture they see your first letters.
+
+The owner can change the name and position of everyone under **People**. Someone who answers from Slack brings their name, picture and job title from there.
 
 ## Teammates
 
-1. In **Settings**, **People**, press **Add a teammate** and fill in their name and email.
+1. In **Settings**, **People**, press **Add a teammate** and fill in their name, their position and their email.
 2. Copy the link and send it to them. With your mail service connected, they get it by email too. It works once, for a week.
 3. They open it, pick a password, and are in.
 
-A teammate sees visitors and their chats, answers them, and changes their own name and picture. They cannot see or change your bots, articles, models or settings, and cannot delete a chat.
+A teammate sees visitors and their chats, answers them, and changes their own name, position and picture. They cannot see or change your bots, articles, models or settings, and cannot delete a chat.
 
 Someone forgot their password? Press **New password** beside their name for a fresh link. Someone left? Press **Remove**, and they are logged out at once.
 
@@ -35,7 +43,7 @@ Someone forgot their password? Press **New password** beside their name for a fr
 A team is a group of people, such as Billing or Orders. It gets the tickets of its bots, and only its people see them. Someone in no team sees every ticket, and so does the owner.
 
 1. In **Settings**, **Teams**, press **Add a team**.
-2. Pick its people, and the bots or groups whose tickets it gets. You can also pick the team on a bot's own page.
+2. Pick its people, and the bots whose tickets it gets. You can also pick the team on a bot's own page.
 3. With Slack connected, give it a channel of its own.
 
 A ticket landed in the wrong place? Open its chat and pick another one under **Move to another team**.
