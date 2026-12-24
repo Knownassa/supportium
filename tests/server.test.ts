@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, before, test } from 'node:test';
-import { assertPublic, htmlToText, noticeBody, privateIp } from '../src/server/web.ts';
+import { assertPublic, findPages, htmlToText, noticeBody, privateIp } from '../src/server/web.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'supportium-'));
 const port = 20000 + Math.floor(Math.random() * 20000);
@@ -121,6 +121,32 @@ test('private addresses cannot be imported', async () => {
   for (const ip of ['8.8.8.8', '2606:4700::1111', '::ffff:8.8.8.8']) assert.equal(privateIp(ip), false);
   const r = await send('POST', '/api/owner/articles/import', { url: `http://localhost:${port}/` });
   assert.equal(r.status, 400);
+});
+
+test('the pages of a website are found, and the ones it keeps to itself are left out', async () => {
+  const pages: Record<string, [string, string]> = {
+    'https://www.rupa.example/': ['text/html', '<a href="/about">About</a> <a class="x" href="/cart">Cart</a> <a href="https://elsewhere.example/help">Away</a> <a href="/logo.png">Logo</a> <a href="mailto:a@rupa.example">Mail</a>'],
+    'https://www.rupa.example/robots.txt': ['text/plain', 'User-agent: Other\nDisallow: /\n\nUser-agent: *\nDisallow: /staff\nDisallow: /*/draft\nSitemap: https://www.rupa.example/maps.xml'],
+    'https://www.rupa.example/maps.xml': ['application/xml', '<sitemapindex><sitemap><loc>https://www.rupa.example/one.xml</loc></sitemap></sitemapindex>'],
+    'https://www.rupa.example/one.xml': ['application/xml', ['', 'books/tagore', 'help/returns', 'help/returns/', 'staff/rota', 'books/draft', 'delivery?from=map'].map((p) => `<url><loc>https://rupa.example/${p}</loc></url>`).join('')],
+    'https://www.rupa.example/about': ['text/html', '<a href="contact#map">Contact</a>'],
+  };
+  const get = async (url: string) => {
+    if (!pages[url]) throw new Error('404');
+    return { url, type: pages[url][0], raw: pages[url][1] };
+  };
+  const found = await findPages('https://www.rupa.example/', get);
+  const path = found.map((u) => u.replace('https://www.rupa.example', ''));
+  assert.deepEqual([...path].sort(), ['/', '/about', '/books/tagore', '/contact', '/delivery', '/help/returns']);
+  assert.ok(path.indexOf('/help/returns') < path.indexOf('/books/tagore'), 'help comes before the rest');
+  // No list of its own: the links are enough.
+  const plain = await findPages('https://small.example/', async (url) => {
+    if (url !== 'https://small.example/') throw new Error('404');
+    return { url, type: 'text/html', raw: '<a href="/faq">Questions</a>' };
+  });
+  assert.deepEqual(plain, ['https://small.example/faq', 'https://small.example/']);
+  await assert.rejects(findPages('http://127.0.0.1/'));
+  assert.equal((await send('POST', '/api/owner/articles/pages', { url: `http://localhost:${port}/` })).status, 400);
 });
 
 test('web pages become readable text', () => {

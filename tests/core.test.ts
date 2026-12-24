@@ -304,3 +304,42 @@ test('the owner sees which website opened the chat, and a website counts with an
   assert.deepEqual(bothOrigins('http://localhost:3000'), ['http://localhost:3000']);
   for (const no of ['', 'my shop', 'nouka']) assert.deepEqual(bothOrigins(no), [], no);
 });
+
+test('a page from your website is followed once a week, until you change the words', async () => {
+  let clock = Date.parse('2026-12-24T10:00:00Z');
+  let says = 'We deliver in 3 days.';
+  let up = true;
+  const { app, store, owner } = setup(null, {
+    now: () => new Date(clock).toISOString(),
+    readPage: async () => {
+      if (!up) throw new Error('It did not answer.');
+      return { title: 'Delivery', body: says };
+    },
+    findPages: async (url: string) => [url, `${url}help`],
+  });
+  const week = async () => { clock += 8 * 864e5; return app.refresh(); };
+  const url = 'https://rupa.example/';
+  const a = await owner('POST', 'articles/import', { url });
+  assert.deepEqual(await owner('POST', 'articles/pages', { url }), { pages: [{ url, have: true }, { url: `${url}help`, have: false }] });
+  assert.equal(await app.refresh(), 0, 'not before a week');
+  says = 'We deliver in 2 days.';
+  assert.equal(await week(), 1);
+  assert.equal(store.get('articles', a.id)!.body, says);
+  assert.equal(await week(), 0);
+  // A page that is away for a while takes nothing with it.
+  up = false;
+  assert.equal(await week(), 0);
+  assert.equal(store.get('articles', a.id)!.body, says);
+  up = true;
+  // A new title is no new text. New words are the owner's.
+  await owner('PUT', `articles/${a.id}`, { ...store.get('articles', a.id), title: 'How fast we are' });
+  says = 'We deliver tomorrow.';
+  assert.equal(await week(), 1);
+  assert.equal(store.get('articles', a.id)!.title, 'How fast we are');
+  await owner('PUT', `articles/${a.id}`, { ...store.get('articles', a.id), body: 'Ask us.' });
+  says = 'We deliver today.';
+  assert.equal(await week(), 0);
+  await owner('POST', 'articles/import', { url });
+  assert.equal(store.get('articles', a.id)!.body, 'Ask us.');
+  assert.equal(store.list('articles').filter((x) => x.url === url).length, 1);
+});

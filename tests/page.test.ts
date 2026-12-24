@@ -322,6 +322,11 @@ test('a new owner signs up and goes through every step to a bot that knows somet
   await press(start, 'To the point');
   next();
   await step('What should Boi know?');
+  await press(start, 'Find the pages');
+  await until('the pages that were found', () => start().querySelectorAll('.pages li').length === 6);
+  start().querySelector<HTMLInputElement>('.pages li:last-child input')!.click();
+  await press(start, 'Read 5 pages');
+  await until('the articles from the website', () => /5 pages read/.test(text(start())) && /Returns and reprints/.test(text(start().querySelector('.known'))));
   fill('A question your visitors ask', 'Do you buy old books?');
   fill('Your answer', 'Yes, on Saturdays.');
   await press(start, 'Add it and go on');

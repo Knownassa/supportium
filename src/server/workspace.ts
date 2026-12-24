@@ -8,7 +8,7 @@ import { cliModel, cliModels, cliState } from './cli.ts';
 import { anthropicModel, anthropicModels, openaiModel, openaiModels } from './models.ts';
 import { SqliteStore } from './sqlite.ts';
 import { openVault } from './vault.ts';
-import { callAction, readPage, sendNotice } from './web.ts';
+import { callAction, findPages, readPage, sendNotice } from './web.ts';
 
 export interface WorkspaceOptions {
   /** Provider keys to use when the owner has not saved one of their own. */
@@ -67,6 +67,7 @@ export const openWorkspace = (dataDir: string, { keys = {}, plans = false }: Wor
       await sendNotice(address, notice);
     },
     readPage,
+    findPages: (url) => findPages(url),
     callAction,
     log: (m) => console.error(m),
   });

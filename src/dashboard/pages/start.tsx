@@ -7,7 +7,7 @@ import { ago, useDesk, type State } from '../client.ts';
 import { Composer } from '../composer.tsx';
 import { Bubble, ScriptLine, useTalk, Yours } from '../feed.tsx';
 import { Button, Choice, Face, Icon, Text } from '../ui.tsx';
-import { Files } from './knowledge.tsx';
+import { Files, ReadSite } from './knowledge.tsx';
 import { ModelsPart } from './models.tsx';
 
 /** What the first steps set up, and whether that is there now, wherever it was done. */
@@ -107,31 +107,24 @@ const First = ({ next, back }: StepProps) => {
 };
 
 const Teach = ({ next, back }: StepProps) => {
-  const { state: s, act, call, base } = useDesk();
+  const { state: s, act, call } = useDesk();
   const [f, setF] = useState({ title: '', body: '' });
-  const [link, setLink] = useState('');
-  const [busy, setBusy] = useState(false);
   const written = !!f.title.trim() && !!f.body.trim();
   const add = async () => {
     const a = await act(() => call('POST', 'articles', f), 'Your bot knows it now');
     if (a) setF({ title: '', body: '' });
     return a;
   };
-  const read = async () => {
-    setBusy(true);
-    if (await act(() => call('POST', 'articles/import', { url: link }), 'Page added. Read it once before you rely on it')) setLink('');
-    setBusy(false);
-  };
   const all = [...s.articles].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const bot = s.bots.find((b) => b.id === 'bot_first') ?? s.bots[0];
   return (
-    <Step form={false} title={`What should ${bot.name} know?`} about="Start with the question you get most. Three short answers already cover a lot." press={written ? 'Add it and go on' : all.length ? 'Next' : 'Go on without'} back={back}
+    <Step form={false} title={`What should ${bot.name} know?`} about="Give it your website, and it knows what your pages say. Add the answers that are not on there yet." press={written ? 'Add it and go on' : all.length ? 'Next' : 'Go on without'} back={back}
       next={async () => { if (!written || (await add())) next(); }} beside={<Preview company={s.settings.company} bot={bot} asked={f.title || all[0]?.title} answer={(f.title || f.body ? f.body : all[0]?.body)?.slice(0, 150)} />}>
+      <ReadSite start={s.settings.origins[0]} />
+      <p className="or"><span>or write it yourself</span></p>
       <Text label="A question your visitors ask" value={f.title} set={(title) => setF({ ...f, title })} max={160} placeholder="How long does delivery take?" />
       <Text label="Your answer" value={f.body} set={(body) => setF({ ...f, body })} rows={3} />
       <div className="row"><Button icon="plus" disabled={!written} onClick={() => void add()}>Add and write another</Button><Files label="Add text files" /></div>
-      {base ? <form className="pull" onSubmit={(e) => { e.preventDefault(); void read(); }}><Text label="Or read a page you already have" hint="Your questions page or your delivery terms, for example." type="url" value={link} set={setLink} placeholder="https://" /><Button type="submit" disabled={!link || busy}>{busy ? 'Reading' : 'Read it'}</Button></form>
-        : <p className="hint">On your own server it can also read pages from your website.</p>}
       {!!all.length && <ul className="known">{all.slice(0, 6).map((a) => <li key={a.id}><Icon name="check" size={18} />{a.title}</li>)}{all.length > 6 && <li>and {all.length - 6} more</li>}</ul>}
     </Step>
   );
@@ -151,7 +144,9 @@ const Try = ({ next, back }: StepProps) => {
   const door = s.groups[0] ?? s.bots.find((b) => b.id === 'bot_first') ?? s.bots[0];
   const { own, saying, mode, setMode, question, send, teach, unsure } = useTalk(door.id);
   const color = (s.bots.find((b) => b.id === door.id) ?? s.bots[0]).color;
-  const ideas = [...s.articles.slice(0, 2).map((a) => a.title), 'Do you have a phone number?'].filter((q) => !own.some((m) => m.text === q));
+  // What the owner wrote says more than the titles of pages.
+  const best = [...s.articles].sort((a, b) => Number(!!a.read) - Number(!!b.read));
+  const ideas = [...best.slice(0, 2).map((a) => a.title), 'Do you have a phone number?'].filter((q) => !own.some((m) => m.text === q));
   return (
     <Step form={false} title={`Ask ${door.name} something`} about="Ask what a visitor would. When it does not know, teach it right here." next={next} back={back} press={own.length ? 'Next' : 'Go on without trying'}>
       <div className="trial">

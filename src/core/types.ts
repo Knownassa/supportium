@@ -112,6 +112,8 @@ export interface Article {
   body: string;
   url: string;
   source: 'written' | 'imported' | 'learned';
+  /** For a web page: when it was read, and a mark of what it said then, to see whether the owner changed it since. */
+  read?: { at: string; mark: string };
   live: boolean;
   /** Times a bot has answered from it. */
   used: number;

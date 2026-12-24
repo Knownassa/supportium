@@ -126,7 +126,10 @@ server.listen(port, () => {
   const at = `http://localhost:${port}`;
   console.log(store.secret('password') ? `Supportium is running at ${at}` : `Supportium is running. Sign up here:\n\n  ${at}/?setup=${setupCode}\n`);
 });
-setInterval(() => workspace.app.tidy(), 6 * 3600e3).unref();
+setInterval(() => {
+  workspace.app.tidy();
+  void workspace.app.refresh();
+}, 6 * 3600e3).unref();
 for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.on(signal, () => {
     server.close();

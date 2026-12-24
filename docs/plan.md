@@ -2,11 +2,12 @@
 
 The goal is a support bot that is simple to start and strong enough to keep: one small app, one database file, one line on your website.
 
-## Works in 1.2
+## Works in 1.3
 
 - Sign-up and login for the owner with an email and a password, and six first steps that set up everything
 - Single bots and groups that pass questions on, or work out an answer together
-- Knowledge base with articles, web page import and text files, searched before every answer
+- Knowledge base with articles, your whole website and text files, searched before every answer
+- Pages from your website are read again once a week, until you change the words yourself
 - Nine built in skills, and your own with walkthroughs, forms and calls to an address of yours
 - The second cursor with comments, and pointing at something on the page to ask about it
 - Drafts for the knowledge base from solved questions, from unanswered questions and from your own replies
@@ -27,6 +28,7 @@ Not tested yet:
 - A real ChatGPT, Codex or Claude Code subscription. The real Codex and Claude Code apps were run against a stand-in, and the ChatGPT sign-in is tested against one too
 - Codex and Claude Code on Windows
 - A busy website
+- Websites that are drawn by scripts. Their pages may have no text to read
 - Safari and Firefox
 - Screen readers
 - The Bangla wording, which needs a native speaker's review
@@ -36,7 +38,6 @@ Not tested yet:
 1. More than one person on the team, each with their own login
 2. PDF and Word files in the knowledge base
 3. Search by meaning beside search by words
-4. Whole-site import that keeps itself up to date
-5. Answers that appear while they are being written
-6. More languages for the chat
-7. PostgreSQL for larger sites
+4. Answers that appear while they are being written
+5. More languages for the chat
+6. PostgreSQL for larger sites

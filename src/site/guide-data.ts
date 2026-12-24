@@ -5,16 +5,17 @@ import { DOCS, HOSTED, REPO, VERSION } from './landing.ts';
 
 const ARTICLES = [
   ['What Supportium is', 'Supportium is an open source support bot for websites. It answers from your knowledge base, guides visitors with a second cursor, and tells you what to write down next.'],
-  ['What Supportium costs', `Supportium is free when you run it yourself. You pay for your server, and your AI provider if you connect one. ${HOSTED ? `There is also a paid one that we host: ${HOSTED}` : 'A paid one that we host for you opens soon.'}`],
+  ['What Supportium costs', `Supportium is free when you run it yourself. You pay for your server, and your AI provider if you connect one. ${HOSTED ? `There is also a paid one that we host: ${HOSTED}` : ''}`],
   ['Do I need an AI key or a model?', 'No. Without an AI model, Supportium quotes your articles, runs your skills and points at the page. That is how I am answering you right now.\n\nConnect a model and it understands any wording and solves new problems.'],
   ['Which AI models and providers work', 'Claude, OpenAI, OpenRouter, Gemini, Groq, Mistral, DeepSeek, Grok, Together, any other provider with an OpenAI-style address, and models on your own computer with Ollama or LM Studio. You choose the model from a list, each bot can have its own, and a backup steps in when one fails.'],
   ['Can I use my ChatGPT, Codex or Claude Code subscription?', 'Yes, for yourself. When you run Supportium on your own server, your ChatGPT plan, Codex or Claude Code can answer you in the dashboard. Those plans are sold to one person, so your visitors get an online provider with a key, or a model on your own computer.'],
   ['How do I sign up and set it up?', 'Start Supportium, open the link it prints, and sign up with your name, your email and a password. Six short steps follow: your business, your first bot, what it knows, an AI model, a try, and your website. You can skip any of them and come back later.\n\nPress **First steps** at the bottom of this page to try it with an example.'],
+  ['Can it read my website?', 'Yes. Give it your address, and it finds your pages. You pick which ones it reads, and it looks at them again once a week. It also takes text files and articles you write.'],
   ['Where are the docs?', `The docs explain every part, from the first start to backups: ${DOCS}`],
   ['How to put it on your website', 'The last of the first steps gives you one line of code. Paste it before the end of the body on every page. Add your site’s address in Settings first, so that other sites are turned away.'],
   ['What the bot can see on a page', 'It sees the page’s title, headings, and the names of buttons, links and fields. It knows whether a required field is still empty or wrong. It never sees what someone typed into your page. You can mark any part of a page as private.'],
   ['Where chats and data are stored', 'On your own server, in one database file, when you run it yourself. If you connect an AI provider, questions go to that provider together with the matching articles.'],
-  ['Hosted or self-hosted?', `Both have the same bots, skills, guide and dashboard. Self-hosted is free and runs on your server. Hosted is paid, and we keep it running for you. ${HOSTED ? `Sign up at ${HOSTED}` : 'Hosted is not open yet.'}`],
+  ...(HOSTED ? [['Hosted or self-hosted?', `Both have the same bots, skills, guide and dashboard. Self-hosted is free and runs on your server. Hosted is paid, and we keep it running for you. Sign up at ${HOSTED}`]] : []),
   ['Bots and groups', 'One bot can do everything. In a group, the lead bot greets people and passes each question to the bot that knows it best.'],
   ['How the knowledge base learns', 'When a bot solves something your knowledge base lacks, a draft article waits for you. Approve it, and every bot uses it from the next question. Nothing is added without you.'],
   ['What a skill is', 'A skill is a job written down once: when to use it and what to do. It can walk a visitor through the page, collect details in a short form, or call an address of yours.'],
@@ -37,7 +38,7 @@ export const seedGuide = (store: Store) => {
       { target: '#team h2', say: 'Bots can work as a team. Pick a question below to see who takes it.' },
       { target: '#built h2', say: 'These skills come with every bot. The form beside them is real, so try it.' },
       { target: '.doors .cust .go', say: 'This is a whole example shop. Go in as a customer and ask its bots anything.' },
-      { target: '#get h2', say: 'When you are ready, run it yourself for free, or let us host it.' },
+      { target: '#get h2', say: 'When you are ready, run it yourself. It is free.' },
     ],
   });
   store.put('bots', {

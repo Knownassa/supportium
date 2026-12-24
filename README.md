@@ -18,7 +18,7 @@ One small Node.js app, one database file, one line on your website. It works wit
 
 ## What you get
 
-**Answers people can check.** Every question goes to your articles first, and the reply names the one it came from. Write articles, import a web page, or add text files.
+**Answers people can check.** Every question goes to your articles first, and the reply names the one it came from. Give it your website's address and it reads your pages, then looks at them again once a week. Add articles and text files for the rest.
 
 **A guide on the page.** The bot's cursor moves to the right button and leaves a comment beside it. It points, and the visitor does the pressing.
 
@@ -136,7 +136,7 @@ While `npm run dev` is running, an example shop with the chat on it is at <http:
 
 </details>
 
-This is version 1.2. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
+This is version 1.3. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
 
 Read [SECURITY.md](SECURITY.md) before you put Supportium on a public address.
 

@@ -21,6 +21,8 @@ export interface Host {
   model(pick?: ModelPick, on?: Connection): Model | null;
   /** Reads a web page for import. */
   readPage?(url: string): Promise<{ title: string; body: string }>;
+  /** Lists the pages of a website, the most useful ones first. */
+  findPages?(url: string): Promise<string[]>;
   /** Calls the address behind a skill. */
   callAction?(skill: Skill, input: Record<string, string>): Promise<string>;
   /** Saves a connection's key somewhere the API never reads back. Empty removes it. */
@@ -116,6 +118,13 @@ const text = (v: unknown, max: number, name: string, required = false) => {
 };
 const list = <T>(v: unknown, max: number, each: (x: any) => T): T[] => (Array.isArray(v) ? v.slice(0, max).map(each) : []);
 const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {});
+
+/** A short mark of a text: the same words give the same mark. */
+const markOf = (s: string) => {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) >>> 0;
+  return `${s.length}:${h.toString(36)}`;
+};
 
 const short = (x: unknown, n: number) => clip(String(x ?? '').replace(/\s+/g, ' ').trim(), n);
 const cleanPin = (v: unknown): Pin | undefined => {
@@ -589,10 +598,13 @@ export const createApp = (host: Host) => {
   const readArticle = (a: Record<string, any>, old?: Article): Article => {
     const url = text(a.url ?? old?.url, 500, 'Link');
     if (url && !/^https?:\/\//.test(url)) throw new Refuse(400, 'The link should start with https://');
+    const body = text(a.body, 60000, 'Article', true);
     return {
       id: old?.id ?? newId('art'),
       title: text(a.title, 160, 'Title', true),
-      body: text(a.body, 60000, 'Article', true),
+      body,
+      // Once the owner changes the words, the page no longer replaces them.
+      ...(old?.read && { read: body === old.body ? old.read : { ...old.read, mark: '' } }),
       url,
       source: old?.source ?? (a.source === 'imported' ? 'imported' : 'written'),
       live: a.live !== false,
@@ -600,6 +612,37 @@ export const createApp = (host: Host) => {
       createdAt: old?.createdAt ?? now(),
       updatedAt: now(),
     };
+  };
+
+  /** Reads a web page into an article. A page that was read before keeps its article. */
+  const importPage = async (url: string) => {
+    const page = await host.readPage!(url);
+    const body = page.body.slice(0, 60000);
+    const old = store.list('articles').find((a) => a.source === 'imported' && a.url === url);
+    const read = { at: now(), mark: markOf(body) };
+    // The owner's own words stay. Pages from before 1.3 have no mark, only the day of the last change.
+    const theirs = old && (old.read ? markOf(old.body) !== old.read.mark : old.updatedAt !== old.createdAt);
+    if (old && (theirs || body === old.body)) return store.put('articles', { ...old, read: { at: read.at, mark: theirs ? '' : read.mark } });
+    return store.put('articles', { ...readArticle({ title: old?.title ?? clip(page.title || url, 160), body, url, source: 'imported', live: old?.live ?? true }, old), read });
+  };
+
+  /** Looks at imported pages again once a week, a few at a time. */
+  const refresh = async (most = 20) => {
+    if (!host.readPage) return 0;
+    const week = new Date(Date.parse(now()) - 7 * 864e5).toISOString();
+    const due = store.list('articles').filter((a) => a.read && a.url && a.live && a.read.at < week && markOf(a.body) === a.read.mark).sort((a, b) => a.read!.at.localeCompare(b.read!.at)).slice(0, most);
+    let changed = 0;
+    for (const a of due) {
+      try {
+        if ((await importPage(a.url)).body !== a.body) changed++;
+      } catch (e) {
+        // The page may be back next week. Until then the article stays as it was.
+        const still = store.get('articles', a.id);
+        if (still) store.put('articles', { ...still, read: { ...a.read!, at: now() } });
+        host.log?.(`${a.url} could not be read again: ${(e as Error).message}`);
+      }
+    }
+    return changed;
   };
 
   const report = () => {
@@ -971,10 +1014,20 @@ export const createApp = (host: Host) => {
       if (!host.readPage) throw new Refuse(400, 'Reading web pages works once Supportium runs on your own server.');
       const url = text(body.url, 500, 'Address', true);
       try {
-        const page = await host.readPage(url);
-        return store.put('articles', readArticle({ ...page, title: clip(page.title || url, 160), body: page.body.slice(0, 60000), url, source: 'imported', live: true }));
+        return await importPage(url);
       } catch (e) {
         throw e instanceof Refuse ? e : new Refuse(400, (e as Error).message);
+      }
+    }
+    if (table === 'articles' && id === 'pages' && method === 'POST') {
+      if (!host.findPages) throw new Refuse(400, 'Reading a website works once Supportium runs on your own server.');
+      const url = text(body.url, 500, 'Address', true);
+      try {
+        const pages = await host.findPages(/^https?:\/\//.test(url) ? url : `https://${url}`);
+        const have = new Set(store.list('articles').map((a) => a.url));
+        return { pages: pages.map((p) => ({ url: p, have: have.has(p) })) };
+      } catch (e) {
+        throw new Refuse(400, (e as Error).message);
       }
     }
     if (table === 'skills' && id === 'import' && method === 'POST') {
@@ -1043,7 +1096,7 @@ export const createApp = (host: Host) => {
     }
   };
 
-  return { handle, settings, tidy, begin, connectPlan, team: (c: Conversation) => team(store, c) };
+  return { handle, settings, tidy, refresh, begin, connectPlan, team: (c: Conversation) => team(store, c) };
 };
 
 export type App = ReturnType<typeof createApp>;

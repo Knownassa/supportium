@@ -7,12 +7,12 @@ import { printSkill } from '../core/skillfile.ts';
 import { MemoryStore } from '../core/store.ts';
 
 /** The version in package.json. A test keeps the two the same. */
-export const VERSION = '1.2';
+export const VERSION = '1.3';
 /** Where the code lives. The page and its bot link to it. */
 export const REPO = 'https://github.com/Knownassa/supportium';
 /** The guide for owners. */
 export const DOCS = 'https://supportium.vercel.app/docs/';
-/** Where people sign up for the hosted Supportium. While it is empty, the page says it opens soon. */
+/** Where people sign up for the hosted Supportium. While it is empty, the website speaks only of the open source one. */
 export const HOSTED = '';
 
 const LIME = '#c6de41';
@@ -56,11 +56,11 @@ const run = [
 const questions = [
   ['Do I need an AI key?', 'No. Without one, Supportium quotes your articles, runs your skills and points at things on the page. With one, it understands any wording and solves new problems. You choose the provider and the model, and your key is encrypted before it is stored.'],
   ['Which AI can I use?', 'Claude, OpenAI, OpenRouter, Gemini, Groq, Mistral, DeepSeek, Grok, Together or any other provider with an OpenAI-style address, and models on your own computer with Ollama or LM Studio. Each bot can have its own model, and a backup steps in when one fails. When you run Supportium yourself, your ChatGPT plan, Codex or Claude Code can answer you in the dashboard. Those plans are for one person, so they never answer your visitors.'],
-  ['What does it cost?', `Supportium is free when you run it yourself. You pay for your server, and your AI provider if you connect one. ${HOSTED ? 'The hosted one is paid.' : 'A paid, hosted one opens soon.'} A daily limit in the settings keeps the AI bill in check.`],
+  ['What does it cost?', `Supportium is free when you run it yourself. You pay for your server, and your AI provider if you connect one. ${HOSTED ? 'The hosted one is paid. ' : ''}A daily limit in the settings keeps the AI bill in check.`],
   ['What can it see on my page?', 'The page’s title, its headings, and the names of buttons, links and fields. It also knows whether a required field is still empty or marked as wrong, but never what someone typed. You can mark any part of a page as private.'],
   ['Can it do things for my visitor?', 'It never presses anything on the page. A skill can call one address of yours, such as an order lookup, and can ask the visitor to confirm first.'],
-  ['Where are the chats kept?', 'On your own server when you run Supportium yourself, and on ours when we host it. If you connect an AI provider, each question goes to that provider with the matching articles and the names on the page.'],
-  ['Is the hosted one different?', 'The bots, skills, guide and dashboard are the same. With the hosted one you sign up instead of setting up a server, and we keep it running.'],
+  ['Where are the chats kept?', `On your own server${HOSTED ? ' when you run Supportium yourself, and on ours when we host it' : '. Supportium has no tracking and needs no account with us'}. If you connect an AI provider, each question goes to that provider with the matching articles and the names on the page.`],
+  ...(HOSTED ? [['Is the hosted one different?', 'The bots, skills, guide and dashboard are the same. With the hosted one you sign up instead of setting up a server, and we keep it running.']] : []),
   ['How finished is it?', `This is version ${VERSION}. Every change is checked automatically, but it has not run on a busy website yet, so start with a small one.`],
 ];
 
@@ -166,14 +166,16 @@ const mark = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4
 const points = (list: string[]) => `<ul>${list.map((t) => `<li>${mark}${t}</li>`).join('')}</ul>`;
 const get = `
 <section class="get" id="get">
-  <h2>Run it yourself, or let us run it</h2>
+  <h2>${HOSTED ? 'Run it yourself, or let us run it' : 'Free, open, and yours to keep'}</h2>
   <div class="ways">
-    <article class="free"><h3>Self-hosted</h3><p class="cost">Free</p><p>The whole of Supportium on your own server, open source under Apache 2.0.</p>
+    <article class="free"><h3>${HOSTED ? 'Self-hosted' : 'Open source'}</h3><p class="cost">Free</p><p>The whole of Supportium on your own server, open source under Apache 2.0.</p>
       ${points(['Every feature on this page', 'Your chats stay on your server', 'Change the code as you like'])}
       <div class="l-acts"><a class="l-key" href="${REPO}">Get the code</a><a class="ghost" href="#run">See the three steps</a></div></article>
-    <article class="host"><h3>Hosted</h3><p class="cost">${HOSTED ? 'Paid' : 'Opening soon'}</p><p>The same Supportium with no server to look after. Sign up, write your articles and paste one line.</p>
+    ${HOSTED ? `<article class="host"><h3>Hosted</h3><p class="cost">Paid</p><p>The same Supportium with no server to look after. Sign up, write your articles and paste one line.</p>
       ${points(['Ready when you sign up', 'We keep it running and up to date', 'A workspace of your own'])}
-      <div class="l-acts">${HOSTED ? `<a class="l-key" href="${HOSTED}">Create your workspace</a>` : '<p class="soon">Sign-up isn’t open yet. You can start with the free one today.</p>'}</div></article>
+      <div class="l-acts"><a class="l-key" href="${HOSTED}">Create your workspace</a></div></article>` : `<article class="host"><h3>In the open</h3><p class="cost">Yours</p><p>Read every line before you trust it with your visitors.</p>
+      ${points(['No tracking, and no account with us', 'Take your data with you: it’s one file', 'What is tested, and what isn’t, is written down'])}
+      <div class="l-acts"><a class="ghost" href="${REPO}/blob/main/docs/plan.md">See the plan</a></div></article>`}
   </div>
 </section>`;
 
@@ -185,6 +187,6 @@ const setup = `
 </section>
 <section class="faq"><h2>Good to know</h2><div>${questions.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>
 <footer>${face(LIME)}<p>Ask the bot in the corner.<br>It knows this page.</p>
-  <nav aria-label="More"><a href="#shop">Example shop</a><a href="#demo">Demo</a><a href="#start">First steps</a><a href="${DOCS}">Docs</a><a href="#get">Free or hosted</a>${REPO ? `<a href="${REPO}">GitHub</a>` : ''}</nav><small>Supportium ${VERSION}, Apache 2.0</small></footer>`;
+  <nav aria-label="More"><a href="#shop">Example shop</a><a href="#demo">Demo</a><a href="#start">First steps</a><a href="${DOCS}">Docs</a><a href="#get">${HOSTED ? 'Free or hosted' : 'Get it'}</a>${REPO ? `<a href="${REPO}">GitHub</a>` : ''}</nav><small>Supportium ${VERSION}, Apache 2.0</small></footer>`;
 
 export const landing = `${hero}<main>${how}${teams}${skills}${builtIn}${doors}${get}${setup}</main>`.replace(/>\n\s*</g, '><');

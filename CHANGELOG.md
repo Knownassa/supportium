@@ -1,5 +1,22 @@
 # What changed
 
+## 1.3.0, 24 December 2026
+
+### Give it your website
+
+- **Your whole website at once:** type its address, and Supportium finds up to 60 of its pages, from the sitemap or the links. The helpful ones come first. You pick which ones it reads. It is part of the first steps, and under **Knowledge**, **Website**
+- **It stays up to date:** pages that were read are looked at again once a week. When you change the words of an article yourself, yours stay
+- Pages that a website keeps from robots, carts and login pages are left out
+- Reading the same page twice no longer makes a second article
+
+### On the website
+
+- You can try it with an example at [supportium.vercel.app/#start](https://supportium.vercel.app/#start)
+
+### For developers
+
+- `POST /api/owner/articles/pages` lists the pages of a website. An article from a web page has `read`, with the day it was read
+
 ## 1.2.0, 24 December 2026
 
 ### Sign up, and set it up in six steps

@@ -63,10 +63,11 @@ export const htmlToText = (html: string) => {
   return { title, body };
 };
 
-export const readPage = async (address: string) => {
+/** Fetches the text of a public address, and says where it ended up. */
+const fetchText = async (address: string, accept = 'text/html,text/plain') => {
   let url = await assertPublic(address);
   for (let hop = 0; hop < 4; hop++) {
-    const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000), headers: { 'user-agent': 'Supportium', accept: 'text/html,text/plain' } });
+    const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000), headers: { 'user-agent': 'Supportium', accept } });
     const next = res.headers.get('location');
     if (res.status >= 300 && res.status < 400 && next) {
       url = await assertPublic(new URL(next, url).href);
@@ -74,13 +75,70 @@ export const readPage = async (address: string) => {
     }
     if (!res.ok) throw new Error(`That page answered with an error (${res.status}).`);
     const type = res.headers.get('content-type') ?? '';
-    if (!/text\/|xhtml/.test(type)) throw new Error('That address is not a web page.');
-    const raw = (await res.text()).slice(0, 3_000_000);
-    const page = /html/.test(type) ? htmlToText(raw) : { title: '', body: raw.trim() };
-    if (page.body.length < 40) throw new Error('That page has no text to read. It may be drawn by scripts.');
-    return page;
+    if (!/text\/|xml/.test(type)) throw new Error('That address is not a web page.');
+    return { url: url.href, type, raw: (await res.text()).slice(0, 3_000_000) };
   }
   throw new Error('That address keeps sending us elsewhere.');
+};
+export type Fetched = Awaited<ReturnType<typeof fetchText>>;
+
+export const readPage = async (address: string) => {
+  const { type, raw } = await fetchText(address);
+  const page = /html/.test(type) ? htmlToText(raw) : { title: '', body: raw.trim() };
+  if (page.body.length < 40) throw new Error('That page has no text to read. It may be drawn by scripts.');
+  return page;
+};
+
+const MOST_PAGES = 60;
+const HELPFUL = /help|faq|support|question|ship|deliver|return|refund|warrant|contact|about|pric|payment|how|guide|terms|policy|privacy|size|service/i;
+const NOT_PAGES = /\.(?!html?$|php$|aspx?$)[a-z0-9]{2,5}$|\/(cart|basket|checkout|login|log-in|sign-?in|sign-?up|register|account|wp-admin|wp-json|feed|tag|tags|author|search)(\/|$)/i;
+
+/** The pages of a website: from its own list if it has one, and from its links if not. */
+export const findPages = async (address: string, get: (url: string, accept?: string) => Promise<Fetched> = fetchText) => {
+  const home = await get(address);
+  const { origin, host } = new URL(home.url);
+  const bare = host.replace(/^www\./, '');
+  const robots = await get(`${origin}/robots.txt`).then((r) => (/html/.test(r.type) ? '' : r.raw), () => '');
+  // Only the rules for everyone. A blank line may stand between a name and its rules.
+  const closed: RegExp[] = [];
+  let ours = false;
+  let named = false;
+  for (const line of robots.split('\n')) {
+    const [, key, value] = /^\s*([\w-]+)\s*:\s*([^#]*)/.exec(line) ?? [];
+    if (/^user-agent$/i.test(key ?? '')) {
+      ours = (named && ours) || /^(\*|supportium)$/i.test(value.trim());
+      named = true;
+    } else if (key) {
+      named = false;
+      // A few stars at most, so that no rule takes long to check.
+      if (ours && /^disallow$/i.test(key) && value.trim()) closed.push(new RegExp(`^${value.trim().split(/\*+/).slice(0, 4).join('*').replace(/[.+?^{}()|[\]\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\$(?!$)/g, '\\$')}`));
+    }
+  }
+  const found = new Set<string>();
+  const add = (link: string, from: string) => {
+    if (!URL.canParse(link, from)) return;
+    const u = new URL(link, from);
+    if (!/^https?:$/.test(u.protocol) || u.host.replace(/^www\./, '') !== bare || NOT_PAGES.test(u.pathname)) return;
+    if (closed.some((c) => c.test(u.pathname))) return;
+    found.add(`${origin}${u.pathname}`);
+  };
+  const locs = (xml: string) => [...xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)/gi)].map((m) => decode(m[1]));
+  const maps = [...robots.matchAll(/^\s*sitemap\s*:\s*(\S+)/gim)].map((m) => m[1]);
+  const queue = maps.length ? maps : [`${origin}/sitemap.xml`];
+  for (let i = 0; i < Math.min(queue.length, 8) && found.size < 2000; i++) {
+    const xml = await get(queue[i], 'application/xml,text/xml').then((r) => r.raw, () => '');
+    if (/<sitemapindex/i.test(xml)) queue.push(...locs(xml));
+    else for (const l of locs(xml)) add(l, origin);
+  }
+  const links = (page: Fetched) => { for (const m of page.raw.matchAll(/<a\b[^>]*?\shref\s*=\s*["']([^"'#]+)/gi)) add(decode(m[1]), page.url); };
+  add(home.url, origin);
+  links(home);
+  if (found.size < 12) for (const u of [...found].filter((x) => x !== home.url).slice(0, 8)) await get(u).then((p) => /html/.test(p.type) && links(p), () => {});
+  const depth = (u: string) => new URL(u).pathname.split('/').filter(Boolean).length;
+  // The same page often answers with and without a slash at the end.
+  const once = new Map<string, string>();
+  for (const u of found) if (!once.has(u.replace(/\/$/, ''))) once.set(u.replace(/\/$/, ''), u);
+  return [...once.values()].sort((a, b) => Number(HELPFUL.test(new URL(b).pathname)) - Number(HELPFUL.test(new URL(a).pathname)) || depth(a) - depth(b)).slice(0, MOST_PAGES);
 };
 
 /** Runs the request behind a skill. The owner chose the address; visitors only fill in the blanks. */
