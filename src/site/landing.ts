@@ -8,7 +8,7 @@ import { printSkill } from '../core/skillfile.ts';
 import { MemoryStore } from '../core/store.ts';
 
 /** The version in package.json. A test keeps the two the same. */
-export const VERSION = '1.5';
+export const VERSION = '1.6';
 /** Where the code lives. The page and its bot link to it. */
 export const REPO = 'https://github.com/Knownassa/supportium';
 /** The guide for owners. */
