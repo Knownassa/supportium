@@ -91,7 +91,8 @@ export const createAttach = ({ host, now, settings }: { host: Host; now: () => s
         if (!said.clean) throw new Refuse(422, 'This file was stopped, because it holds a virus.');
       }
       if (s.guard && host.guard) {
-        const said = await watch('guard', () => host.guard!.scan(s.guard!, { data, name: f.name, type: f.type })).catch(() => {
+        // It may be someone else's service, so it gets the clean copy: a photo without where it was taken.
+        const said = await watch('guard', () => host.guard!.scan(s.guard!, { data: f.data, name: f.name, type: f.type })).catch(() => {
           throw new Refuse(503, 'Files cannot be checked right now, so none can be sent. Try again in a few minutes.');
         });
         if (!said.clean) {

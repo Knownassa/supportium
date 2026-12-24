@@ -32,6 +32,7 @@ The visitor hears that the file was stopped. What you `found` is for you, in the
 - **Another shape:** choose **In a form** when your service takes files that way, and name the field. The key can go in any header, such as `X-API-Key`
 - **Ready to pick:** Cloudmersive, with only a key to paste. Answers with a `status` of `clean` or `infected` are understood too
 - **When you connect it,** Supportium sends a white dot and a harmless test virus. A service that stops the test virus counts as a virus scanner, so PDF and Office files can be sent
+- **Clean copies only.** A photo goes there without where it was taken
 - **When it doesn't answer,** no file gets through until it does
 
 > Whoever runs that service gets every file that people send you. Say so in your privacy notice.
