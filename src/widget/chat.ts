@@ -75,6 +75,8 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   /** Goes out when the answer under way is in. Empty means whatever is in the box by then. */
   let queued: string | null = null;
   let poll = 0;
+  /** When something last happened in this chat. */
+  let moved = 0;
   let gone = false;
 
   // ------------------------------------------------------------- frame
@@ -324,7 +326,10 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     const m = added.findLast((x) => x.guide);
     if (live && m?.guide?.start && open) setTimeout(() => open && !gone && showGuide(m), 260);
     clearTimeout(poll);
+    if (!same) moved = Date.now();
     if (c.status === 'waiting' || c.status === 'person') poll = window.setTimeout(refresh, open ? 2500 : 10000);
+    // Someone on the team can step in while a bot answers. After a quiet quarter of an hour nobody looks any more.
+    else if (c.messages.length && Date.now() - moved < 9e5) poll = window.setTimeout(refresh, open && !document.hidden ? 5000 : 20000);
   };
   const refresh = async () => {
     if (gone || !saved) return;
@@ -542,7 +547,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       guide.stop(false);
       draw();
       if (matchMedia('(hover: hover)').matches) box.focus();
-      if (talk?.status === 'waiting' || talk?.status === 'person') void refresh();
+      if (saved && talk) void refresh();
     } else {
       hush();
       if (!guide.running) launch.focus({ preventScroll: true });
@@ -618,9 +623,12 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   };
   const share = (m: VisitorMessage, yes: boolean, always = false) => {
     const page = yes ? shotFor(m) : look();
-    return call('look', { messageId: m.id, yes, page, ...(always && { always }) }).then((ok) => { if (ok) shots.delete(m.id); });
+    return call('look', { messageId: m.id, yes, page, ...(always && { always }) }).then((ok) => { if (ok) { shots.delete(m.id); cards.delete(m.id); } });
   };
+  const cards = new Map<string, HTMLElement>();
   const lookFor = (m: VisitorMessage) => {
+    const kept = cards.get(m.id);
+    if (kept) return kept;
     const img = h('img', { alt: w.lookTitle });
     const note = h('p', {});
     const put = (again = false) => {
@@ -629,11 +637,15 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       if (picture) img.src = picture;
       note.textContent = picture ? w.lookNote : w.lookNone;
     };
+    // Its height is only known once it is there, and the buttons are below it.
+    img.addEventListener('load', () => { if (log.scrollHeight - log.scrollTop - log.clientHeight < 420) log.scrollTop = log.scrollHeight; });
     put();
     const always = h('input', { type: 'checkbox' });
-    return h('div', { class: 'ask look', role: 'group', 'aria-label': w.lookTitle }, h('div', { class: 'ltop' }, h('b', {}, w.lookTitle), h('button', { type: 'button', onclick: () => put(true) }, w.lookFresh)), img, note,
+    const card = h('div', { class: 'ask look', role: 'group', 'aria-label': w.lookTitle }, h('div', { class: 'ltop' }, h('b', {}, w.lookTitle), h('button', { type: 'button', onclick: () => put(true) }, w.lookFresh)), img, note,
       m.look!.by === 'bot' && h('label', {}, always, w.lookAlways),
       h('div', { class: 'row' }, h('button', { class: 'chip main', type: 'button', onclick: () => void share(m, true, always.checked) }, w.lookShare), h('button', { class: 'chip', type: 'button', onclick: () => void share(m, false) }, w.later)));
+    cards.set(m.id, card);
+    return card;
   };
   /** Questions that were answered by the yes from before. */
   const answered = new Set<string>();

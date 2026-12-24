@@ -33,6 +33,7 @@
 - **You can ask too:** type `/screen` in a visitor's chat
 - **Every answer is on the record,** in the chat and in Settings, Files and safety: who was asked, by whom, when, and what they said. You can save all of it as a table. Screenshots that visitors take themselves are on it as well
 - A shared picture stays with its chat, and is deleted with it. The record then keeps only the answer and the time
+- When you step into a chat that a bot is answering, the visitor sees you within seconds, without writing first
 
 ### When you update
 
