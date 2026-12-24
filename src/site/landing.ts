@@ -49,11 +49,12 @@ export const team = [
 
 const run = [
   ['Start it', 'You need Node.js 22.18 or newer. There is no database to set up: everything lives in one file.', `${REPO ? `git clone ${REPO}\ncd supportium\n` : ''}npm install\nnpm run build\nnpm start`],
-  ['Sign up and follow the six steps', 'Open the link that the terminal prints. You make your account, then your business, your first bot, what it knows and its AI model, one thing at a time.', 'http://localhost:4100/?setup=...'],
+  ['Sign up and follow the six steps', 'Open the link that the terminal prints. You make your account and your first bot, type your website’s address so it can read your pages, and pick an AI model, one thing at a time.', 'http://localhost:4100/?setup=...'],
   ['Paste one line into your website', 'The last step gives it to you, and tells you once it works. The chat keeps its styles to itself, so it can’t upset your page.', '<script src="https://support.example.com/widget.js"\n  data-bot="bot_..." defer></script>'],
 ];
 
 const questions = [
+  ['How does it learn my business?', 'Type your website’s address. It lists your pages, you pick which ones it reads, and it looks at them again once a week. Write articles or add text files for the rest. When it solves something new, it drafts the article and asks you.'],
   ['Do I need an AI key?', 'No. Without one, Supportium quotes your articles, runs your skills and points at things on the page. With one, it understands any wording and solves new problems. You choose the provider and the model, and your key is encrypted before it is stored.'],
   ['Which AI can I use?', 'Claude, OpenAI, OpenRouter, Gemini, Groq, Mistral, DeepSeek, Grok, Together or any other provider with an OpenAI-style address, and models on your own computer with Ollama or LM Studio. Each bot can have its own model, and a backup steps in when one fails. When you run Supportium yourself, your ChatGPT plan, Codex or Claude Code can answer you in the dashboard. Those plans are for one person, so they never answer your visitors.'],
   ['What does it cost?', `Supportium is free when you run it yourself. You pay for your server, and your AI provider if you connect one. ${HOSTED ? 'The hosted one is paid. ' : ''}A daily limit in the settings keeps the AI bill in check.`],
