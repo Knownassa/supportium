@@ -2,6 +2,10 @@
 
 Open source support bots for your website. A Supportium bot answers from your knowledge base, shows visitors around the page with a second cursor, and tells you what to write down next.
 
+**[See it working](https://supportium.vercel.app)**: a live bot, an example shop and a dashboard with sample data.
+
+![A bot's cursor pointing at the Gift receipt button in an example shop, with a comment beside it](docs/pictures/guide.png)
+
 This is version 0.1, the first working version. [What works and what is planned](docs/plan.md).
 
 ## What it does
@@ -13,6 +17,8 @@ This is version 0.1, the first working version. [What works and what is planned]
 - **A dashboard like a chat app.** Your bots, groups and visitors are listed like people you message. Open a bot to see what it needs from you, ask it what a visitor would, or teach it something new.
 - **Learning you approve.** When a bot solves something your knowledge base lacks, or has no answer, a draft article waits for you. Approve it and every bot uses it from the next question.
 - **People.** A visitor can ask for a person at any time. You reply from **Visitors**.
+
+![The dashboard: bots and groups listed like chats, with what needs an answer in the middle](docs/pictures/dashboard.png)
 
 Supportium works without an AI model: it then quotes your articles, runs your skills and points at the page. Connect a model and it understands any wording and solves new problems.
 
