@@ -132,9 +132,12 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   const picker = h('input', { type: 'file', multiple: true, hidden: true, accept: `image/*,.txt,.log,.csv,.md${takes.documents ? ',.pdf,.docx,.xlsx,.pptx' : ''}`, onchange: () => { tray.add([...(picker.files ?? [])]); picker.value = ''; box.focus(); } });
   const files = takes.pictures || takes.documents;
   const mic = takes.voice && canRecord() && h('button', { class: 'go mic', type: 'button', title: w.voice, 'aria-label': w.voice, onclick: () => void speakUp() }, svg(ICONS.mic));
+  /** Something about the file or the voice message, right where they are looking. */
+  const oops = h('p', { class: 'oops', role: 'alert', hidden: true });
+  const tellOff = (words = '') => { oops.textContent = words; oops.hidden = !words; };
   const talkbar = h('div', { class: 'talkbar', hidden: true });
   const bar = h('form', { class: 'bar', onsubmit: (e: Event) => { e.preventDefault(); void send(box.value); } },
-    files && tray.el, box,
+    oops, files && tray.el, box,
     h('div', { class: 'tools' },
       files && picker, files && tool(ICONS.clip, w.attach, () => picker.click()),
       takes.pictures && canShoot() && tool(ICONS.shot, w.shot, () => void snap()),
@@ -169,6 +172,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   };
   ready();
   box.addEventListener('input', () => {
+    tellOff();
     ready();
     box.style.height = '40px';
     box.style.height = `${Math.min(140, box.scrollHeight)}px`;
@@ -434,7 +438,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   };
   const speakUp = async () => {
     if (recording || sending) return;
-    problem = '';
+    tellOff();
     const time = h('b', { role: 'timer' }, '0:00');
     const wave = h('span', { class: 'wave', 'aria-hidden': 'true' });
     const over = h('button', { class: 'go', type: 'button', title: w.voiceSend, 'aria-label': w.voiceSend, onclick: () => void done() }, svg(ICONS.send));
@@ -452,8 +456,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
         await send('', file);
       } catch (e) {
         hush();
-        problem = (e as { status?: number }).status ? (e as Error).message : w.offline;
-        draw();
+        tellOff((e as { status?: number }).status ? (e as Error).message : w.offline);
       }
     };
     try {
@@ -463,8 +466,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
         while (wave.childElementCount > 44) wave.firstElementChild!.remove();
       }, () => void done());
     } catch {
-      problem = w.noMic;
-      return draw();
+      return tellOff(w.noMic);
     }
     if (gone || !open) return hush();
     talkbar.replaceChildren(tool(ICONS.bin, w.voiceStop, () => { hush(); box.focus(); }), h('i', { class: 'live' }), time, wave, over);
