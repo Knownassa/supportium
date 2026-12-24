@@ -176,7 +176,7 @@ export const Analytics = () => {
       <div className="tilerow">
         <Tile name="Chats" value={t.chats.toLocaleString('en')} now={t.chats} was={was.chats} />
         <Tile name="Bots did alone" value={`${part(alone, t.chats)}%`} note={t.chats ? `${count(t.person, 'chat')} went to a person` : 'No chats yet'} />
-        <Tile name="Visitors said it helped" value={said ? `${part(t.yes, said)}%` : 'None yet'} note={said ? `From ${count(said, 'visitor')}` : 'They can say so under an answer'} />
+        <Tile name="Said it helped" value={said ? `${part(t.yes, said)}%` : 'None yet'} note={said ? `From ${count(said, 'visitor')}` : 'They can say so under an answer'} />
         <Tile name="Tokens" value={short(used)} now={used} was={tokens(was)} worse />
         <Tile name="Cost" value={priced ? money(t.cost) : used ? 'No price' : '$0'} now={t.cost} was={was.cost} worse note={priced ? (t.chats ? `${money(t.cost / t.chats)} for a chat` : undefined) : used ? 'Set your model’s price below' : 'No AI model has answered yet'} />
       </div>
