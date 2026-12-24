@@ -58,7 +58,7 @@ const Report = () => {
         <h3>AI model</h3>
         <p className="hint">{plain ? 'None yet. Your bots quote articles, run skills and point at the page.' : `${s.aiToday} of ${s.settings.dailyLimit} AI replies used today.`}</p>
         {bad && <p className="hint warn">{bad.name}: {s.trouble[bad.id]}</p>}
-        {(plain || bad) && <Button onClick={() => go('setup')}>{plain ? 'Connect a model' : 'Look at your models'}</Button>}
+        {(plain || bad) && <Button onClick={() => go('setup', 'models')}>{plain ? 'Connect a model' : 'Look at your models'}</Button>}
       </section>
     </div>
   );

@@ -20,7 +20,7 @@ export const ONLINE: Place[] = [
   { kind: 'openai', name: 'Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', about: 'By Google', keys: 'https://aistudio.google.com/apikey' },
   { kind: 'openai', name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', about: 'Open models, fast', keys: 'https://console.groq.com/keys' },
   { kind: 'openai', name: 'Mistral', baseUrl: 'https://api.mistral.ai/v1', about: 'Made in Europe', keys: 'https://console.mistral.ai/api-keys' },
-  { kind: 'openai', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', about: 'DeepSeek models', keys: 'https://platform.deepseek.com/api_keys' },
+  { kind: 'openai', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', about: 'Low prices', keys: 'https://platform.deepseek.com/api_keys' },
   { kind: 'openai', name: 'Grok', baseUrl: 'https://api.grok.com/v1', about: 'By xAI', keys: 'https://console.x.ai' },
   { kind: 'openai', name: 'Together', baseUrl: 'https://api.together.ai/v1', about: 'Open models', keys: 'https://api.together.ai/settings/api-keys' },
   { kind: 'openai', name: 'Another provider', baseUrl: '', about: 'Any OpenAI-style address' },
