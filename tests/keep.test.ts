@@ -170,7 +170,7 @@ test('files go to the owner’s own storage encrypted, come back, move both ways
     await owner('POST', 'bucket/move', {});
     assert.equal(held.size, 3);
     await owner('DELETE', `conversations/${v.id}`);
-    for (let i = 0; i < 50 && held.size; i++) await new Promise((ok) => setTimeout(ok, 20));
+    for (let i = 0; i < 50 && (held.size || store.list('files').length); i++) await new Promise((ok) => setTimeout(ok, 20));
     assert.equal(held.size, 0, 'the files go with the chat');
     assert.deepEqual(store.list('files'), []);
     assert.deepEqual(await owner('DELETE', 'bucket'), {});
