@@ -206,7 +206,7 @@ export const Start = () => {
     <main className="start" style={{ '--at': at, '--of': PAGES.length - 1 } as React.CSSProperties}>
       <header>
         <nav className="path" aria-label="Steps">
-          <ol>{STEPS.map((x, i) => <li key={x.name}><button type="button" aria-current={i === at ? 'step' : undefined} className={x.done(s) ? 'did' : ''} onClick={() => to(i)}><i>{x.done(s) && <Icon name="check" size={13} />}</i><span>{x.name}</span></button></li>)}</ol>
+          <ol>{STEPS.map((x, i) => <li key={x.name}><button type="button" aria-label={x.name} aria-current={i === at ? 'step' : undefined} className={x.done(s) ? 'did' : ''} onClick={() => to(i)}><i>{x.done(s) && <Icon name="check" size={13} />}</i><span>{x.name}</span></button></li>)}</ol>
           <span className="walker"><Face color={bot?.color ?? '#c6de41'} size={42} /></span>
         </nav>
         <Button look="quiet" onClick={leave}>Do the rest later</Button>

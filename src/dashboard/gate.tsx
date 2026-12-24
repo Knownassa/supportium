@@ -52,7 +52,7 @@ export const Gate = ({ me, code = '', send, done, sample }: GateProps) => {
         {first && !me.kept && <label>Your name<input id="name" value={f.name} onChange={put('name')} autoComplete="name" maxLength={80} required readOnly={read} autoFocus={!read} /></label>}
         {(first || me.byEmail) && <label>Email<input id="email" type="email" value={f.email} onChange={put('email')} autoComplete="username" maxLength={200} required readOnly={read} autoFocus={!read && (!first || me.kept)} /></label>}
         <label>{me.kept ? 'New password' : 'Password'}
-          <span className="secret"><input id="password" type={show ? 'text' : 'password'} value={f.password} onChange={put('password')} autoComplete={first ? 'new-password' : 'current-password'} required minLength={first ? 10 : undefined} readOnly={read} autoFocus={!read && !first && !me.byEmail} />
+          <span className="secret"><input id="password" aria-label={me.kept ? 'New password' : 'Password'} type={show ? 'text' : 'password'} value={f.password} onChange={put('password')} autoComplete={first ? 'new-password' : 'current-password'} required minLength={first ? 10 : undefined} readOnly={read} autoFocus={!read && !first && !me.byEmail} />
             <button type="button" aria-pressed={show} onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button></span>
           {first && <small>At least 10 characters.</small>}</label>
         {first && !code && !read && <label>Setup code<input id="code" value={f.code} onChange={put('code')} autoComplete="off" required /><small>Printed where you started Supportium. It proves that this one is yours.</small></label>}
