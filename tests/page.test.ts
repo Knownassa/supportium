@@ -61,6 +61,8 @@ before(async () => {
       // Newer browsers answer with a promise here.
       Object.assign(w.Element.prototype, { scrollIntoView: () => Promise.resolve(), scrollTo: () => Promise.resolve() });
       w.scrollTo = () => {};
+      // Stands in for GitHub, which the page asks for the number of stars.
+      Object.assign(w, { fetch: async (url: string) => ({ ok: url === 'https://api.github.com/repos/Knownassa/supportium', json: async () => ({ stargazers_count: 1234 }) }) });
       const box = { x: 100, y: 200, left: 100, top: 200, right: 220, bottom: 240, width: 120, height: 40 };
       w.Element.prototype.getBoundingClientRect = () => ({ ...box, toJSON: () => box });
     },
@@ -75,6 +77,12 @@ test('the landing page shares no class names with the shop or the dashboard', ()
   const others = names(['src/dashboard/styles.css', 'src/site/site.css', 'src/site/shop.ts'].map((f) => readFileSync(f, 'utf8')).join('\n'));
   // The face is one drawing, used everywhere.
   assert.deepEqual([...names(readFileSync('src/site/landing.css', 'utf8'))].filter((n) => others.has(n) && n !== 'face' && n !== 'eyes'), []);
+});
+
+test('the top of the landing page links to the code and counts its stars', async () => {
+  const star = d.querySelector<HTMLAnchorElement>('#landing header .l-star')!;
+  assert.equal(star.href, 'https://github.com/Knownassa/supportium');
+  await until('the number of stars', () => text(star.querySelector('b:not([hidden])')) === '1.2K');
 });
 
 test('the landing page has a bot of its own, and it shows people around', async () => {

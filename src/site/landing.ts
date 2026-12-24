@@ -63,7 +63,8 @@ const hero = `
 <header class="nav">
   <a class="brand" href="#">${face(LIME)}Supportium</a>
   <nav aria-label="On this page"><a href="#how">How it works</a><a href="#team">Teams</a><a href="#built">Skills</a><a href="#get">Get it</a></nav>
-  <a class="l-key small" href="#dashboard">Open the dashboard</a>
+  ${REPO ? `<a class="l-star" href="${REPO}" aria-label="Star Supportium on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1-5.4-3-5.4 3 1.1-6.1-4.5-4.3 6.1-.8Z"/></svg><span>GitHub</span><b hidden></b></a>` : ''}
+  <a class="l-key small" href="#dashboard" aria-label="Open the dashboard"><span class="l-long">Open the </span><span class="l-word">dashboard</span></a>
 </header>
 <section class="hero">
   <div class="say">

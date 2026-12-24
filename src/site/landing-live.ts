@@ -3,8 +3,31 @@
 
 import { mountChat, type Chat } from '../widget/chat.ts';
 import { seedGuide } from './guide-data.ts';
-import { team } from './landing.ts';
+import { REPO, team } from './landing.ts';
 import { openTab } from './tab.ts';
+
+const STARS = 'supportium:stars';
+const HOUR = 3_600_000;
+
+/** How many people starred the code. GitHub allows few calls from one address, so the number is kept for an hour. */
+const stars = async (): Promise<number | undefined> => {
+  let kept: { n: number; at: number } | null = null;
+  try {
+    kept = JSON.parse(localStorage.getItem(STARS) ?? 'null');
+  } catch { /* storage may be blocked */ }
+  if (kept && Date.now() - kept.at < HOUR) return kept.n;
+  try {
+    const res = await fetch(REPO.replace('https://github.com/', 'https://api.github.com/repos/'));
+    const n = res.ok ? (await res.json()).stargazers_count : undefined;
+    if (!Number.isInteger(n)) return kept?.n;
+    try {
+      localStorage.setItem(STARS, JSON.stringify({ n, at: Date.now() }));
+    } catch { /* storage may be blocked */ }
+    return n;
+  } catch {
+    return kept?.n;
+  }
+};
 
 export const startLanding = (page: HTMLElement) => {
   const $ = <T extends HTMLElement>(s: string) => page.querySelector<T>(s)!;
@@ -61,6 +84,16 @@ export const startLanding = (page: HTMLElement) => {
       giant.style.setProperty('--ex', `${((x / far) * 3.2 * by).toFixed(2)}px`);
       giant.style.setProperty('--ey', `${((y / far) * 2.4 * by).toFixed(2)}px`);
     }, { passive: true });
+
+  const star = page.querySelector<HTMLElement>('.l-star');
+  if (star)
+    void stars().then((n) => {
+      if (n === undefined) return;
+      const count = star.querySelector('b')!;
+      count.textContent = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+      count.hidden = false;
+      star.setAttribute('aria-label', `Star Supportium on GitHub, ${n} so far`);
+    });
 
   const cast = $$('.cast figure');
   const reply = $('.reply');
