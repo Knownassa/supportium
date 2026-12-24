@@ -7,7 +7,7 @@ import { printSkill } from '../core/skillfile.ts';
 import { MemoryStore } from '../core/store.ts';
 
 /** The version in package.json. A test keeps the two the same. */
-export const VERSION = '1.3';
+export const VERSION = '1.4';
 /** Where the code lives. The page and its bot link to it. */
 export const REPO = 'https://github.com/Knownassa/supportium';
 /** The guide for owners. */
@@ -57,6 +57,7 @@ const questions = [
   ['How does it learn my business?', 'Type your website’s address. It lists your pages, you pick which ones it reads, and it looks at them again once a week. Write articles or add text files for the rest. When it solves something new, it drafts the article and asks you.'],
   ['Do I need an AI key?', 'No. Without one, Supportium quotes your articles, runs your skills and points at things on the page. With one, it understands any wording and solves new problems. You choose the provider and the model, and your key is encrypted before it is stored.'],
   ['Which AI can I use?', 'Claude, OpenAI, OpenRouter, Gemini, Groq, Mistral, DeepSeek, Grok, Together or any other provider with an OpenAI-style address, and models on your own computer with Ollama or LM Studio. Each bot can have its own model, and a backup steps in when one fails. When you run Supportium yourself, your ChatGPT plan, Codex or Claude Code can answer you in the dashboard. Those plans are for one person, so they never answer your visitors.'],
+  ['Can my team answer too?', 'Yes. Add teammates in Settings and send each one their link. They log in with their own email, join a chat with their name and picture, and see nothing but visitors. You can also connect Slack and answer in a ticket’s thread.'],
   ['What does it cost?', `Supportium is free when you run it yourself. You pay for your server, and your AI provider if you connect one. ${HOSTED ? 'The hosted one is paid. ' : ''}A daily limit in the settings keeps the AI bill in check.`],
   ['What can it see on my page?', 'The page’s title, its headings, and the names of buttons, links and fields. It also knows whether a required field is still empty or marked as wrong, but never what someone typed. You can mark any part of a page as private.'],
   ['Can it do things for my visitor?', 'It never presses anything on the page. A skill can call one address of yours, such as an order lookup, and can ask the visitor to confirm first.'],
@@ -154,6 +155,21 @@ const builtIn = `
   </form>
 </section>`;
 
+const handover = `
+<section class="l-live" id="people">
+  <div class="v-say"><h2>When it takes a person, the bot turns into one</h2>
+    <p>A visitor fills in a short ticket. Someone from your team joins, and the chat’s logo becomes their face. The bot steps back until they are done.</p>
+    <dl><div><dt>Everyone has a login</dt><dd>Teammates see visitors and answer them. Your bots and settings stay yours.</dd></div>
+      <div><dt>Or answer from Slack</dt><dd>Each ticket becomes a thread in your channel. A reply there reaches the visitor, with that person’s name.</dd></div></dl></div>
+  <div class="v-chat" data-live>
+    <div class="v-top"><span class="v-face">${face(BLUE)}<i>RA</i></span><p><b data-who>Dak</b><small>Nouka Prints</small></p></div>
+    <div class="v-stub"><b>#12</b><span>Wrong paper on my order</span><em data-state>Waiting</em></div>
+    <p class="me">I ordered glossy by mistake.</p>
+    <p class="v-came" hidden>Rupa joined</p><p class="v-reply" hidden>Hi Mitu, Rupa here. It isn’t printed yet, so I made it matte.</p>
+    <button type="button" class="l-key" data-join>Join as Rupa</button>
+  </div>
+</section>`;
+
 const row = (color: string, name: string, text: string, badge = '') => `<div>${face(color)}<p><b>${name}</b><small>${text}</small></p>${badge && `<em>${badge}</em>`}</div>`;
 const doors = `
 <section class="doors" data-grow>
@@ -190,4 +206,4 @@ const setup = `
 <footer>${face(LIME)}<p>Ask the bot in the corner.<br>It knows this page.</p>
   <nav aria-label="More"><a href="#shop">Example shop</a><a href="#demo">Demo</a><a href="#start">First steps</a><a href="${DOCS}">Docs</a><a href="#get">${HOSTED ? 'Free or hosted' : 'Get it'}</a>${REPO ? `<a href="${REPO}">GitHub</a>` : ''}</nav><small>Supportium ${VERSION}, Apache 2.0</small></footer>`;
 
-export const landing = `${hero}<main>${how}${teams}${skills}${builtIn}${doors}${get}${setup}</main>`.replace(/>\n\s*</g, '><');
+export const landing = `${hero}<main>${how}${teams}${skills}${builtIn}${handover}${doors}${get}${setup}</main>`.replace(/>\n\s*</g, '><');

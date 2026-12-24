@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { faceSvg } from '../core/face.ts';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { faceSvg, initials, inkOn } from '../core/face.ts';
 import { rich, type Inline } from '../core/rich.ts';
-import type { Bot } from '../core/types.ts';
+import type { Bot, Person } from '../core/types.ts';
 import { useDesk } from './client.ts';
 
 const I: Record<string, ReactNode> = {
@@ -25,6 +25,7 @@ const I: Record<string, ReactNode> = {
   record: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" />,
   link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
   send: <path d="M20 4 4 10.5l6 2.5 2.5 6L20 4Z" />,
+  people: <path d="M9 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 9 11ZM3 19.5c.5-3.3 3-5 6-5s5.5 1.7 6 5M15.5 5a3 3 0 0 1 0 5.7M17.5 14.9c2 .6 3.2 2.2 3.5 4.6" />,
   out: <path d="M14 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8M10 12h10M17 8.5l3.5 3.5-3.5 3.5" />,
 };
 export type IconName = keyof typeof I;
@@ -35,6 +36,10 @@ export const Icon = ({ name, size = 20 }: { name: string; size?: number }) => (
 export const Face = ({ color, size = 40 }: { color: string; size?: number }) => (
   // faceSvg only accepts a checked #rrggbb colour, so this markup is fixed.
   <span className="facebox" style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: faceSvg(color) }} />
+);
+/** Someone from the team: their picture, or their first letters. */
+export const Avatar = ({ p, size = 40 }: { p: Pick<Person, 'name' | 'color' | 'photo'>; size?: number }) => (
+  <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38, background: p.color, color: inkOn(p.color) }} aria-hidden="true">{p.photo ? <img src={p.photo} alt="" /> : initials(p.name)}</span>
 );
 /** A group's picture: its bots huddled together. */
 export const Faces = ({ bots, size = 46 }: { bots: Bot[]; size?: number }) => (
@@ -110,15 +115,38 @@ export const Top = ({ title }: { title: string }) => {
   return <div className="top"><Button className="narrow" icon="back" look="quiet" aria-label="Back to your bots" onClick={leave} /><h1>{title}</h1></div>;
 };
 
+/** The highlight in a list slides from the row that was open to the one that is opened now. */
+export const useGlide = <T extends HTMLElement>(now: string | undefined) => {
+  const box = useRef<T>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const place = () => {
+      const row = el.querySelector<HTMLElement>('[aria-current]:not([aria-current=false])');
+      el.style.setProperty('--gy', `${row?.offsetTop ?? 0}px`);
+      el.style.setProperty('--gh', `${row?.offsetHeight ?? 0}px`);
+      // The first time it only appears. After that it moves.
+      requestAnimationFrame(() => el.classList.toggle('glides', !!row));
+    };
+    place();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(place);
+    for (const c of el.children) watch.observe(c);
+    return () => watch.disconnect();
+  });
+  void now;
+  return box;
+};
+
 /** Two presses to delete, so one slip costs nothing. */
-export const Delete = ({ what, run }: { what: string; run: () => void }) => {
+export const Delete = ({ what, word = 'Delete', run }: { what: string; word?: string; run: () => void }) => {
   const [sure, setSure] = useState(false);
   useEffect(() => {
     if (!sure) return;
     const t = setTimeout(() => setSure(false), 4000);
     return () => clearTimeout(t);
   }, [sure]);
-  return <Button look="danger" onClick={() => (sure ? run() : setSure(true))}>{sure ? `Press again to delete` : `Delete ${what}`}</Button>;
+  return <Button look="danger" onClick={() => (sure ? run() : setSure(true))}>{sure ? `Press again to ${word.toLowerCase()}` : `${word} ${what}`.trim()}</Button>;
 };
 
 /** Holds an editable copy, and says whether it differs from what is saved. */

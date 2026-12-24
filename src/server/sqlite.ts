@@ -11,8 +11,10 @@ export class SqliteStore implements Store {
       PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS docs (kind TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (kind, id)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS vault (name TEXT PRIMARY KEY, value TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, expires INTEGER NOT NULL, person TEXT NOT NULL DEFAULT '');
     `);
+    // Before 1.4 only the owner could log in.
+    if (!this.db.prepare('PRAGMA table_info(sessions)').all().some((c) => c.name === 'person')) this.db.exec("ALTER TABLE sessions ADD COLUMN person TEXT NOT NULL DEFAULT ''");
   }
   list<T extends Table>(table: T) {
     return this.db.prepare('SELECT json FROM docs WHERE kind = ?').all(table).map((r) => JSON.parse(String(r.json))) as Tables[T][];

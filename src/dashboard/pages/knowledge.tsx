@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Article } from '../../core/types.ts';
 import { ago, count, useDesk } from '../client.ts';
-import { Button, Delete, Empty, Switch, Text, Top, useDraft } from '../ui.tsx';
+import { Button, Delete, Empty, Switch, Text, Top, useDraft, useGlide } from '../ui.tsx';
 
 const BLANK = { id: 'new', title: '', body: '', url: '', live: true, source: 'written' } as Article;
 const SOURCE = { written: 'Written by you', imported: 'Imported', learned: 'Learned from a chat' };
@@ -80,11 +80,14 @@ export const Knowledge = () => {
   const [q, setQ] = useState('');
   const [link, setLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const list = useGlide<HTMLElement>(id);
+  // The article opens from the row that was pressed.
+  const [from, setFrom] = useState(120);
   const rows = s.articles.filter((a) => `${a.title} ${a.body}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const picked = id === 'new' ? BLANK : s.articles.find((a) => a.id === id);
   return (
-    <div className={`panes two ${picked || id === 'website' ? 'picked' : ''}`}>
-      <section className="list" aria-label="Articles">
+    <div className={`panes two ${picked || id === 'website' ? 'picked' : ''}`} style={{ '--from': `${from}px` } as React.CSSProperties} onClickCapture={(e) => { const row = (e.target as Element).closest('.artrow')?.getBoundingClientRect(); if (row) setFrom(row.top + row.height / 2 - e.currentTarget.getBoundingClientRect().top); }}>
+      <section className="list glide" aria-label="Articles" ref={list}>
         <Top title="Knowledge" />
         <div className="row tools">
           <Button look="main" icon="plus" onClick={() => go('knowledge', 'new')}>Write</Button>

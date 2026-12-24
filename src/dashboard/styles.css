@@ -194,12 +194,53 @@ aside section .btn{margin-top:12px}aside dl{display:grid;gap:12px}aside dt{font-
 @media(max-width:900px){.step.pair{grid-template-columns:minmax(0,1fr);width:min(660px,100%)}.look{display:none}}
 @media(max-width:640px){.start>header{flex-direction:column-reverse;align-items:stretch;gap:0;padding:6px 12px 10px}.start>header>.btn{align-self:flex-end}.path span:not(.walker,.facebox){display:none}.path [aria-current] span{display:block!important;position:absolute;top:42px;left:0;right:0;text-align:center}.path{padding-bottom:26px}.path i{width:26px;height:26px}.path ol::before,.path ol::after{top:11px}.pull{flex-direction:column;align-items:stretch}.foot .main{padding:0 22px}}
 
+/* People: their picture has the bubble's corner, as the bots have. */
+.avatar{display:inline-grid;place-items:center;flex:none;overflow:hidden;border-radius:50% 50% 14% 50%;font-weight:750;line-height:1;letter-spacing:-.02em}.avatar img{display:block;width:100%;height:100%;object-fit:cover}
+.yours .name{justify-content:flex-end;color:var(--mute)}.note.came{display:flex;align-items:center;gap:8px;padding:5px 14px 5px 6px;border-radius:17px;background:var(--soft);color:var(--ink);font-weight:600}.note .avatar{font-size:9.5px!important}
+.stub{display:flex;align-items:center;gap:18px;flex:none;padding:15px 22px;border-radius:20px;background:var(--soft);--cut:92px;-webkit-mask:radial-gradient(circle 10px at var(--cut) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 10px at var(--cut) 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 10px at var(--cut) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 10px at var(--cut) 100%,#0000 98%,#000) bottom/100% 51% no-repeat}
+.stub.waiting{background:light-dark(#ffe3cd,#3f2614)}.stub>b{flex:none;width:52px;font-size:23px;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.stub>span{flex:1;padding-left:20px;border-left:2px dashed var(--edge)}.stub strong{display:block;font-weight:650;line-height:1.35;overflow-wrap:anywhere}.stub i{display:block;font-style:normal;font-size:14px;color:var(--mute);overflow-wrap:anywhere}.stub time{align-self:flex-start;font-size:13px;color:var(--mute);white-space:nowrap}
+.talk>header span.wide{display:contents}
+.under-title{margin-top:-16px!important}.mine{display:flex;align-items:center;gap:20px}.mine .stack{flex:1}.turning{display:inline-grid;perspective:400px}
+.people{display:grid;list-style:none}.people li{display:flex;align-items:center;gap:14px;min-height:66px;padding:9px 0}.people li+li{border-top:1px solid var(--line)}.people li>span:nth-child(2){flex:1}.people b,.people i{display:block;line-height:1.35;overflow-wrap:anywhere}.people b{font-weight:650}.people i{font-size:14px;font-style:normal;color:var(--mute)}.people .btn.danger{align-self:center;margin:0}
+.invite{display:grid;gap:12px;padding:18px;border-radius:20px;background:var(--soft)}.desk .invite pre{margin:0;padding:13px 15px;border-radius:12px;background:#071c21;color:#e2f0b0;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.slackway{display:grid;gap:12px;margin:0;padding-left:20px}.slackway li::marker{font-weight:700}.slackway .btn{min-height:36px;margin-left:8px;padding:0 13px}.slackway code{padding:2px 7px;border-radius:7px;background:light-dark(#fff,#0c2126);font-size:14px}.notice.good{display:flex;gap:10px}.notice.good svg{flex:none;margin-top:2px;color:light-dark(#46590a,var(--lime))}
+@media(max-width:560px){.people li{flex-wrap:wrap}.people li>span:nth-child(2){flex-basis:60%}.mine{flex-direction:column;align-items:flex-start}.stub{gap:12px;padding:13px 16px;--cut:72px}.stub>b{width:42px;font-size:19px}.stub>span{padding-left:14px}}
+
+/* Motion answers what you do: it shows where a thing came from, and where it went. */
+.desk{--go:cubic-bezier(.2,.85,.25,1);--spring:cubic-bezier(.3,1.5,.5,1)}
+.glide{position:relative}.glide>*{position:relative}
+.glide::before{content:"";position:absolute;z-index:0;top:0;left:8px;right:8px;height:var(--gh,0);transform:translateY(var(--gy,0));border-radius:20px;background:light-dark(#fff,#17353c);pointer-events:none}
+.list.glide::before{left:12px;right:12px;border-radius:18px;background:var(--soft)}
+.glide.glides::before{transition:transform .34s var(--go),height .34s var(--go)}
+.glide .line[aria-current],.glide .line[aria-current]:hover,.glide .artrow[aria-current=true]{background:none}
+.line,.artrow{transition:background .16s}.line>.facebox,.line>.faces,.line>.avatar,.line>.sq{transition:transform .3s var(--spring)}.line:hover>.facebox,.line:hover>.faces,.line:hover>.avatar,.line:hover>.sq{transform:scale(1.07) rotate(-3deg)}.line:active>.facebox,.line:active>.faces,.line:active>.avatar{transform:scale(.94)}
+.artrow b{transition:transform .24s var(--go)}.artrow:hover b,.artrow[aria-current=true] b{transform:translateX(3px)}
+.btn,.tabs button,.rfoot button,.facts button,.tiles button,.choice button,.pill,.sendit,.slip,.picked{transition:transform .16s var(--go),background .16s,border-color .16s,color .16s,box-shadow .16s}
+.btn:active:enabled,.tabs button:active,.rfoot button:active,.facts button:active,.tiles button:active:enabled,.choice button:active,.pill:active,.slip:active{transform:scale(.965)}
+.sendit:enabled:hover{transform:rotate(-8deg) scale(1.05)}.sendit:enabled:active{transform:translate(4px,-4px) scale(.92)}
+.rfoot [aria-current] svg{animation:pop .4s var(--spring)}.ticks [aria-checked=true] svg,.members .on svg{animation:pop .34s var(--spring)}.roster strong{animation:pop .4s var(--spring)}
+.switch i{transition:transform .3s var(--spring)}.switch button:active i{width:30px}.switch [aria-checked=true]:active i{transform:translateX(16px)}
+.tabs [aria-selected=true]{animation:soft .24s var(--go)}
+.menu{transform-origin:100% 0;animation:open .24s var(--go)}.picker,.connect,.invite,.pages,.inline,.savebar.on{animation:unfold .3s var(--go)}
+.lines>*{animation:line .3s var(--go) backwards}.list>.artrow{animation:line .3s var(--go) backwards}
+.lines>:nth-child(2),.list>.artrow:nth-of-type(2){animation-delay:25ms}.lines>:nth-child(3),.list>.artrow:nth-of-type(3){animation-delay:50ms}.lines>:nth-child(4),.list>.artrow:nth-of-type(4){animation-delay:75ms}.lines>:nth-child(5),.list>.artrow:nth-of-type(5){animation-delay:100ms}.lines>:nth-child(n+6),.list>.artrow:nth-of-type(n+6){animation-delay:125ms}
+.page,.panes>.list,.talk>header,.compose{animation:soft .26s var(--go)}.page>*{animation:line .36s var(--go) backwards}.page>:nth-child(2){animation-delay:40ms}.page>:nth-child(3){animation-delay:80ms}.page>:nth-child(n+4){animation-delay:120ms}
+.room aside{animation:aside .3s var(--go)}
+.editor{transform-origin:0 var(--from,120px);animation:article .38s var(--go)}.editor .form>*{animation:field .4s var(--go) backwards}.editor .form>:nth-child(1){animation-delay:70ms}.editor .form>:nth-child(2){animation-delay:110ms}.editor .form>:nth-child(3){animation-delay:150ms}.editor .form>:nth-child(n+4){animation-delay:190ms}
+.feed .said,.feed .visitor{transform-origin:0 100%;animation:speak .32s var(--go) backwards}.feed .yours{transform-origin:100% 100%;animation:speak .32s var(--go) backwards}.feed .note{animation:soft .3s var(--go)}.feed .note.came{animation:pop .46s var(--spring)}.feed .stub{animation:tear .5s var(--go)}
+.said.wide{transition:opacity .22s,transform .26s var(--go)}.said.leaving{opacity:0;transform:translateX(-26px) scale(.97);pointer-events:none}
+.turning>*{animation:turn .6s cubic-bezier(.3,1.3,.5,1)}.state{animation:soft .3s var(--go)}
+.intro .facebox{animation:hello .7s var(--spring)}.bars i{transform-origin:0 0;animation:grow .6s var(--go) backwards .12s}
+@keyframes soft{from{opacity:0}}@keyframes line{from{opacity:0;transform:translateY(9px)}}@keyframes pop{from{transform:scale(.6)}}@keyframes open{from{opacity:0;transform:scale(.86) translateY(-8px)}}@keyframes unfold{from{opacity:0;transform:translateY(-10px) scale(.985)}}
+@keyframes aside{from{opacity:0;transform:translateX(26px)}}@keyframes article{from{opacity:0;transform:translateX(-34px) scale(.93,.86)}}@keyframes field{from{opacity:0;transform:translateX(-14px)}}@keyframes speak{from{opacity:0;transform:translateY(10px) scale(.94)}}
+@keyframes tear{from{opacity:0;transform:translateY(-16px) rotate(-1.6deg)}}@keyframes turn{from{transform:rotateY(-180deg) scale(.7)}55%{transform:rotateY(14deg) scale(1.08)}to{transform:none}}@keyframes hello{from{transform:scale(.7) rotate(-9deg)}}@keyframes grow{from{transform:scaleX(0)}}
+
 
 @media(max-width:1199px){.room.open{grid-template-columns:minmax(0,1fr)}.room aside{position:absolute;z-index:12;inset:0 0 0 auto;width:min(400px,100%);background:var(--sheet);box-shadow:-20px 0 60px rgba(3,14,17,.4)}}
 @media(max-width:1080px) and (min-width:820px){.desk{grid-template-columns:292px minmax(0,1fr)}}
 @media(max-width:819px){
  .desk{grid-template-columns:minmax(0,1fr)}.desk>main{grid-area:1/1;margin:0;border-radius:0}.desk:not(.inside)>main:not(.start),.desk.inside>.roster{display:none}
- .btn.narrow{display:inline-flex;margin:0 -4px 0 -6px}.talk .btn.wide{display:none}.desk h1{font-size:25px}.talk>header{padding:8px 10px}
+ .btn.narrow{display:inline-flex;margin:0 -4px 0 -6px}.talk .btn.wide,.talk>header span.wide{display:none}.desk h1{font-size:25px}.talk>header{padding:8px 10px}
  .page{padding-top:18px}.panes{display:block;height:auto;min-height:100%}.panes>*+*{display:none;border:0}.panes>*{overflow:visible}.panes.picked .list{display:none}.panes.picked>*+*{display:block}
  .rowline{flex-wrap:wrap}.rowline>input,.rowline>textarea{flex:1 1 180px}.compose .hint{display:none}.mode button{padding:0 11px}}
 @media(prefers-reduced-motion:reduce){.desk *,.gate *{animation:none!important;transition:none!important}}

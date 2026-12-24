@@ -1,5 +1,30 @@
 # What changed
 
+## 1.4.0, 24 December 2026
+
+### People step in
+
+- **Tickets:** a visitor who wants a person fills in their name, email and what they need. The ticket has a number, and it stays the same when they ask again. You can switch the form off in Settings, and then they wait at once
+- **The logo turns into a person:** when someone from your team joins, the chat shows their name and picture instead of the bot, also on the closed chat button. It turns back when the bot takes over again
+- **Teammates:** add them in Settings and send each one their link. They log in with their own email and password, see visitors, and answer them. Everything else stays with the owner
+- **Answer from Slack:** connect a Slack app of your own, and each ticket becomes a thread in your channel. A reply in the thread reaches the visitor. `!done` marks the ticket as solved, and anything else that starts with `!` stays between you
+- Visitors see when someone is writing to them, and new messages arrive within a few seconds on both sides
+
+### A dashboard that moves
+
+- An article opens out of the row you press, and the highlight slides along the list. Messages, tickets, panels, switches and buttons answer when you use them. All of it is off for people who ask their device for less motion
+
+### Better pages from your website
+
+- Words of links and buttons that stand side by side no longer run together, menus are left out, and a title loses the name of the website at its end. Read a page again under **Knowledge**, **Website** to get the better text
+
+Nothing to do when you update. Until now a visitor could wait for a person without saying who they are. To keep it that way, switch off **Ask for a ticket first** in Settings.
+
+### For developers
+
+- New: `POST /api/chat/:id/ticket`, `GET /api/face/:id`, `POST /api/slack/events`, and under `/api/owner/`: `me`, `team`, `slack`, and `join` and `writing` for a conversation
+- `POST /api/chat/:id/person` now asks for the ticket first, unless that is switched off
+
 ## 1.3.0, 24 December 2026
 
 ### Give it your website

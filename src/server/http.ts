@@ -10,7 +10,7 @@ export const send = (res: ServerResponse, status: number, body: unknown) => {
   res.end(JSON.stringify(body));
 };
 
-export const readBody = async (req: IncomingMessage) => {
+const readRaw = async (req: IncomingMessage) => {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of req) {
@@ -18,8 +18,9 @@ export const readBody = async (req: IncomingMessage) => {
     if (size > 512 * 1024) throw new Error('too big');
     chunks.push(c);
   }
-  return size ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
+  return Buffer.concat(chunks).toString('utf8');
 };
+export const readBody = async (req: IncomingMessage) => JSON.parse((await readRaw(req)) || '{}');
 
 const rate = new Map<string, { n: number; until: number }>();
 /** True once this name has been used more than max times in ms. */
@@ -52,16 +53,19 @@ export const nearby = (req: IncomingMessage) => {
   return /^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/.test(host) && !req.headers['x-forwarded-for'] && !req.headers['x-forwarded-host'] ? `http://${host}` : undefined;
 };
 
+/** The owner, a teammate by their id, or nobody. */
+export type Who = 'owner' | { agent: string } | null;
+
 export interface Door {
   workspace: Workspace;
-  /** Has the owner's session been checked? Only asked for the owner's side. */
-  owner: () => boolean | Promise<boolean>;
+  /** Whose session is this? Only asked for the team's side. */
+  who: () => Who | Promise<Who>;
   /** Handles /api/auth/. Without it, that side does not exist. */
   auth?: (what: string, body: Record<string, unknown>) => unknown;
 }
 
 /** One request to a workspace, from its owner's dashboard or from a visitor's chat. */
-export const serveApi = async (req: IncomingMessage, res: ServerResponse, path: string, { workspace: { app }, owner, auth }: Door) => {
+export const serveApi = async (req: IncomingMessage, res: ServerResponse, path: string, { workspace: { app, slackEvent }, who, auth }: Door) => {
   const inside = path.startsWith('/api/owner') || path.startsWith('/api/auth');
   const elsewhere = !sameSite(req);
   if (elsewhere) {
@@ -77,6 +81,11 @@ export const serveApi = async (req: IncomingMessage, res: ServerResponse, path: 
     }
   }
   if (path === '/api/health') return send(res, 200, { ok: true });
+  if (path === '/api/slack/events' && req.method === 'POST') {
+    // Signed by Slack over these exact bytes, so they are read before anything else is.
+    const r = slackEvent(await readRaw(req).catch(() => ''), req.headers);
+    return send(res, r.status, r.body);
+  }
   // A form on another site cannot send JSON, so this stops forged requests.
   if (req.method !== 'GET' && !/^application\/json/.test(req.headers['content-type'] ?? '')) return send(res, 415, { error: 'Send JSON.' });
   let body: Record<string, unknown> = {};
@@ -89,7 +98,8 @@ export const serveApi = async (req: IncomingMessage, res: ServerResponse, path: 
   }
   if (path.startsWith('/api/auth/')) return auth ? auth(path.slice(10), body ?? {}) : send(res, 404, { error: 'Nothing here.' });
   if (!inside && req.method === 'POST' && limited(`chat:${ip(req)}`, 40, 60_000)) return send(res, 429, { error: 'That is a lot of messages. Wait a minute.' });
-  const r = await app.handle({ method: req.method ?? 'GET', path, body, owner: inside && (await owner()), token: String(req.headers['x-supportium-chat'] ?? ''), home: nearby(req), ...(elsewhere && { origin: req.headers.origin }) });
+  const me = inside ? await who() : null;
+  const r = await app.handle({ method: req.method ?? 'GET', path, body, owner: me === 'owner', ...(me && me !== 'owner' && me), token: String(req.headers['x-supportium-chat'] ?? ''), home: nearby(req), ...(elsewhere && { origin: req.headers.origin }) });
   return send(res, r.status, r.body);
 };
 

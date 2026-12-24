@@ -35,8 +35,8 @@ export const openTab = (fill: (store: Store) => void, model: () => Model | null 
     listModels: async () => ['Large', 'Medium', 'Small'].map((n) => ({ id: `example-${n.toLowerCase()}`, name: `Example ${n}` })),
     plans: { state: async () => ({ chatgpt: example, codex: example, 'claude-code': example }), signIn: async () => '', signOut: async () => {} },
     now: () => clock().toISOString(), log: (m) => console.info(m) });
-  const call = async (method: string, path: string, body?: unknown, token?: string, owner = false) => {
-    const r = await app.handle({ method, path, body, token, owner });
+  const call = async (method: string, path: string, body?: unknown, token?: string, who: boolean | string = false) => {
+    const r = await app.handle({ method, path, body, token, owner: who === true, ...(typeof who === 'string' && { agent: who }) });
     if (r.status >= 400) throw Object.assign(new Error((r.body as { error: string }).error), { status: r.status });
     return structuredClone(r.body) as any;
   };

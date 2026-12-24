@@ -6,6 +6,12 @@ export const inkOn = (hex: string) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? '#071c21' : '#ffffff';
 };
 
+/** The first letters of a name, for someone without a picture. */
+export const initials = (name: string) => {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return (words.length > 1 ? [words[0], words.at(-1)!] : words).map((w) => [...w][0]).join('').toUpperCase() || '?';
+};
+
 const safe = (color: string) => (/^#[0-9a-f]{6}$/i.test(color) ? color : '#c6de41');
 
 export const faceSvg = (color: string) => {

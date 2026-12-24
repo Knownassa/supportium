@@ -4,6 +4,7 @@ import { ask } from '../ask.ts';
 import { DOCS, useDesk } from '../client.ts';
 import { Button, Choice, Field, Text, Top, useDraft } from '../ui.tsx';
 import { ModelsPart } from './models.tsx';
+import { AsksPart, MePart, SlackPart, TeamPart } from './team.tsx';
 
 const Account = () => {
   const { act } = useDesk();
@@ -29,7 +30,23 @@ const Account = () => {
   );
 };
 
-export const Setup = () => {
+/** All that a teammate can change: themselves, and how the dashboard looks. */
+const Mine = () => {
+  const { base, signOut, look, setLook, account } = useDesk();
+  return (
+    <div className="page setup">
+      <div className="head"><Top title="You" /></div>
+      <MePart />
+      <section className="form"><h2>This dashboard</h2><Choice label="Look" hint="Only on this device." value={look} set={setLook} options={[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Match my device']]} /></section>
+      {signOut && base === location.origin && <Account />}
+      {account}
+      {signOut && <div className="row"><Button icon="out" onClick={signOut}>Log out</Button></div>}
+    </div>
+  );
+};
+export const Setup = () => (useDesk().state.me.role === 'owner' ? <Everything /> : <Mine />);
+
+const Everything = () => {
   const { state, call, act, base, signOut, account, look, setLook } = useDesk();
   // Models save themselves. Changing one must not throw away what is half written here.
   const { models: _, ...saved } = state.settings;
@@ -55,13 +72,17 @@ export const Setup = () => {
         <Choice label="Look" hint="Only on this device." value={look} set={setLook} options={[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Match my device']]} />
       </section>
       <ModelsPart limit={<Field label="Most AI replies in a day" hint="After this, bots go on without the model until midnight UTC, so a busy day cannot run up your bill. Your own subscription is not counted.">{(id) => <input id={id} type="number" min={0} className="short" value={d.dailyLimit} onChange={(e) => set('dailyLimit')(Number(e.target.value))} />}</Field>} />
+      <MePart />
+      <TeamPart />
       <section className="form">
         <h2>When someone waits for you</h2>
+        <AsksPart on={d.asks !== false} set={set('asks')} />
         {demo ? <p className="notice">On your own server, Supportium can tell you in Slack, Discord or anywhere that takes a webhook, the moment a visitor asks for a person.</p> : <>
-          <Text label="Webhook address" type="password" hint={state.settings.notify?.on ? 'An address is saved. Leave this empty to keep it.' : 'Make an incoming webhook in Slack or Discord and paste its address. It is kept encrypted, and gets the visitor’s question.'} value={notifyAddress} set={setAddress} placeholder="https://" />
+          <Text label="Webhook address" type="password" hint={state.settings.notify?.on ? 'An address is saved. Leave this empty to keep it.' : 'For a short notice in Slack, Discord or elsewhere: make an incoming webhook there and paste its address. It is kept encrypted, and gets the visitor’s question.'} value={notifyAddress} set={setAddress} placeholder="https://" />
           {state.settings.notify?.on && <div className="row"><Button disabled={dirty || !!busy} onClick={() => run('notice', () => act(() => call('POST', 'settings/notice'), 'Sent. Look for it there'))}>{busy === 'notice' ? 'Sending' : 'Send a test'}</Button><Button look="quiet" onClick={() => set('notify')({ on: false, link: '' })} disabled={!d.notify?.on}>{d.notify?.on ? 'Stop the notices' : 'Save to stop them'}</Button></div>}
         </>}
       </section>
+      <SlackPart />
       <section className="form">
         <h2>Old chats</h2>
         <Choice label="Delete a chat" hint="Counted from its last message. A visitor who is waiting is never deleted, and your articles stay." value={String(d.keepDays ?? 0)} set={(v) => set('keepDays')(Number(v))} options={[['0', 'Never'], ['30', 'After 30 days'], ['90', 'After 90 days'], ['365', 'After a year']]} />

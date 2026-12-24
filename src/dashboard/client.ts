@@ -1,10 +1,14 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import type { Article, Bot, Group, Settings, Skill, Suggestion, Basis, Conversation } from '../core/types.ts';
+import type { Article, Bot, Group, Person, Settings, Skill, Suggestion, Basis, Conversation } from '../core/types.ts';
 import type { OwnKey } from '../core/own.ts';
 import type { Transport } from '../widget/chat.ts';
 
 export interface Row {
   id: string; visitor: string; status: Conversation['status']; botId: string; door: string; page: string; updatedAt: string; last: string; lastFrom: string;
+  /** The number of their ticket. 0 when there is none. */
+  ticket: number;
+  /** Who is in charge, or was last. */
+  personId: string;
 }
 export interface State {
   settings: Settings;
@@ -21,6 +25,12 @@ export interface State {
   /** What went wrong last with a connection, by its id. */
   trouble: Record<string, string>;
   serverKeys: ('anthropic' | 'openai')[];
+  /** Whoever is logged in. */
+  me: Person;
+  /** Everyone who can answer visitors. */
+  people: Person[];
+  /** Tickets can go to Slack from here. */
+  slack: boolean;
   /** The owner's own subscription can be used here. */
   plans: boolean;
   /** The owner has asked a bot something already. */
@@ -53,6 +63,8 @@ export interface Desk {
   /** Address of this install, for the script tag. Empty in the demo. */
   base: string;
   signOut?: () => void;
+  /** The address a teammate opens with their code. */
+  joinAt: (code: string) => string;
   /** Something the host wants the owner to see first. */
   notice?: ReactNode;
   /** The host's own part at the end of Settings. */

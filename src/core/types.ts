@@ -147,10 +147,42 @@ export interface GuideCard {
   skillId?: Id;
 }
 
+/** Someone who can talk to visitors: the owner, a teammate with a login, or a colleague who answers from Slack. */
+export interface Person {
+  id: Id;
+  /** What visitors see. */
+  name: string;
+  role: 'owner' | 'agent' | 'slack';
+  color: string;
+  /** A small picture as a data: address. Empty shows the first letters of the name. */
+  photo: string;
+  /** What a teammate logs in with. Visitors never see it. */
+  email?: string;
+  /** Their id in Slack. */
+  slack?: string;
+  /** Has a link, and has not used it yet. */
+  invited?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** What a visitor fills in to reach a person. */
+export interface Ticket {
+  number: number;
+  about: string;
+  name: string;
+  email: string;
+  at: string;
+}
+
 export interface Message {
   id: Id;
   from: 'visitor' | 'bot' | 'person' | 'note';
   botId?: Id;
+  /** Who wrote it, or who a note is about. */
+  personId?: Id;
+  /** The bot asks the visitor to fill in a ticket here. */
+  ticket?: 'asking' | 'sent';
   text: string;
   at: string;
   basis?: Basis;
@@ -179,6 +211,12 @@ export interface Conversation {
   status: 'bot' | 'waiting' | 'person' | 'solved';
   page: string;
   messages: Message[];
+  /** Made when the visitor asks for a person. It stays the same when they ask again. */
+  ticket?: Ticket;
+  /** Who is, or was last, in charge of this chat. */
+  personId?: Id;
+  /** Where this ticket stands in Slack. */
+  slack?: { channel: string; ts: string };
   /** Two sentences from the bot for the person who takes over. */
   brief?: string;
   /** The owner's own chat with a bot. Kept out of visitors, reports and drafts. */
@@ -225,6 +263,12 @@ export interface Settings {
   own?: Partial<Record<OwnKey, boolean>>;
   /** Tell the owner in Slack, Discord or elsewhere when a visitor waits. The address itself is kept encrypted. */
   notify?: { on: boolean; link: string };
+  /** Visitors fill in a ticket before a person joins. When it is off, they wait at once. */
+  asks?: boolean;
+  /** The number of the newest ticket. */
+  tickets?: number;
+  /** Tickets go to this Slack channel, and replies there go to the visitor. The keys are kept encrypted. */
+  slack?: { channel: string; name: string; team: string };
   /** Delete a chat this many days after its last message. 0 keeps every chat. */
   keepDays?: number;
   /** Where the owner is in the first steps. A Supportium from before 1.2 has none, and is not asked. */
@@ -264,5 +308,6 @@ export interface Tables {
   conversations: Conversation;
   suggestions: Suggestion;
   settings: Settings;
+  people: Person;
 }
 export type Table = keyof Tables;

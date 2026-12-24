@@ -1,6 +1,7 @@
 import type { Door, VisitorConversation, VisitorMessage } from '../core/api.ts';
+import type { FaceOf } from '../core/live.ts';
 import type { Pin } from '../core/types.ts';
-import { faceSvg, inkOn } from '../core/face.ts';
+import { faceSvg, initials, inkOn } from '../core/face.ts';
 import { h, ICONS, richText, svg } from './dom.ts';
 import { Guide, type GuideState } from './guide.ts';
 import { nameable, readPage } from './page.ts';
@@ -81,8 +82,28 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   dark.addEventListener('change', paint);
 
   const pic = (id: string | undefined, gone = false) => svg(faceSvg(bot(id).color), gone ? 'pic gone' : 'pic');
+  // Someone from the team: their picture, or their first letters until it is here.
+  const photos = new Map<string, Promise<string>>();
+  const human = (f: FaceOf | undefined, cls = 'pic') => {
+    if (!f) return svg(ICONS.person, `${cls} human`);
+    const el = h('span', { class: `${cls} human`, 'aria-hidden': 'true' }, initials(f.name));
+    el.style.background = f.color;
+    el.style.color = inkOn(f.color);
+    if (f.photo) {
+      const key = `${f.id}:${f.photo}`;
+      if (!photos.has(key)) photos.set(key, transport.get(`/api/face/${f.id}`).then((r) => String(r.photo ?? ''), () => ''));
+      void photos.get(key)!.then((src) => {
+        if (!src.startsWith('data:image/')) return;
+        const img = h('img', { src, alt: '' });
+        // A website may not allow the picture. The letters stay then.
+        img.addEventListener('load', () => el.replaceChildren(img));
+      });
+    }
+    return el;
+  };
+  const known = (id?: string | null) => talk?.people?.find((x) => x.id === id);
   const dot = h('span', { class: 'dot', hidden: true });
-  const launch = h('button', { class: 'launch', type: 'button', 'aria-label': w.open, onclick: () => show(true) }, svg(faceSvg(lead.color)), dot);
+  const launch = h('button', { class: 'launch', type: 'button', 'aria-label': w.open, onclick: () => show(true) }, svg(faceSvg(lead.color), 'is'), dot);
   const log = h('div', { class: 'log', role: 'log', 'aria-live': 'polite' });
   const status = h('span', {}, w.online);
   const box = h('textarea', { rows: '1', placeholder: w.type, 'aria-label': w.type, maxlength: '2000' });
@@ -90,12 +111,17 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   const held = h('div', { class: 'held', hidden: true });
   const bar = h('form', { class: 'bar', onsubmit: (e: Event) => { e.preventDefault(); void send(box.value); } },
     door.guide && h('button', { class: 'tool', type: 'button', title: w.point, 'aria-label': w.point, onclick: () => aim() }, svg(ICONS.point)), box, go);
+  const head = h('div', { class: 'headpic' }, svg(faceSvg(lead.color), 'pic'));
+  const title = h('b', {}, door.name);
+  const reach = h('button', { class: 'tool', type: 'button', title: w.person, 'aria-label': w.person, hidden: true, onclick: () => void call('person', {}) }, svg(ICONS.person));
+  const stub = h('div', { class: 'stub', hidden: true });
   const panel = h('section', { class: 'panel', role: 'dialog', 'aria-label': door.name, hidden: true },
-    h('header', { class: 'top' }, svg(faceSvg(lead.color), 'pic'),
-      h('div', { class: 'who' }, h('b', {}, door.name), status),
+    h('header', { class: 'top' }, head,
+      h('div', { class: 'who' }, title, status),
+      reach,
       h('button', { class: 'tool', type: 'button', title: w.fresh, 'aria-label': w.fresh, onclick: () => fresh() }, svg(ICONS.fresh)),
       h('button', { class: 'tool', type: 'button', title: w.close, 'aria-label': w.close, onclick: () => show(false) }, svg(ICONS.close))),
-    h('div', { class: 'sheet' }, log, held, bar),
+    h('div', { class: 'sheet' }, stub, log, held, bar),
     h('div', { class: 'foot' }, `${w.by} `, h('b', {}, 'Supportium')));
   wrap.append(panel, launch);
   root.append(wrap);
@@ -206,16 +232,20 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   // ------------------------------------------------------------- talking
   const accept = (c: VisitorConversation, live: boolean) => {
     const before = shown;
+    const same = !live && !problem && JSON.stringify(c) === JSON.stringify(talk);
     talk = c;
     problem = '';
-    draw();
-    onChange?.(c);
+    // Looking again must not disturb someone who is typing in a form.
+    if (!same) {
+      draw();
+      onChange?.(c);
+    }
     const added = c.messages.slice(before).filter((m) => m.from === 'bot' || m.from === 'person');
     if (!open && added.length && !guide.running) dot.hidden = false;
     const m = added.findLast((x) => x.guide);
     if (live && m?.guide?.start && open) setTimeout(() => open && !gone && showGuide(m), 1100);
     clearTimeout(poll);
-    if (c.status === 'waiting' || c.status === 'person') poll = window.setTimeout(refresh, open ? 3000 : 12000);
+    if (c.status === 'waiting' || c.status === 'person') poll = window.setTimeout(refresh, open ? 2500 : 10000);
   };
   const refresh = async () => {
     if (gone || !saved) return;
@@ -333,6 +363,25 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     root.append(cover);
   };
 
+  // ------------------------------------------------------------- who is here
+  let facing = '';
+  /** The logo turns into the person who joined, and back into the bot when they leave. */
+  const turnHead = () => {
+    const f = talk?.status === 'person' ? known(talk.person) : undefined;
+    const key = f ? `${f.id}:${f.photo}:${f.name}` : '';
+    title.textContent = f?.name ?? door.name;
+    if (key === facing) return;
+    facing = key;
+    head.replaceChildren(f ? human(f) : svg(faceSvg(lead.color), 'pic'));
+    launch.querySelector('.is')!.replaceWith(f ? human(f, 'is') : svg(faceSvg(lead.color), 'is'));
+    launch.setAttribute('aria-label', f ? `${w.open}: ${f.name}` : w.open);
+    for (const el of [head, launch.querySelector<HTMLElement>('.is')!]) {
+      el.classList.remove('turn');
+      void el.offsetWidth;
+      el.classList.add('turn');
+    }
+  };
+
   // ------------------------------------------------------------- drawing
   const show = (want: boolean) => {
     if (open === want) return;
@@ -348,6 +397,38 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       if (matchMedia('(hover: hover)').matches) box.focus();
       if (talk?.status === 'waiting' || talk?.status === 'person') void refresh();
     } else if (!guide.running) launch.focus({ preventScroll: true });
+  };
+
+  /** The ticket a visitor fills in to reach a person. */
+  const ticketFor = (m: VisitorMessage) => {
+    const err = h('span', { class: 'err', role: 'alert' });
+    const asked = talk?.messages.slice(0, talk.messages.findIndex((x) => x.id === m.id)).findLast((x) => x.from === 'visitor')?.text ?? '';
+    const kept = forms.get(m.id) ?? { about: asked.replace(/\*\*/g, '').slice(0, 300) };
+    forms.set(m.id, kept);
+    const row = (name: string, label: string, el: HTMLInputElement | HTMLTextAreaElement) => {
+      el.name = name;
+      el.value = kept[name] ?? '';
+      el.addEventListener('input', () => forms.set(m.id, { ...forms.get(m.id), [name]: el.value }));
+      return h('label', {}, label, el);
+    };
+    return h('form', { class: 'ask ticket', novalidate: true, onsubmit: (e: Event) => {
+      e.preventDefault();
+      const v = forms.get(m.id)!;
+      const f = e.target as HTMLFormElement;
+      const wrong = (['name', 'email', 'about'] as const).find((k) => !v[k]?.trim() || (k === 'email' && !/^\S+@\S+\.\S+$/.test(v[k].trim())));
+      if (wrong) {
+        err.textContent = wrong === 'email' && v.email?.trim() ? w.badEmail : `${{ name: w.name, email: w.email, about: w.need }[wrong]}: ${w.required}`;
+        (f.elements.namedItem(wrong) as HTMLElement).focus();
+        return;
+      }
+      void call('ticket', v);
+    } },
+      h('b', { class: 'tname' }, w.ticket),
+      row('name', w.name, h('input', { type: 'text', autocomplete: 'name', maxlength: '60' })),
+      row('email', w.email, h('input', { type: 'email', autocomplete: 'email', maxlength: '200' })),
+      row('about', w.need, h('textarea', { maxlength: '1000' })),
+      err,
+      h('button', { class: 'chip main', type: 'submit' }, w.makeTicket));
   };
 
   const formFor = (m: VisitorMessage) => {
@@ -387,9 +468,9 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       out.push(h('button', { class: 'chip', type: 'button', onclick: () => void call('confirm', { messageId: m.id, yes: false }) }, w.no));
     }
     if (!last || sending) return out;
-    const asking = m.form && !m.form.sent ? true : m.confirm?.state === 'asking';
+    const asking = (m.form && !m.form.sent) || m.ticket === 'asking' || m.confirm?.state === 'asking';
     const talking = talk?.status === 'bot' || talk?.status === 'solved';
-    if (m.unsure || m.helped === false) {
+    if ((m.unsure && !m.ticket) || m.helped === false) {
       if (talking) out.push(h('button', { class: 'chip main', type: 'button', onclick: () => void call('person', {}) }, w.person));
     } else if (m.helped === undefined && !asking && talking && talk!.messages.some((x) => x.from === 'visitor')) {
       out.push(h('button', { class: 'chip', type: 'button', onclick: () => void call('helped', { messageId: m.id, helped: true }) }, w.solved));
@@ -399,6 +480,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   };
 
   const draw = () => {
+    turnHead();
     if (!open) {
       shown = talk?.messages.length ?? 0;
       return;
@@ -409,30 +491,37 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     const lastBot = all.findLastIndex((m) => m.from !== 'note');
     all.forEach((m, i) => {
       const isNew = i >= shown ? ' new' : '';
-      if (m.from === 'note') return void rows.push(h('div', { class: `line${isNew}` }, m.text));
+      if (m.from === 'note') return void rows.push(h('div', { class: `line${m.personId ? ' came' : ''}${isNew}` }, m.personId && known(m.personId) && human(known(m.personId)), m.text));
       const mine = m.from === 'visitor';
       const next = all[i + 1];
       rows.push(
         h('div', { class: `m${mine ? ' mine' : ''}${m.from === 'person' ? ' human' : ''}${isNew}` },
           m.from === 'bot' && pic(m.botId, next?.from === 'bot' && next.botId === m.botId),
-          m.from === 'person' && svg(ICONS.person, 'pic'),
-          h('div', { class: 'b' }, m.pin && h('span', { class: 'pin' }, svg(ICONS.point), m.pin.label), richText(m.text))),
+          m.from === 'person' && human(known(m.personId), next?.from === 'person' && next.personId === m.personId ? 'pic gone' : 'pic'),
+          h('div', { class: 'b' }, m.from === 'person' && known(m.personId) && !(all[i - 1]?.from === 'person' && all[i - 1].personId === m.personId) && h('small', {}, known(m.personId)!.name), m.pin && h('span', { class: 'pin' }, svg(ICONS.point), m.pin.label), richText(m.text))),
       );
       if (m.from !== 'bot') return;
       const more = extras(m, i === lastBot);
       if (more.length) rows.push(h('div', { class: `after${isNew}` }, ...more));
       if (m.form && !m.form.sent) rows.push(formFor(m));
+      if (m.ticket === 'asking') rows.push(ticketFor(m));
       if (m.helped === true && i === lastBot) rows.push(h('div', { class: 'line' }, w.glad));
       if (m.helped === false && i === lastBot) rows.push(h('div', { class: 'line' }, w.sorry));
     });
-    if (sending) rows.push(h('div', { class: 'think' }, pic(talk?.botId), w.thinking(bot(talk?.botId).name)));
+    // A person has nothing to look up, so nobody seems to be thinking.
+    if (sending && talk?.status !== 'person') rows.push(h('div', { class: 'think' }, pic(talk?.botId), w.thinking(bot(talk?.botId).name)));
+    const here = talk?.status === 'person' ? known(talk.person) : undefined;
+    if (talk?.writing && here) rows.push(h('div', { class: 'think' }, human(here), w.writing(here.name), h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'))));
     if (problem) rows.push(h('div', { class: 'err', role: 'alert' }, problem));
     if (!all.length && door.quickReplies.length)
       rows.push(h('div', { class: 'quick' }, ...door.quickReplies.map((q) => h('button', { class: 'chip', type: 'button', onclick: () => void send(q) }, q))));
     log.replaceChildren(...rows);
     if (near || all.length !== shown || sending) log.scrollTop = log.scrollHeight;
     shown = all.length;
-    status.textContent = talk?.status === 'person' ? w.withPerson : talk?.status === 'waiting' ? w.waiting : door.company && door.company !== door.name ? door.company : w.online;
+    reach.hidden = !talk?.messages.length || sending || talk.status === 'person' || talk.status === 'waiting' || talk.messages.some((m) => m.ticket === 'asking');
+    stub.hidden = !talk?.ticket || talk.status === 'bot';
+    if (talk?.ticket) stub.replaceChildren(h('b', {}, `#${talk.ticket.number}`), h('span', {}, talk.ticket.about || w.ticket), h('i', { class: talk.status }, talk.status === 'person' ? (here ? w.withWho(here.name) : w.withPerson) : talk.status === 'solved' ? w.isSolved : w.waitingShort));
+    status.textContent = talk?.status === 'person' ? (here ? door.company || w.online : w.withPerson) : talk?.status === 'waiting' ? w.waiting : door.company && door.company !== door.name ? door.company : w.online;
     held.hidden = !pin;
     if (pin) held.replaceChildren(svg(ICONS.point), h('b', {}, pin.label), ...(door.explain ? [h('button', { class: 'chip', type: 'button', onclick: () => void send(w.whatIs) }, w.whatIs)] : []), h('button', { class: 'tool', type: 'button', 'aria-label': w.close, onclick: () => { pin = null; draw(); } }, svg(ICONS.close)));
     go.disabled = !box.value.trim() || sending;

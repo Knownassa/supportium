@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
-import { forgive, https, ip, limited, send, serveApi, servePage } from './http.ts';
+import { forgive, https, ip, limited, send, serveApi, servePage, type Who } from './http.ts';
+import { openTeam } from './team.ts';
 import { checkPassword, hashPassword, sha } from './vault.ts';
 import { openWorkspace } from './workspace.ts';
 
@@ -10,39 +11,48 @@ const port = Number(env.PORT || 4100);
 const dist = resolve(import.meta.dirname, '../../dist');
 const DAY = 864e5;
 
-const workspace = openWorkspace(resolve(env.DATA_DIR || 'data'), { keys: { anthropic: env.ANTHROPIC_API_KEY, openai: env.OPENAI_API_KEY }, plans: true });
+let team!: ReturnType<typeof openTeam>;
+const workspace = openWorkspace(resolve(env.DATA_DIR || 'data'), { keys: { anthropic: env.ANTHROPIC_API_KEY, openai: env.OPENAI_API_KEY }, plans: true, team: (s) => (team = openTeam(s, (email) => (!owner().email ? 'Add your own email under Your account first, so that everyone can log in with theirs.' : email.toLowerCase() === owner().email.toLowerCase() ? 'That is your own email.' : ''))).host });
 const { store, chatgpt } = workspace;
 
 // Whoever opens a fresh install first would own it, so the first sign-in needs the code printed here.
 const setupCode = randomBytes(6).toString('hex');
 
 const cookie = (req: IncomingMessage) => /(?:^|;\s*)supportium=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
-const signedIn = (req: IncomingMessage) => {
+const signedIn = (req: IncomingMessage): Who => {
   const c = cookie(req);
-  if (!c) return false;
-  const r = store.db.prepare('SELECT expires FROM sessions WHERE hash = ?').get(sha(c));
-  return !!r && Number(r.expires) > Date.now();
+  if (!c) return null;
+  const r = store.db.prepare('SELECT expires, person FROM sessions WHERE hash = ?').get(sha(c));
+  if (!r || Number(r.expires) <= Date.now()) return null;
+  return r.person ? { agent: String(r.person) } : 'owner';
 };
-const signIn = (req: IncomingMessage, res: ServerResponse) => {
+/** person is empty for the owner. */
+const signIn = (req: IncomingMessage, res: ServerResponse, person = '') => {
   // Only wrong tries count toward the limit.
   forgive(`auth:${ip(req)}`);
   const token = randomBytes(32).toString('base64url');
   store.db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now());
-  store.db.prepare('INSERT INTO sessions (hash, expires) VALUES (?, ?)').run(sha(token), Date.now() + 30 * DAY);
+  store.db.prepare('INSERT INTO sessions (hash, expires, person) VALUES (?, ?, ?)').run(sha(token), Date.now() + 30 * DAY, person);
   res.setHeader('set-cookie', `supportium=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 86400}${https(req) ? '; Secure' : ''}`);
 };
 
 const SHORT = 'Use at least 10 characters for the password.';
 /** The one owner of this Supportium. */
 const owner = (): { name: string; email: string } => ({ name: '', email: '', ...JSON.parse(store.secret('account') || '{}') });
+const agents = () => store.list('people').filter((p) => p.role === 'agent');
+const agent = (email: string) => agents().find((p) => p.email?.toLowerCase() === email.toLowerCase());
+// Checked when an email is not known, so that the time it takes gives nothing away.
+const NOBODY = hashPassword(randomBytes(12).toString('hex'));
 
 const auth = async (req: IncomingMessage, res: ServerResponse, what: string, body: Record<string, unknown>) => {
   const saved = store.secret('password');
   const account = owner();
   if (what === 'me') {
-    const inside = signedIn(req);
+    const me = signedIn(req);
+    const mate = me && me !== 'owner' ? store.get('people', me.agent) : undefined;
+    const inside = me === 'owner' || !!mate;
     // An owner from before 1.2 has no email yet, so the login page asks for the password alone.
-    return send(res, 200, { ready: !!saved, signedIn: inside, kept: !saved && !!store.list('bots').length, byEmail: !!account.email, ...(inside && account) });
+    return send(res, 200, { ready: !!saved, signedIn: inside, kept: !saved && !!store.list('bots').length, byEmail: !!account.email || !!agents().length, ...(inside && (mate ? { name: mate.name, email: mate.email } : account)) });
   }
   if (req.method !== 'POST') return send(res, 405, { error: 'Not possible.' });
   if (what === 'logout') {
@@ -62,25 +72,65 @@ const auth = async (req: IncomingMessage, res: ServerResponse, what: string, bod
     if (password.length < 10) return send(res, 400, { error: SHORT });
     store.setSecret('password', hashPassword(password));
     store.setSecret('account', JSON.stringify({ name: next.name || account.name, email: next.email }));
+    workspace.app.nameOwner(next.name || account.name);
     // After a password reset the bots are still here, so nothing is added.
     if (!store.list('bots').length) workspace.begin({ example: !!body.example, company: String(body.company ?? '') });
     signIn(req, res);
     return send(res, 200, {});
   }
+  if (what === 'invite') {
+    const p = team.invited(body.code);
+    return p ? send(res, 200, { name: p.name, email: p.email, company: workspace.app.settings().company }) : send(res, 404, { error: 'This link does not work any more. Ask for a new one.' });
+  }
+  if (what === 'join') {
+    const p = team.invited(body.code);
+    if (!p) return send(res, 404, { error: 'This link does not work any more. Ask for a new one.' });
+    if (password.length < 10) return send(res, 400, { error: SHORT });
+    team.setPassword(p.id, password);
+    workspace.app.arrived(p.id, next.name);
+    signIn(req, res, p.id);
+    return send(res, 200, {});
+  }
+  const me = what === 'account' ? signedIn(req) : null;
+  if (me && me !== 'owner') {
+    const p = store.get('people', me.agent);
+    const own = store.secret(`password:${me.agent}`);
+    if (!p || !own) return send(res, 401, { error: 'Log in first.' });
+    if (!checkPassword(String(body.now ?? ''), own)) return send(res, 403, { error: 'Your current password is not right.' });
+    if (bad) return send(res, 400, { error: bad });
+    if (password && password.length < 10) return send(res, 400, { error: SHORT });
+    const other = agent(next.email);
+    if ((other && other.id !== p.id) || account.email.toLowerCase() === next.email.toLowerCase()) return send(res, 409, { error: 'Someone here has that email already.' });
+    store.put('people', { ...p, email: next.email, updatedAt: new Date().toISOString() });
+    if (password) {
+      team.setPassword(p.id, password);
+      signIn(req, res, p.id);
+    }
+    return send(res, 200, next);
+  }
   if (what === 'account') {
-    if (!signedIn(req)) return send(res, 401, { error: 'Log in first.' });
+    if (!me) return send(res, 401, { error: 'Log in first.' });
     if (!saved || !checkPassword(String(body.now ?? ''), saved)) return send(res, 403, { error: 'Your current password is not right.' });
     if (bad) return send(res, 400, { error: bad });
     if (password && password.length < 10) return send(res, 400, { error: SHORT });
+    if (agent(next.email)) return send(res, 409, { error: 'Someone here has that email already.' });
     store.setSecret('account', JSON.stringify(next));
+    workspace.app.nameOwner(next.name);
     if (!password) return send(res, 200, next);
     store.setSecret('password', hashPassword(password));
     // Every other device has to sign in again.
-    store.db.exec('DELETE FROM sessions');
+    store.db.exec("DELETE FROM sessions WHERE person = ''");
     signIn(req, res);
     return send(res, 200, next);
   }
   if (what === 'login') {
+    if (agents().length && next.email.toLowerCase() !== account.email.toLowerCase()) {
+      const p = agent(next.email);
+      const own = p && store.secret(`password:${p.id}`);
+      if (!checkPassword(password, own || NOBODY) || !p || !own) return send(res, 401, { error: 'That email and password do not match.' });
+      signIn(req, res, p.id);
+      return send(res, 200, {});
+    }
     // The password is checked either way, so the time it takes does not tell whether the email was right.
     const right = !!saved && checkPassword(password, saved);
     if (!right || (account.email && account.email.toLowerCase() !== next.email.toLowerCase())) return send(res, 401, { error: account.email ? 'That email and password do not match.' : 'That password is not right.' });
@@ -112,7 +162,7 @@ export const server = createServer((req, res) => {
       return;
     }
     if (path.startsWith('/api/')) {
-      serveApi(req, res, path, { workspace, owner: () => signedIn(req), auth: (what, body) => auth(req, res, what, body) }).catch((e) => {
+      serveApi(req, res, path, { workspace, who: () => signedIn(req), auth: (what, body) => auth(req, res, what, body) }).catch((e) => {
         console.error(e);
         if (!res.headersSent) send(res, 500, { error: 'Something went wrong here.' });
       });
@@ -122,6 +172,8 @@ export const server = createServer((req, res) => {
   }
 });
 
+// An install from before 1.4 knows its owner's name already.
+if (owner().name) workspace.app.nameOwner(owner().name);
 server.listen(port, () => {
   const at = `http://localhost:${port}`;
   console.log(store.secret('password') ? `Supportium is running at ${at}` : `Supportium is running. Sign up here:\n\n  ${at}/?setup=${setupCode}\n`);

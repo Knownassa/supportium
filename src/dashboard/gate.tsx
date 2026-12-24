@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button, Face } from './ui.tsx';
 
 export interface Me {
@@ -10,6 +10,31 @@ export interface Me {
   /** The owner logs in with an email. Without one, the password alone is enough. */
   byEmail: boolean;
 }
+/** A teammate opens the link the owner sent them, and picks a password. */
+export const Join = ({ code, send, done }: { code: string; send: (what: 'invite' | 'join', body: Record<string, string>) => Promise<any>; done: () => void }) => {
+  const [who, setWho] = useState<{ name: string; email: string; company: string } | null>(null);
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [bad, setBad] = useState('');
+  useEffect(() => { let off = false; send('invite', { code }).then((r) => { if (!off) { setWho(r); setName(r.name); } }, (e) => !off && setBad((e as Error).message)); return () => { off = true; }; }, [code]);
+  const submit = (e: FormEvent) => { e.preventDefault(); setBad(''); send('join', { code, name, password }).then(done, (x) => setBad((x as Error).message)); };
+  return (
+    <div className="gate">
+      <div className="hello"><Face color="#3fb6c9" size={210} /><p>{who ? `Hi ${who.name.split(' ')[0]}! When I get stuck, I will call you.` : 'One moment.'}</p></div>
+      <form onSubmit={submit}>
+        <div><h1>{who ? `Join ${who.company || 'the team'}` : bad ? 'This link is used up' : 'Opening your link'}</h1>{who && <p>You will answer visitors who ask for a person. They see your name.</p>}</div>
+        {who && <>
+          <label>Your name<input id="name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={40} required /></label>
+          <label>Email<input id="email" type="email" value={who.email} autoComplete="username" readOnly /></label>
+          <label>Password<input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={10} required /><small>At least 10 characters.</small></label>
+        </>}
+        {bad && <p className="bad" role="alert">{bad}</p>}
+        {who ? <Button look="main" type="submit">Join</Button> : bad && <Button onClick={done}>Go to the login</Button>}
+      </form>
+    </div>
+  );
+};
+
 interface GateProps {
   me: Me;
   /** From the address that the terminal prints. */

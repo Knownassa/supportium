@@ -32,8 +32,9 @@ const en = {
   } satisfies Record<Problem, string>,
   passed: (from: string, to: string) => `${from} passed this to ${to}`,
   consulted: (from: string, to: string) => `${from} asked ${to}`,
-  willReply: 'A person from the team will reply here',
-  sent: 'Sent to the team. They will reply here',
+  ticket: 'A person from the team can join you right here. Fill in this ticket, and they will see what you need.',
+  ticketMade: (n: number) => `Ticket #${n} is with the team`,
+  joined: (who: string) => `${who} joined`,
   back: (bot: string) => `${bot} is back`,
   thing: (label: string) => `You are pointing at “${label}”. I have no more on it yet, so I have noted it for the team. Would you like a person to help?`,
 };
@@ -66,8 +67,9 @@ const bn: typeof en = {
   },
   passed: (from, to) => `${from} প্রশ্নটা ${to}-কে দিয়েছে`,
   consulted: (from, to) => `${from} ${to}-কে জিজ্ঞেস করেছে`,
-  willReply: 'আমাদের দলের একজন এখানে উত্তর দেবেন',
-  sent: 'দলের কাছে পাঠানো হয়েছে। তারা এখানেই উত্তর দেবে',
+  ticket: 'আমাদের দলের একজন এখানেই আপনার সাথে কথা বলতে পারেন। এই টিকেটটা পূরণ করুন, তাহলে তিনি বুঝবেন আপনার কী দরকার।',
+  ticketMade: (n) => `টিকেট #${n} দলের কাছে গেছে`,
+  joined: (who) => `${who} যোগ দিয়েছেন`,
   back: (bot) => `${bot} আবার এসেছে`,
   thing: (label) => `আপনি “${label}” দেখাচ্ছেন। এটা নিয়ে আমার কাছে এখনও আর কিছু নেই, তাই দলের জন্য লিখে রাখলাম। একজন মানুষের সাথে কথা বলতে চান?`,
 };

@@ -2,9 +2,12 @@
 
 The goal is a support bot that is simple to start and strong enough to keep: one small app, one database file, one line on your website.
 
-## Works in 1.3
+## Works in 1.4
 
 - Sign-up and login for the owner with an email and a password, and six first steps that set up everything
+- Teammates with a login of their own, who see visitors and answer them
+- Tickets: a visitor says who they are and what they need, and a person joins the chat with their name and picture
+- Answers from Slack: each ticket is a thread, and a reply there reaches the visitor
 - Single bots and groups that pass questions on, or work out an answer together
 - Knowledge base with articles, your whole website and text files, searched before every answer
 - Pages from your website are read again once a week, until you change the words yourself
@@ -12,7 +15,7 @@ The goal is a support bot that is simple to start and strong enough to keep: one
 - The second cursor with comments, and pointing at something on the page to ask about it
 - Drafts for the knowledge base from solved questions, from unanswered questions and from your own replies
 - A dashboard laid out like a chat app, dark or light, where you ask a bot or teach it in its own chat
-- Replies to visitors from a person, with a notice in Slack, Discord or a webhook
+- A notice in Slack, Discord or a webhook when a visitor waits
 - Nine online providers and any OpenAI-style address, models on your own computer, a backup, a model for each bot, a daily limit, and a mode without any model
 - Your own ChatGPT plan, Codex or Claude Code, for your own chats in the dashboard
 - English and Bangla, also without a model
@@ -26,6 +29,7 @@ Not tested yet:
 
 - Real AI providers. The provider code is tested against stand-ins that answer the way the real ones do. **Test** in Settings tells you whether yours works
 - A real ChatGPT, Codex or Claude Code subscription. The real Codex and Claude Code apps were run against a stand-in, and the ChatGPT sign-in is tested against one too
+- A real Slack workspace. The requests are tested against a stand-in, and the signatures by Slack's own rules
 - Codex and Claude Code on Windows
 - A busy website
 - Websites that are drawn by scripts. Their pages may have no text to read
@@ -35,9 +39,9 @@ Not tested yet:
 
 ## Planned
 
-1. More than one person on the team, each with their own login
-2. PDF and Word files in the knowledge base
-3. Search by meaning beside search by words
-4. Answers that appear while they are being written
+1. PDF and Word files in the knowledge base
+2. Search by meaning beside search by words
+3. Answers that appear while they are being written
+4. Mail to a visitor who left before the answer came
 5. More languages for the chat
 6. PostgreSQL for larger sites

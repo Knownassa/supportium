@@ -119,6 +119,16 @@ export const startLanding = (page: HTMLElement) => {
       setTimeout(() => (b.textContent = 'Copy'), 1800);
     });
 
+  const live = $('[data-live]');
+  const join = $('[data-join]');
+  join.addEventListener('click', () => {
+    const on = live.classList.toggle('v-on');
+    live.querySelector('[data-who]')!.textContent = on ? 'Rupa Akter' : 'Dak';
+    live.querySelector('[data-state]')!.textContent = on ? 'With Rupa' : 'Waiting';
+    for (const p of live.querySelectorAll<HTMLElement>('.v-came,.v-reply')) p.hidden = !on;
+    join.textContent = on ? 'Give it back to Dak' : 'Join as Rupa';
+  });
+
   // The bot lives in this tab only, so an old chat cannot be picked up again.
   try { localStorage.removeItem('supportium:bot_guide'); } catch { /* storage may be blocked */ }
   let chat: Chat | undefined;

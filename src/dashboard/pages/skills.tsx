@@ -3,7 +3,7 @@ import { OWN, type OwnSkill } from '../../core/own.ts';
 import { STARTERS } from '../../core/starters.ts';
 import type { FormField, Skill, WalkStep } from '../../core/types.ts';
 import { broken, owns, useDesk } from '../client.ts';
-import { Area, Button, Delete, Empty, Icon, Switch, Text, Top, useDraft } from '../ui.tsx';
+import { Area, Button, Delete, Empty, Icon, Switch, Text, Top, useDraft, useGlide } from '../ui.tsx';
 
 const BLANK: Skill = { id: 'new', name: '', when: '', steps: '', walkthrough: [], form: [], action: null, on: true, createdAt: '', updatedAt: '' };
 const can = (k: Skill) => [k.walkthrough.length && 'shows the way', k.form.length && 'collects details', k.action && 'does it for real'].filter(Boolean).join(', ') || 'explains';
@@ -68,6 +68,8 @@ const Record = ({ skill, dirty }: { skill: Skill; dirty: boolean }) => {
 
 export const Skills = () => {
   const { state: s, go, id, act, call } = useDesk();
+  const list = useGlide<HTMLElement>(id);
+  const [from, setFrom] = useState(120);
   const picked = id === 'new' ? BLANK : s.skills.find((k) => k.id === id);
   const own = OWN.find((o) => `own-${o.key}` === id);
   const lost = new Set(broken(s).map((l) => l.skill.id));
@@ -78,8 +80,8 @@ export const Skills = () => {
     if (k) go('skills', k.id);
   };
   return (
-    <div className={`panes two ${picked || own ? 'picked' : ''}`}>
-      <section className="list" aria-label="Skills">
+    <div className={`panes two ${picked || own ? 'picked' : ''}`} style={{ '--from': `${from}px` } as React.CSSProperties} onClickCapture={(e) => { const row = (e.target as Element).closest('.artrow')?.getBoundingClientRect(); if (row) setFrom(row.top + row.height / 2 - e.currentTarget.getBoundingClientRect().top); }}>
+      <section className="list glide" aria-label="Skills" ref={list}>
         <Top title="Skills" />
         <div className="row tools"><Button look="main" icon="plus" onClick={() => go('skills', 'new')}>Skill</Button>
           <label className="btn plain">Import<input type="file" id="skillfile" accept=".md,text/markdown" hidden onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} /></label></div>

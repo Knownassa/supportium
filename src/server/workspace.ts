@@ -1,11 +1,12 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { createApp } from '../core/api.ts';
+import { createApp, type Host } from '../core/api.ts';
 import type { Connection } from '../core/types.ts';
 import { FIRST, isPlan } from '../core/connect.ts';
 import { openChatgpt } from './chatgpt.ts';
 import { cliModel, cliModels, cliState } from './cli.ts';
 import { anthropicModel, anthropicModels, openaiModel, openaiModels } from './models.ts';
+import { openSlack } from './slack.ts';
 import { SqliteStore } from './sqlite.ts';
 import { openVault } from './vault.ts';
 import { callAction, findPages, readPage, sendNotice } from './web.ts';
@@ -15,12 +16,14 @@ export interface WorkspaceOptions {
   keys?: { anthropic?: string; openai?: string };
   /** Lets the owner use their own ChatGPT, Codex or Claude Code here. Only for a Supportium that one person runs. */
   plans?: boolean;
+  /** How teammates get a login. Each version has its own way. */
+  team?: (store: SqliteStore) => Host['team'];
 }
 
 const OPENAI = 'https://api.openai.com/v1';
 
 /** One business: its folder, its database and everything its bots can do. */
-export const openWorkspace = (dataDir: string, { keys = {}, plans = false }: WorkspaceOptions = {}) => {
+export const openWorkspace = (dataDir: string, { keys = {}, plans = false, team }: WorkspaceOptions = {}) => {
   mkdirSync(dataDir, { recursive: true });
   const store = new SqliteStore(join(dataDir, 'supportium.sqlite'));
   const vault = openVault(dataDir);
@@ -33,8 +36,11 @@ export const openWorkspace = (dataDir: string, { keys = {}, plans = false }: Wor
     return (on.baseUrl === OPENAI || on.id === FIRST ? keys.openai : '') ?? '';
   };
   const chatgpt = plans ? openChatgpt({ read: (n) => vault.open(store.secret(n) ?? ''), write: (n, v) => store.setSecret(n, v && vault.seal(v)) }) : null;
+  const slack = openSlack({ read: () => vault.open(store.secret('slack') ?? ''), write: (v) => store.setSecret('slack', v && vault.seal(v)) });
   const app = createApp({
     store,
+    slack: slack.host,
+    team: team?.(store),
     serverKeys: [...(keys.anthropic ? ['anthropic' as const] : []), ...(keys.openai ? ['openai' as const] : [])],
     model(pick, on) {
       if (!pick || !on || (isPlan(on.kind) && !chatgpt)) return null;
@@ -72,6 +78,8 @@ export const openWorkspace = (dataDir: string, { keys = {}, plans = false }: Wor
     log: (m) => console.error(m),
   });
   app.tidy();
-  return { store, app, begin: app.begin, chatgpt };
+  /** Someone wrote in Slack. Slack wants an answer at once, so the work goes on after it. */
+  const slackEvent = (raw: string, headers: Record<string, unknown>) => slack.event(raw, headers, (m) => void app.hear(m).catch((e) => console.error(e)));
+  return { store, app, begin: app.begin, chatgpt, slackEvent };
 };
 export type Workspace = ReturnType<typeof openWorkspace>;

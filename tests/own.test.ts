@@ -115,10 +115,13 @@ test('a person who takes over reads what was asked and tried, and hears about it
   await v.ask('I want to change my delivery address');
   await v.post('person', {});
   await v.post('person', {});
+  assert.equal(sent.length, 0, 'the ticket comes first');
+  await v.post('ticket', { name: 'Mitu', email: 'mitu@example.com', about: 'My new address' });
+  await v.post('person', {});
   const { notes } = await owner('GET', `conversations/${v.id}`);
   assert.deepEqual(notes, { asked: 'I want to change my delivery address', tried: ['Dak showed the way to “Change a delivery address”, but it was not followed'], page: '/account' });
   assert.equal(sent.length, 1);
-  assert.match(sent[0].text, /waiting for a person at Nouka Prints\.\nThey asked: I want to change my delivery address\nOn the page: \/account\nhttps:\/\/help\.example\/#inbox\/con_/);
+  assert.match(sent[0].text, /^Ticket #1: Mitu is waiting for a person at Nouka Prints\.\nThey asked: I want to change my delivery address\nEmail: mitu@example\.com\nOn the page: \/account\nhttps:\/\/help\.example\/#inbox\/con_/);
   // The address itself never comes back to the dashboard.
   assert.doesNotMatch(JSON.stringify(await owner('GET', 'state')), /hooks\.slack/);
 });
@@ -192,7 +195,7 @@ test('old chats are deleted when the owner asks for it, but nobody who waits', a
   await (await visit()).ask('How long does delivery take?');
   const waiting = await visit();
   await waiting.ask('Do you print on wood?');
-  await waiting.post('person', {});
+  await waiting.post('ticket', { name: 'Mitu', email: 'mitu@example.com', about: 'Wood' });
   clock = Date.now();
   await (await visit()).ask('How long does delivery take?');
   assert.equal(app.tidy(), 0);

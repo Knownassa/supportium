@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Brief } from '../../core/brief.ts';
 import type { Conversation } from '../../core/types.ts';
-import { useDesk } from '../client.ts';
+import { ago, useDesk } from '../client.ts';
 import { Bubble, Room, Said } from '../feed.tsx';
-import { Button, Delete, Empty, Face } from '../ui.tsx';
+import { Avatar, Button, Delete, Empty, Face } from '../ui.tsx';
 import { Composer } from '../composer.tsx';
 
 type Chat = Conversation & { notes: Brief | null };
@@ -24,37 +24,48 @@ const Notes = ({ b, chat }: { b: Brief; chat: Chat }) => {
   );
 };
 
-const STATUS: Record<Conversation['status'], string> = { waiting: 'Waiting for you', person: 'With you', bot: 'With the bot', solved: 'Solved' };
-
 /** One visitor's chat, and a place to step in. */
 export const Inbox = () => {
   const { state: s, call, act, go, id } = useDesk();
   const [chat, setChat] = useState<Chat | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const stamp = s.conversations.find((c) => c.id === id)?.updatedAt;
+  const live = chat?.status === 'person' || chat?.status === 'waiting';
   useEffect(() => {
     if (!id) return setChat(null);
     let off = false;
-    call('GET', `conversations/${id}`).then((c) => !off && setChat(c)).catch(() => !off && setChat(null));
-    return () => { off = true; };
-  }, [id, stamp, call]);
+    const look = () => call('GET', `conversations/${id}`).then((c) => !off && setChat((was) => (was?.updatedAt === c.updatedAt && was?.id === c.id ? was : c)));
+    look().catch(() => !off && setChat(null));
+    // Two people are talking now, so look more often.
+    const t = live ? setInterval(() => document.visibilityState === 'visible' && look().catch(() => {}), 2500) : 0;
+    return () => { off = true; clearInterval(t); };
+  }, [id, stamp, call, live]);
   // In braces: newer browsers return a promise here, and React would take it for a cleanup.
   useEffect(() => { void end.current?.scrollIntoView({ block: 'nearest' }); }, [chat?.id, chat?.messages.length, chat?.status]);
-  if (!chat || chat.id !== id) return <Empty title={s.conversations.length ? 'Pick a visitor to read their chat' : 'No visitors yet'}>{!s.conversations.length && 'Add a bot to your website, and every chat shows up here.'}</Empty>;
+  const agent = s.me.role !== 'owner';
+  if (!chat || chat.id !== id) return <Empty title={s.conversations.length ? 'Pick a visitor to read their chat' : 'No visitors yet'}>{!s.conversations.length && (agent ? 'When someone asks for a person, their ticket shows up here.' : 'Add a bot to your website, and every chat shows up here.')}</Empty>;
   const bot = s.bots.find((b) => b.id === chat.botId);
-  const change = (verb: string, said: string, body?: unknown) => act(async () => setChat(await call('POST', `conversations/${id}/${verb}`, body ?? {})), said);
+  const who = chat.personId ? s.people.find((p) => p.id === chat.personId) : undefined;
+  const mine = who?.id === s.me.id;
+  const joined = chat.status === 'person';
+  const change = (verb: string, said?: string, body?: unknown) => act(async () => setChat(await call('POST', `conversations/${id}/${verb}`, body ?? {})), said);
+  const status = { waiting: 'Waiting for a person', person: mine ? 'With you' : `With ${who?.name ?? 'your team'}`, bot: 'With the bot', solved: 'Solved' }[chat.status];
+  const t = chat.ticket;
+  const join = <Button look={chat.status === 'waiting' ? 'main' : 'plain'} onClick={() => change('join')}>{joined ? 'Take over' : 'Join the chat'}</Button>;
   return (
-    <Room picture={<Face color={bot?.color ?? '#c6de41'} size={34} />} title={chat.visitor} tag={<span className={`state ${chat.status}`}>{STATUS[chat.status]}</span>}
-      tools={chat.status !== 'solved' && <Button className="wide" look={chat.status === 'bot' ? 'plain' : 'main'} icon="check" onClick={() => change('solve', 'Marked as solved')}>Mark as solved</Button>}
+    <Room picture={<span className="turning" key={joined ? chat.personId : 'bot'}>{joined && who ? <Avatar p={who} size={36} /> : <Face color={bot?.color ?? '#c6de41'} size={36} />}</span>} title={chat.visitor} tag={<span className={`state ${chat.status}`}>{status}</span>}
+      tools={chat.status !== 'solved' && <>{!(joined && mine) && <span className="wide">{join}</span>}<Button className="wide" look={joined && mine ? 'main' : 'plain'} icon="check" onClick={() => change('solve', 'Marked as solved')}>Mark as solved</Button></>}
       side={<div className="form">
-        <dl><dt>Answered by</dt><dd>{chat.status === 'person' ? 'You' : bot?.name}</dd><dt>Page</dt><dd>{chat.page || 'Unknown'}</dd><dt>Started</dt><dd>{new Date(chat.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</dd></dl>
+        <dl>{t && <><dt>Ticket</dt><dd>#{t.number}</dd></>}{t?.email && <><dt>Email</dt><dd><a href={`mailto:${t.email}?subject=${encodeURIComponent(`Ticket #${t.number}: ${t.about.slice(0, 80)}`)}`}>{t.email}</a></dd></>}<dt>Answered by</dt><dd>{who && chat.status !== 'bot' && chat.status !== 'waiting' ? (mine ? 'You' : who.name) : bot?.name}</dd><dt>Page</dt><dd>{chat.page || 'Unknown'}</dd><dt>Started</dt><dd>{new Date(chat.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</dd></dl>
+        {chat.status !== 'solved' && !(joined && mine) && join}
         {chat.status !== 'solved' && <Button icon="check" onClick={() => change('solve', 'Marked as solved')}>Mark as solved</Button>}
-        {(chat.status === 'person' || chat.status === 'waiting') && <Button onClick={() => change('bot', `${bot?.name} is back`)}>Give back to {bot?.name}</Button>}
-        {chat.messages.some((m) => m.from === 'person') && chat.status !== 'solved' && <p className="hint">Marking it as solved also turns your reply into a draft for the knowledge base.</p>}
-        <Delete what="chat" run={() => act(() => call('DELETE', `conversations/${id}`), 'Deleted').then(() => go('home'))} />
+        {live && <Button onClick={() => change('bot', `${bot?.name} is back`)}>Give back to {bot?.name}</Button>}
+        {chat.messages.some((m) => m.from === 'person') && chat.status !== 'solved' && <p className="hint">Marking it as solved also turns the reply into a draft for the knowledge base.</p>}
+        {!agent && <Delete what="chat" run={() => act(() => call('DELETE', `conversations/${id}`), 'Deleted').then(() => go('home'))} />}
       </div>}
-      foot={<Composer key={id} label={`Reply to ${chat.visitor}`} hint={chat.status === 'person' ? '' : `${bot?.name} steps back once you reply.`} send={async (text) => !!(await change('reply', 'Sent', { text }))} />}>
-      {chat.messages.map((m) => <Bubble key={m.id} m={m} bots={s.bots} />)}
+      foot={<Composer key={id} label={`Reply to ${chat.visitor}`} hint={joined ? (mine ? '' : `${who?.name ?? 'Someone'} is in this chat. You join it when you reply.`) : `${bot?.name} steps back once you reply.`} typing={() => joined && mine && void call('POST', `conversations/${id}/writing`).catch(() => {})} send={async (text) => !!(await change('reply', '', { text }))} />}>
+      {t && <div className={`stub ${chat.status}`}><b>#{t.number}</b><span><strong>{t.about || 'They asked for a person'}</strong><i>{[t.name || chat.visitor, t.email].filter(Boolean).join(', ')}</i></span><time>{ago(t.at)}</time></div>}
+      {chat.messages.map((m) => <Bubble key={m.id} m={m} bots={s.bots} people={s.people} me={s.me.id} />)}
       {chat.notes && chat.status === 'waiting' && <Notes b={chat.notes} chat={chat} />}
       <div ref={end} />
     </Room>

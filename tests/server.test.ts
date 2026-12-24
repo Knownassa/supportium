@@ -86,6 +86,42 @@ test('login needs the right email and the right password, and says nothing about
   assert.equal((await send('GET', '/api/auth/me')).body.email, rupa.email);
 });
 
+test('a teammate opens their link once, picks a password, and logs in with their own email', async () => {
+  const mate = { name: 'Tanim', email: 'Tanim@nouka.example' };
+  assert.equal((await send('POST', '/api/owner/team', { ...mate, email: rupa.email })).status, 409);
+  const { person, code } = (await send('POST', '/api/owner/team', mate)).body;
+  assert.equal(person.invited, true);
+  const out = { cookie: '' };
+  const auth = (what: string, body: unknown, as: Record<string, string> = out) => send('POST', `/api/auth/${what}`, body, as);
+  assert.equal((await auth('invite', { code: `${code}x` })).status, 404);
+  assert.deepEqual((await auth('invite', { code })).body, { name: 'Tanim', email: mate.email, company: 'Nouka Prints' });
+  assert.equal((await auth('join', { code, name: 'Tanim Das', password: 'short' })).status, 400);
+  const joined = await auth('join', { code, name: 'Tanim Das', password: 'tanims password' });
+  const tanim = { cookie: joined.headers.get('set-cookie')!.split(';')[0] };
+  assert.equal((await auth('join', { code, name: 'x', password: 'another password' })).status, 404, 'the link is used up');
+  assert.equal((await send('GET', '/api/owner/state', undefined, tanim)).body.me.name, 'Tanim Das');
+  assert.equal((await send('PUT', '/api/owner/settings', {}, tanim)).status, 403);
+  assert.equal((await send('GET', '/api/auth/me', undefined, tanim)).body.email, mate.email);
+  assert.equal((await auth('login', { email: 'tanim@nouka.example', password: 'long enough 1' })).status, 401);
+  assert.equal((await auth('login', { email: 'tanim@nouka.example', password: 'tanims password' })).status, 200);
+  // Their account is theirs, and the owner's stays out of reach.
+  assert.equal((await auth('account', { ...mate, email: rupa.email, now: 'tanims password' }, tanim)).status, 409);
+  assert.equal((await auth('account', { ...mate, now: 'tanims password', password: 'a newer password' }, tanim)).status, 200);
+  assert.equal((await send('GET', '/api/owner/state', undefined, tanim)).status, 401, 'a new password logs out every other device');
+  assert.equal((await send('GET', '/api/owner/state')).status, 200, 'and not the owner');
+  const again = await auth('login', { email: mate.email, password: 'a newer password' });
+  const now = { cookie: again.headers.get('set-cookie')!.split(';')[0] };
+  assert.equal((await send('DELETE', `/api/owner/team/${person.id}`, {})).status, 200);
+  assert.equal((await send('GET', '/api/owner/state', undefined, now)).status, 401);
+  assert.equal((await auth('login', { email: mate.email, password: 'a newer password' })).status, 401);
+});
+
+test('Slack reaches its own address without a login, and only with a signature', async () => {
+  const post = async (body: unknown) => (await fetch(`${at}/api/slack/events`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).status;
+  assert.equal(await post({ type: 'url_verification', challenge: 'abc' }), 200);
+  assert.equal(await post({ type: 'event_callback', event: { type: 'message' } }), 401);
+});
+
 test('other websites are turned away until the owner allows them, and never reach the owner side', async () => {
   const origin = 'https://nouka.example';
   assert.equal((await send('GET', '/api/door/grp_front', undefined, { origin })).status, 403);
@@ -169,7 +205,7 @@ test('a notice goes out when a visitor waits, and its address is stored encrypte
   assert.ok(!readFileSync(join(dir, 'supportium.sqlite')).includes('hook-secret'));
   assert.equal((await send('POST', '/api/owner/settings/notice', {})).status, 200);
   const chat = (await send('POST', '/api/chat', { door: 'bot_nila' })).body;
-  await send('POST', `/api/chat/${chat.conversation.id}/person`, {}, { 'x-supportium-chat': chat.token });
+  await send('POST', `/api/chat/${chat.conversation.id}/ticket`, { name: 'Mitu', email: 'mitu@example.com', about: 'My order' }, { 'x-supportium-chat': chat.token });
   for (let i = 0; i < 40 && heard.length < 2; i++) await new Promise((r) => setTimeout(r, 25));
   assert.deepEqual(heard.map((x) => [x.path, x.body.event]), [['/hook-secret', 'test'], ['/hook-secret', 'waiting']]);
   assert.match(heard[1].body.link, /#inbox\/con_/);

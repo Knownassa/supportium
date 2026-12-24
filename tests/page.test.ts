@@ -272,6 +272,46 @@ test('an unknown question is admitted, and every dashboard page opens', async ()
   assert.deepEqual(errors, []);
 });
 
+test('a visitor makes a ticket, the owner joins, and the logo of the chat turns into the owner', async () => {
+  await visit('shop');
+  const reach = await until('the way to a person', () => chat().querySelector<HTMLElement>('.top [aria-label="Talk to a person"]:not([hidden])'));
+  reach.click();
+  const form = await until('the ticket', () => chat().querySelector<HTMLFormElement>('form.ticket'));
+  const fill = (name: string, value: string) => {
+    const el = form.elements.namedItem(name) as HTMLInputElement;
+    el.value = value;
+    el.dispatchEvent(new dom.window.Event('input'));
+  };
+  assert.match((form.elements.namedItem('about') as HTMLInputElement).value, /wood/, 'what they asked is filled in already');
+  fill('name', 'Joya Sen');
+  form.dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
+  assert.match(text(form.querySelector('.err')), /Email: Please fill this in/);
+  fill('email', 'joya@example.com');
+  form.dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
+  const stub = () => text(chat().querySelector('.stub:not([hidden])'));
+  await until('the ticket number', () => /^#\d+.*wood.*Waiting$/.test(stub()));
+  assert.ok(chat().querySelector('.top .face'), 'the bot is still there');
+  await visit('demo');
+  await press(() => desk().querySelector('.tabs')!, 'Visitors');
+  await press(() => desk().querySelector('.lines')!, 'Joya Sen');
+  await press(() => desk().querySelector('main')!, 'Join the chat');
+  await until('the owner in charge', () => /With you/.test(text(desk().querySelector('.talk > header'))));
+  await visit('shop');
+  await until('the person in the logo', () => /Rupa Akter/.test(text(chat().querySelector('.top .who b'))) && chat().querySelector('.top .human') && !chat().querySelector('.top .face') && chat().querySelector('.launch .human'));
+  assert.match(stub(), /With Rupa Akter$/);
+  assert.match(text(chat().querySelector('.line.came')), /Rupa Akter joined/);
+  assert.deepEqual(errors, []);
+});
+
+test('the owner adds a teammate, and Settings says how to answer from Slack', async () => {
+  await visit('demo');
+  await press(() => desk().querySelector('.rfoot')!, 'Settings');
+  const part = () => d.querySelector('#teammates')!;
+  await until('the team', () => part() && /Rupa Akter \(you\).*Tanim Das/.test(text(part())));
+  assert.match(text(d.querySelector('#slackpart')), /each ticket becomes a thread/);
+  assert.deepEqual(errors, []);
+});
+
 test('the owner tries the choice of AI models, and a subscription is only for the owner', async () => {
   await visit('demo');
   await press(() => desk().querySelector('.rfoot')!, 'Settings');

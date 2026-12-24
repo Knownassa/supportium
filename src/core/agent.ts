@@ -239,7 +239,7 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
       },
       {
         name: 'ask_person',
-        description: 'Bring in a person from the team. Use when you cannot solve it or the visitor asks for one. This ends your turn.',
+        description: `Bring in a person from the team. Use when you cannot solve it or the visitor asks for one. This ends your turn.${settings.asks !== false && !conversation.ticket ? ' The visitor gets a short ticket to fill in under your message, so ask them to fill it in.' : ''}`,
         schema: {
           type: 'object',
           properties: {

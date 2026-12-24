@@ -24,7 +24,7 @@ One small Node.js app, one database file, one line on your website. It works wit
 
 **Learning you approve.** When a bot solves something your articles lack, or has no answer, a draft waits for you. Approve it, and every bot uses it from the next question.
 
-**A person when it matters.** A visitor can ask for one at any time. You hear about it in Slack or Discord, and reply from the dashboard.
+**A person when it matters.** A visitor fills in a short ticket. Someone from your team joins, and the chat's logo turns into them, with their name and picture. Answer from the dashboard, or in the ticket's own thread in Slack. [Tickets, teammates and Slack](docs/people.md).
 
 ## Nine skills built in
 
@@ -136,7 +136,7 @@ While `npm run dev` is running, an example shop with the chat on it is at <http:
 
 </details>
 
-This is version 1.3. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
+This is version 1.4. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
 
 Read [SECURITY.md](SECURITY.md) before you put Supportium on a public address.
 

@@ -1,8 +1,8 @@
 // The pieces every chat in the dashboard is made of.
 import { useEffect, useState, type ReactNode } from 'react';
-import type { Bot, Message, Suggestion } from '../core/types.ts';
+import type { Bot, Message, Person, Suggestion } from '../core/types.ts';
 import { ago, count, owns, useDesk, type Row } from './client.ts';
-import { Area, Button, Face, Icon, Rich } from './ui.tsx';
+import { Area, Avatar, Button, Face, Icon, Rich } from './ui.tsx';
 
 const LIME = '#c6de41';
 export const BASIS: Record<string, string> = { knowledge: 'From your knowledge base', skill: 'From a skill', page: 'Found on the page', general: 'General knowledge', none: 'No answer' };
@@ -29,14 +29,14 @@ export const Room = ({ picture, title, tag, tools, side, foot, children }: { pic
 };
 
 /** Something a bot says, under its own name and colour. */
-export const Said = ({ bot, wide, after, children }: { bot?: Bot; wide?: boolean; after?: ReactNode; children: ReactNode }) => (
-  <div className={`said ${wide ? 'wide' : ''}`} style={{ '--c': bot?.color ?? LIME } as React.CSSProperties}>
+export const Said = ({ bot, wide, after, leaving, children }: { bot?: Bot; wide?: boolean; leaving?: boolean; after?: ReactNode; children: ReactNode }) => (
+  <div className={`said ${wide ? 'wide' : ''} ${leaving ? 'leaving' : ''}`} style={{ '--c': bot?.color ?? LIME } as React.CSSProperties}>
     <p className="name"><Face color={bot?.color ?? LIME} size={24} />{bot?.name ?? 'Supportium'}</p>
     <div className="bubble">{children}</div>
     {after}
   </div>
 );
-export const Yours = ({ color, children }: { color?: string; children: ReactNode }) => <div className="yours" style={{ '--c': color ?? LIME } as React.CSSProperties}><div className="bubble">{children}</div></div>;
+export const Yours = ({ color, by, children }: { color?: string; by?: Person; children: ReactNode }) => <div className="yours" style={{ '--c': color ?? LIME } as React.CSSProperties}>{by && <p className="name">{by.name}<Avatar p={by} size={24} /></p>}<div className="bubble">{children}</div></div>;
 
 export const basisLine = (m: Pick<Message, 'basis' | 'sources' | 'guide' | 'helped'>) =>
   m.basis && BASIS[m.basis] ? `${BASIS[m.basis]}${m.sources?.length ? `: ${m.sources.map((x) => x.title).join(', ')}` : ''}${m.guide ? ', with a guide' : ''}${m.helped === true ? '. The visitor said it worked' : m.helped === false ? '. The visitor was still stuck' : ''}` : '';
@@ -50,21 +50,24 @@ export const Draft = ({ s }: { s: Suggestion }) => {
   const { act, call, go, state } = useDesk();
   const [title, setTitle] = useState(s.title);
   const [body, setBody] = useState(s.body);
+  // The card folds away while the change is on its way, and comes back when it fails.
+  const [leaving, setLeaving] = useState(false);
+  const leave = (work: () => Promise<any>) => { setLeaving(true); return work().then((r) => { if (!r) setLeaving(false); return r; }); };
   const facts = [
     s.asked > 1 && `Asked ${s.asked} times.`,
     s.confirmed > 0 && `${count(s.confirmed, 'visitor')} said it worked.`,
     s.confirmed < 0 && 'A visitor said it did not help.',
   ].filter(Boolean).join(' ');
   return (
-    <Said wide bot={state.bots.find((b) => b.id === s.botId)}>
+    <Said wide leaving={leaving} bot={state.bots.find((b) => b.id === s.botId)}>
       <p>{HOW[s.basis]} {s.kind === 'gap' ? 'What should I say?' : 'Should I keep it in your knowledge base?'}</p>
       <article className={`draft ${s.kind}`}>
         <label><span>When someone asks</span><input id={`t-${s.id}`} value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} /></label>
         <label><span>Say this</span><Area id={`b-${s.id}`} rows={2} value={body} placeholder="Write the answer once, and every bot knows it." onChange={(e) => setBody(e.target.value)} /></label>
         <div className="row">
-          <Button look="main" disabled={!title.trim() || !body.trim()} onClick={() => act(() => call('POST', `suggestions/${s.id}/add`, { title, body }), 'Added to your knowledge base')}>Add to knowledge base</Button>
+          <Button look="main" disabled={!title.trim() || !body.trim()} onClick={() => leave(() => act(() => call('POST', `suggestions/${s.id}/add`, { title, body }), 'Added to your knowledge base'))}>Add to knowledge base</Button>
           {!!s.steps?.length && owns(state, 'keep') && <Button icon="point" onClick={() => act(() => call('POST', `suggestions/${s.id}/keep`, { title, body }), 'Kept as a skill').then((k) => k && go('skills', k.id))}>Keep the path as a skill</Button>}
-          <Button look="quiet" onClick={() => act(() => call('POST', `suggestions/${s.id}/dismiss`), 'Dismissed')}>Dismiss</Button>
+          <Button look="quiet" onClick={() => leave(() => act(() => call('POST', `suggestions/${s.id}/dismiss`), 'Dismissed'))}>Dismiss</Button>
           <button type="button" className="link" onClick={() => go('inbox', s.conversationIds.at(-1))}>See the chat</button>
         </div>
         {facts && <p className="hint">{facts}</p>}
@@ -78,18 +81,19 @@ export const Waiting = ({ c }: { c: Row }) => {
   const { state, go } = useDesk();
   return (
     <Said wide bot={state.bots.find((b) => b.id === c.botId)}>
-      <p><strong>{c.visitor}</strong> is waiting for a person.</p>
+      <p><strong>{c.visitor}</strong> is waiting for a person{c.ticket ? `, ticket #${c.ticket}` : ''}.</p>
       <button type="button" className="slip" onClick={() => go('inbox', c.id)}><span>{c.last}</span><time>{ago(c.updatedAt)}</time><b>Open chat</b></button>
     </Said>
   );
 };
 
-export const Bubble = ({ m, bots, mine }: { m: Message; bots: Bot[]; mine?: boolean }) => {
+export const Bubble = ({ m, bots, mine, people = [], me = '' }: { m: Message; bots: Bot[]; mine?: boolean; people?: Person[]; /** Whoever is reading, so that their own words need no name. */ me?: string }) => {
+  const who = people.find((p) => p.id === m.personId);
   const bot = bots.find((b) => b.id === m.botId);
   const inside = <>{m.pin && <span className="pin"><Icon name="point" size={14} />{m.pin.label}</span>}<Rich text={m.text} /></>;
-  if (m.from === 'note') return <p className="note">{m.text}</p>;
-  if (m.from === 'bot') return <Said bot={bot} after={basisLine(m) && <p className="hint">{basisLine(m)}</p>}>{inside}</Said>;
-  return mine || m.from === 'person' ? <Yours>{inside}</Yours> : <div className="said visitor"><div className="bubble">{inside}</div></div>;
+  if (m.from === 'note') return <p className={`note ${who ? 'came' : ''}`}>{who && <Avatar p={who} size={24} />}{m.text}</p>;
+  if (m.from === 'bot') return <Said bot={bot} after={m.ticket ? <p className="hint">{m.ticket === 'asking' ? 'Asked them to fill in a ticket' : 'They filled in a ticket'}</p> : basisLine(m) && <p className="hint">{basisLine(m)}</p>}>{inside}</Said>;
+  return mine || m.from === 'person' ? <Yours by={who && who.id !== me ? who : undefined}>{inside}</Yours> : <div className="said visitor"><div className="bubble">{inside}</div></div>;
 };
 
 /** The owner's own chat with a bot or group: ask it something, or teach it the answer. */

@@ -3,17 +3,19 @@
 
 import { groupBots, runAgent, team, type Outcome, type TurnInput } from './agent.ts';
 import { briefOf } from './brief.ts';
+import { list, markOf, obj, Refuse, text } from './check.ts';
 import { runBuiltin } from './builtin.ts';
 import { candidates, fromOld, isPlan, LOCAL, NO_MODELS, ONLINE, placeName, PLANS, type OldProvider, type Plan } from './connect.ts';
 import { addToKnowledge, closeTaught, confirmLearned, keepAsSkill, learn, needsLearning } from './learning.ts';
 import { lines } from './lines.ts';
+import { createLive, OWNER, type FaceOf } from './live.ts';
 import { ModelError, STOP, type Model, type ModelInfo } from './model.ts';
 import { has, isOwn, OWN } from './own.ts';
 import { parseSkill, printSkill } from './skillfile.ts';
 import { blank, seed } from './seed.ts';
 import { newId, newToken, type Store } from './store.ts';
 import { clip } from './text.ts';
-import { PROBLEMS, type Article, type Basis, type Bot, type Connection, type Conversation, type Group, type Message, type ModelPick, type PageMap, type Pin, type Settings, type Skill, type Suggestion, type WalkStep } from './types.ts';
+import { PROBLEMS, type Article, type Basis, type Bot, type Connection, type Conversation, type FormField, type Group, type Message, type ModelPick, type PageMap, type Person, type Pin, type Settings, type Skill, type Suggestion, type WalkStep } from './types.ts';
 
 export interface Host {
   store: Store;
@@ -36,6 +38,22 @@ export interface Host {
   /** Sends a notice to that address. */
   notify?(notice: Notice): Promise<void>;
   listModels?(on: Connection): Promise<ModelInfo[]>;
+  /** Gives teammates a login of their own. */
+  team?: {
+    /** Makes a link for them, and returns the code in it. An older link stops working. */
+    invite(person: Person): string;
+    /** Takes their login away. */
+    remove(id: string): void;
+  };
+  /** The owner's own Slack app. */
+  slack?: {
+    /** Checks the keys, says hello in the channel and keeps the keys encrypted. */
+    connect(keys: { token: string; secret: string }, channel: string): Promise<NonNullable<Settings['slack']>>;
+    forget(): void;
+    /** Returns the message's own id. */
+    post(channel: string, text: string, thread?: string): Promise<string>;
+    who(user: string): Promise<{ name: string; photo: string }>;
+  };
   now?(): string;
   log?(message: string): void;
 }
@@ -69,6 +87,8 @@ export interface Request {
   body?: unknown;
   /** True once the server has checked the owner's session. */
   owner: boolean;
+  /** The teammate whose session the server has checked. */
+  agent?: string;
   /** The visitor's conversation token. */
   token?: string;
   /** Set when the dashboard is open on the computer that runs Supportium: where it was opened. */
@@ -87,14 +107,6 @@ interface Turned {
   plan: boolean;
 }
 
-class Refuse extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-
 export const DEFAULT_SETTINGS: Settings = {
   id: 'settings',
   company: '',
@@ -106,24 +118,7 @@ export const DEFAULT_SETTINGS: Settings = {
   own: {},
   notify: { on: false, link: '' },
   keepDays: 0,
-};
-
-const text = (v: unknown, max: number, name: string, required = false) => {
-  if (v === undefined || v === null) v = '';
-  if (typeof v !== 'string') throw new Refuse(400, `${name} should be text.`);
-  const s = v.trim();
-  if (required && !s) throw new Refuse(400, `${name} is empty.`);
-  if (s.length > max) throw new Refuse(400, `${name} is too long. The most is ${max} characters.`);
-  return s;
-};
-const list = <T>(v: unknown, max: number, each: (x: any) => T): T[] => (Array.isArray(v) ? v.slice(0, max).map(each) : []);
-const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {});
-
-/** A short mark of a text: the same words give the same mark. */
-const markOf = (s: string) => {
-  let h = 5381;
-  for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) >>> 0;
-  return `${s.length}:${h.toString(36)}`;
+  asks: true,
 };
 
 const short = (x: unknown, n: number) => clip(String(x ?? '').replace(/\s+/g, ' ').trim(), n);
@@ -209,6 +204,7 @@ export const createApp = (host: Host) => {
     status: c.status,
     botId: c.botId,
     messages: c.messages.map(({ suggestionId: _s, basis, ai: _a, ...m }) => ({ ...m, unsure: basis === 'none' })),
+    ...live.seen(c),
   });
 
   const say = (c: Conversation, m: Omit<Message, 'id' | 'at'>): Message => {
@@ -219,6 +215,8 @@ export const createApp = (host: Host) => {
   /** The visitor's own language, from what they wrote. */
   const speak = (c: Conversation) => lines(c.messages.filter((m) => m.from === 'visitor').map((m) => m.text).join(' '));
   const save = (c: Conversation) => store.put('conversations', { ...c, updatedAt: now() });
+
+  const live = createLive({ host, now, settings, say, save, speak });
 
   const act = async (skill: Skill, input: Record<string, string>) => {
     if (!host.callAction) return 'This skill cannot reach its address from here.';
@@ -240,23 +238,6 @@ export const createApp = (host: Host) => {
   };
   const readSteps = (v: unknown): WalkStep[] =>
     list(v, 12, (w) => ({ target: text(obj(w).target, 200, 'What to point at'), say: text(obj(w).say, 240, 'Comment') })).filter((w) => w.target && w.say);
-
-  /** Someone waits for a person: tell the owner once, wherever they asked to be told. */
-  const waits = (c: Conversation) => {
-    if (c.own || c.status === 'waiting') return;
-    c.status = 'waiting';
-    const s = settings();
-    if (!s.notify?.on || !host.notify) return;
-    const b = has(s, 'brief') ? briefOf(store, c) : null;
-    const link = s.notify.link ? `${s.notify.link}#inbox/${c.id}` : '';
-    const lines = [
-      `${c.visitor} is waiting for a person${s.company ? ` at ${s.company}` : ''}.`,
-      b && `They asked: ${b.asked}`,
-      b?.page && `On the page: ${b.page}`,
-      link,
-    ];
-    host.notify({ event: 'waiting', visitor: c.visitor, text: lines.filter(Boolean).join('\n'), ...(link && { link }) }).catch((e) => host.log?.(`The notice did not go out: ${(e as Error).message}`));
-  };
 
   const settle = (c: Conversation, { o, ai, plan }: Turned, asked: string) => {
     for (const note of o.notes) say(c, { from: 'note', text: note });
@@ -296,7 +277,7 @@ export const createApp = (host: Host) => {
       message.suggestionId = s.id;
     }
     if (o.brief) c.brief = o.brief;
-    if (o.wantsPerson) waits(c);
+    if (o.wantsPerson) live.handOver(c, message);
   };
 
   const turn = async (c: Conversation, asked: string, page: PageMap | null, pin?: Message['pin']): Promise<Turned> => {
@@ -360,6 +341,7 @@ export const createApp = (host: Host) => {
       if (origin) saw(origin);
       return found;
     }
+    if (path[0] === 'face' && method === 'GET') return { photo: live.person(path[1])?.photo ?? '' };
     if (path[0] === 'record' && path[1]) {
       const skill = recorder(path[1]);
       if (method === 'GET') return { name: skill.name };
@@ -421,6 +403,7 @@ export const createApp = (host: Host) => {
       if (page?.path) c.page = page.path;
       if (c.status === 'solved') c.status = 'bot';
       save(c);
+      live.tell(c, said);
       // While a person is in charge the bot stays quiet.
       if (c.status === 'person') return;
       const began = c.messages.length;
@@ -471,9 +454,12 @@ export const createApp = (host: Host) => {
       return;
     }
     if (what === 'person') {
-      if (c.status === 'person' || c.status === 'waiting') return;
-      waits(c);
-      say(c, { from: 'note', text: speak(c).willReply });
+      live.ask(c);
+      save(c);
+      return;
+    }
+    if (what === 'ticket') {
+      live.fill(c, body);
       save(c);
       return;
     }
@@ -488,9 +474,14 @@ export const createApp = (host: Host) => {
       });
       m.form.sent = true;
       say(c, { from: 'visitor', text: `**${m.form.name}**\n${lines.filter(Boolean).join('\n')}` });
-      say(c, { from: 'note', text: speak(c).sent });
-      if (c.status !== 'person') waits(c);
+      // The form says who they are, so there is nothing more to ask.
+      const { name: about, fields } = m.form;
+      const by = (is: (f: FormField) => boolean) => String(values[fields.find(is)?.name ?? ''] ?? '').trim().slice(0, 200);
+      const was = c.status;
+      live.waits(c, { about, email: by((f) => f.type === 'email'), name: by((f) => /\bname\b|নাম/i.test(f.label)).slice(0, 60) });
+      say(c, { from: 'note', text: speak(c).ticketMade(c.ticket!.number) });
       save(c);
+      if (was === 'waiting' || was === 'person') live.tell(c, c.messages.at(-2)!.text.replace(/\*\*/g, ''));
       return;
     }
     if (what === 'confirm') {
@@ -670,8 +661,17 @@ export const createApp = (host: Host) => {
       updatedAt: c.updatedAt,
       last: last ? clip(last.text.replace(/\*\*/g, ''), 90) : '',
       lastFrom: last?.from ?? 'visitor',
+      ticket: c.ticket?.number ?? 0,
+      personId: c.personId ?? '',
     };
   };
+  const rows = () =>
+    store
+      .list('conversations')
+      .filter((c) => c.messages.length && !c.own)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .slice(0, 200)
+      .map(row);
 
   /** The owner talking to a bot or group: ask it what a visitor would, or teach it something. */
   const desk = async (method: string, id: string, verb: string | undefined, body: Record<string, any>) => {
@@ -803,8 +803,31 @@ export const createApp = (host: Host) => {
     return { ...old, baseUrl, name: text(body.name, 40, 'Name') || known?.name || placeName(baseUrl), hasKey: key ? true : moved ? false : old.hasKey };
   };
 
-  const owner = async (method: string, path: string[], body: Record<string, any>, home?: string): Promise<unknown> => {
+  /** A teammate answers visitors. Everything else is the owner's. */
+  const mayAgent = (method: string, [table, id, verb]: string[]) =>
+    (table === 'state' && method === 'GET') || (table === 'me' && method === 'PUT') || (table === 'conversations' && !!id && (method === 'GET' || (method === 'POST' && !!verb)));
+
+  const forAgent = (me: Person) => {
+    const { company, theme } = settings();
+    return {
+      settings: { ...DEFAULT_SETTINGS, company, theme },
+      bots: store.list('bots').map((b) => ({ ...b, instructions: '', model: null })),
+      groups: store.list('groups'), skills: [], articles: [], suggestions: [], conversations: rows(), own: [], report: null, aiToday: 0, trouble: {}, serverKeys: [], plans: false, tried: true, slack: false,
+      me,
+      // Who is who, without how they log in.
+      people: [live.owner(), ...store.list('people').filter((p) => p.id !== OWNER)].map(({ email: _e, slack: _s, ...p }) => p),
+    };
+  };
+
+  const owner = async (method: string, path: string[], body: Record<string, any>, me: Person, home?: string): Promise<unknown> => {
     const [table, id, verb] = path;
+    if (me.role !== 'owner') {
+      if (!mayAgent(method, path)) throw new Refuse(403, 'Only the owner can do this.');
+      if (table === 'state') return forAgent(me);
+    }
+    if (table === 'me' && method === 'PUT') return live.saveMe(me, body);
+    if (table === 'team') return live.team(method, id, verb, body);
+    if (table === 'slack') return live.connectSlack(method, body);
     if (table === 'state' && method === 'GET') {
       return {
         settings: settings(),
@@ -813,12 +836,10 @@ export const createApp = (host: Host) => {
         skills: store.list('skills'),
         articles: store.list('articles'),
         suggestions: store.list('suggestions').filter((s) => s.status === 'open'),
-        conversations: store
-          .list('conversations')
-          .filter((c) => c.messages.length && !c.own)
-          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-          .slice(0, 200)
-          .map(row),
+        conversations: rows(),
+        me,
+        people: [live.owner(), ...store.list('people').filter((p) => p.id !== OWNER)],
+        slack: !!host.slack,
         own: OWN.map((o) => ({ key: o.key, on: has(settings(), o.key) })),
         report: report(),
         aiToday: today().count,
@@ -875,6 +896,9 @@ export const createApp = (host: Host) => {
           own: s.own,
           notify: { on: wantsNotice, link: /^https?:\/\//.test(link) ? link.replace(/#.*$/, '') : '' },
           keepDays: Math.min(3650, Math.max(0, Math.round(Number(body.keepDays) || 0))),
+          asks: body.asks !== false,
+          ...(s.tickets && { tickets: s.tickets }),
+          ...(s.slack && { slack: s.slack }),
           ...(s.onboarding && { onboarding: s.onboarding }),
           ...(s.seen && { seen: s.seen }),
         };
@@ -960,36 +984,15 @@ export const createApp = (host: Host) => {
         store.remove('conversations', id);
         return {};
       }
-      if (verb === 'reply') {
-        const reply = text(body.text, 4000, 'Your reply', true);
-        c.status = 'person';
-        say(c, { from: 'person', text: reply });
-        save(c);
-      } else if (verb === 'solve') {
-        // What a person solved is worth keeping too, unless an article already covers it.
-        const replies = c.messages.filter((m) => m.from === 'person');
-        const first = c.messages.findIndex((m) => m.from === 'person');
-        const asked = c.messages.slice(0, first).filter((m) => m.from === 'visitor');
-        if (replies.length && asked.length && c.status !== 'solved') {
-          const linked = c.messages.map((m) => m.suggestionId).findLast(Boolean);
-          const known = linked ? store.get('suggestions', linked) : undefined;
-          learn(store, now(), {
-            kind: 'answer',
-            question: known?.question ?? asked.at(-1)!.text.replace(/\*\*/g, ''),
-            title: known?.title,
-            body: replies.map((m) => m.text).join('\n\n'),
-            basis: 'person',
-            botId: c.botId,
-            conversationId: c.id,
-          });
-        }
-        c.status = 'solved';
-        save(c);
-      } else if (verb === 'bot') {
-        c.status = 'bot';
-        say(c, { from: 'note', text: speak(c).back(store.get('bots', c.botId)?.name ?? 'The bot') });
-        save(c);
-      } else throw new Refuse(404, 'Nothing here.');
+      if (verb === 'reply') live.answer(c, me, text(body.text, 4000, 'Your reply', true));
+      else if (verb === 'join') {
+        if (live.join(c, me)) save(c);
+      } else if (verb === 'writing') {
+        live.writes(c);
+        return {};
+      } else if (verb === 'solve') live.solve(c);
+      else if (verb === 'bot') live.back(c);
+      else throw new Refuse(404, 'Nothing here.');
       const { token: _t, ...rest } = store.get('conversations', id)!;
       return { ...rest, notes: has(settings(), 'brief') ? briefOf(store, c) : null };
     }
@@ -1085,8 +1088,9 @@ export const createApp = (host: Host) => {
     try {
       const body = obj(req.body);
       if (path[0] === 'owner') {
-        if (!req.owner) throw new Refuse(401, 'Sign in first.');
-        return { status: 200, body: await owner(req.method, path.slice(1), body, req.home) };
+        const me = req.agent ? store.get('people', req.agent) : req.owner ? live.owner() : undefined;
+        if (!me) throw new Refuse(401, 'Sign in first.');
+        return { status: 200, body: await owner(req.method, path.slice(1), body, me, req.home) };
       }
       return { status: 200, body: await visitor(req.method, path, body, req.token, req.origin) };
     } catch (e) {
@@ -1096,7 +1100,7 @@ export const createApp = (host: Host) => {
     }
   };
 
-  return { handle, settings, tidy, refresh, begin, connectPlan, team: (c: Conversation) => team(store, c) };
+  return { handle, settings, tidy, refresh, begin, connectPlan, nameOwner: live.nameOwner, arrived: live.arrived, hear: live.hear, team: (c: Conversation) => team(store, c) };
 };
 
 export type App = ReturnType<typeof createApp>;
@@ -1116,4 +1120,15 @@ export type Door = {
   bots: { id: string; name: string; role: string; color: string }[];
 };
 export type VisitorMessage = Omit<Message, 'suggestionId' | 'basis' | 'ai'> & { unsure: boolean };
-export type VisitorConversation = { id: string; status: Conversation['status']; botId: string; messages: VisitorMessage[] };
+export type VisitorConversation = {
+  id: string;
+  status: Conversation['status'];
+  botId: string;
+  messages: VisitorMessage[];
+  /** Everyone from the team who wrote or joined here. */
+  people?: FaceOf[];
+  /** Who is in charge right now. */
+  person?: string | null;
+  ticket?: { number: number; about: string } | null;
+  writing?: boolean;
+};

@@ -40,14 +40,23 @@ const decode = (s: string) =>
     return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : '';
   });
 
+// Marks that no page can hold: where words may touch, and where a link begins and ends.
+const GAP = '\u0001';
+const LINK = '\u0002';
+const END = '\u0003';
+
 /** Turns a page into plain text with headings and lists kept. */
 export const htmlToText = (html: string) => {
   const title = decode(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim();
-  let main = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style|noscript|svg|nav|header|footer|form|template|iframe)\b[\s\S]*?<\/\1>/gi, ' ');
+  let main = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style|noscript|svg|nav|header|footer|form|template|iframe|select)\b[\s\S]*?<\/\1>/gi, ' ');
   main = main.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] ?? main.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1] ?? main.match(/<body\b[^>]*>([\s\S]*)/i)?.[1] ?? main;
-  const body = decode(
+  // Pages often put links and labels side by side with nothing between them. GAP becomes a space between two words, and nothing elsewhere.
+  const blocks = decode(
     main
-      .replace(/\s+/g, ' ')
+      .replace(/[\s\u0001-\u0003]+/g, ' ')
+      .replace(/<(a|button|label|summary|option|dt|dd|th|td|figcaption)\b[^>]*>/gi, (_, t: string) => GAP + (/^a$/i.test(t) ? LINK : ''))
+      .replace(/<\/(a|button|label|summary|option|dt|dd|th|td|figcaption)>/gi, (_, t: string) => (/^a$/i.test(t) ? END : '') + GAP)
+      .replace(/<\/span>(?=\s*(<[^>]+>\s*)*<span)/gi, GAP)
       .replace(/<h[1-6]\b[^>]*>/gi, '\n\n## ')
       .replace(/<li\b[^>]*>/gi, '\n- ')
       .replace(/<br\s*\/?>/gi, '\n')
@@ -55,12 +64,35 @@ export const htmlToText = (html: string) => {
       .replace(/<[^>]+>/g, ''),
   )
     .split('\n')
-    .map((l) => l.replace(/\s+/g, ' ').trim())
+    .map((l) => l.replace(/(?<=[\p{L}\p{N}.!?)%])[\u0001-\u0003]+(?=[\p{L}\p{N}(])/gu, (m) => (m.includes(GAP) ? m.replace(/\u0002|$/, ' $&') : m)).replaceAll(GAP, '').replace(/\s+/g, ' ').trim());
+  // A run of short links is a menu. On a page that has little else, it is what the page is for.
+  const menu = blocks.map((l) => l.includes(LINK) && l.length < 160 && !l.replace(/^[-#\s]+/, '').replace(/\u0002[^\u0003]*\u0003/g, '').trim());
+  const kept: string[] = [];
+  for (let i = 0; i < blocks.length; ) {
+    const from = i;
+    while (i < blocks.length && (menu[i] || !blocks[i])) i++;
+    const run = blocks.slice(from, i);
+    if (run.join('').split(LINK).length - 1 < 4) kept.push(...run);
+    else kept.push('');
+    if (i < blocks.length) kept.push(blocks[i++]);
+  }
+  const clean = (lines: string[]) => lines
     .join('\n')
+    .replace(/[\u0001-\u0003]/g, '')
     .replace(/\n-\s*(?=\n)/g, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
-  return { title, body };
+  const short = clean(kept);
+  return { title, body: short.length > 200 ? short : clean(blocks) };
+};
+
+/** "Send money | nsave Help" is about sending money. The rest is the name of the website. */
+export const ownTitle = (title: string, address: string) => {
+  const cut = /^(.{3,}?)\s+[|·•–—-]\s+([^|·•–—]{2,40})$/.exec(title);
+  if (!cut || !URL.canParse(address)) return title;
+  const host = new URL(address).hostname.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  const names = cut[2].toLowerCase().split(/\s+/).map((x) => x.replace(/[^\p{L}\p{N}]/gu, '')).filter((x) => x.length > 2);
+  return names.some((x) => host.includes(x) && !/^(help|support|the|www|com|org|docs)$/.test(x)) ? cut[1] : title;
 };
 
 /** Fetches the text of a public address, and says where it ended up. */
@@ -86,7 +118,7 @@ export const readPage = async (address: string) => {
   const { type, raw } = await fetchText(address);
   const page = /html/.test(type) ? htmlToText(raw) : { title: '', body: raw.trim() };
   if (page.body.length < 40) throw new Error('That page has no text to read. It may be drawn by scripts.');
-  return page;
+  return { ...page, title: ownTitle(page.title, address) };
 };
 
 const MOST_PAGES = 60;

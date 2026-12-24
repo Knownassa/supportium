@@ -1,0 +1,55 @@
+# Tickets, teammates and Slack
+
+A bot does not know everything. This is how a visitor reaches a person, and how your team answers.
+
+## Tickets
+
+A visitor presses the person at the top of the chat, or the bot offers it. A short form asks for their name, their email and what they need. What they asked last is filled in already.
+
+The ticket gets a number, and you find it under **Visitors** in the dashboard. Press **Join the chat**, or just reply. The bot steps back, and the logo of the chat turns into you.
+
+- **Give back** lets the bot answer again
+- **Mark as solved** closes the ticket, and turns your reply into a draft for the knowledge base
+- When the same visitor asks for a person again, they keep their ticket and its number
+
+Supportium sends no mail. When a visitor has left, their email is in the details of the chat, and pressing it opens your own mail app.
+
+You can switch the form off in **Settings**, **When someone waits for you**. Then a visitor waits at once, without saying who they are.
+
+## Your name and picture
+
+In **Settings**, **How visitors see you**, choose the name and picture that visitors see. Without a picture they see your first letters.
+
+## Teammates
+
+1. In **Settings**, **Your team**, press **Add a teammate** and fill in their name and email.
+2. Copy the link and send it to them. It works once, for a week.
+3. They open it, pick a password, and are in.
+
+A teammate sees visitors and their chats, answers them, and changes their own name and picture. They cannot see or change your bots, articles, models or settings, and cannot delete a chat.
+
+Someone forgot their password? Press **New password** beside their name for a fresh link. Someone left? Press **Remove**, and they are logged out at once.
+
+## Answer from Slack
+
+Each ticket becomes a thread in a channel you choose. Whoever replies in the thread answers the visitor, with their own name and picture from Slack.
+
+Slack has to reach your Supportium, so it needs a public address with https.
+
+1. In **Settings**, **Answer from Slack**, press **Connect Slack**, then **Open Slack**. Slack shows an app with everything filled in. Pick your workspace, press **Create**, then **Install to Workspace**.
+2. If Slack asks you to verify the address under **Event Subscriptions**, press **Retry** there.
+3. In the channel for tickets, write `/invite @Supportium`. Use a channel that only your team is in, because anyone there can answer.
+4. Copy the **Bot User OAuth Token** from **OAuth & Permissions**, and the **Signing Secret** from **Basic Information**. Paste both in Supportium with the name of the channel, and press **Connect**.
+
+In a ticket's thread:
+
+| You write | What happens |
+| --- | --- |
+| Any message | The visitor reads it in the chat |
+| `!done` | The ticket is marked as solved |
+| `!bot` | The bot answers again |
+| Anything else that starts with `!` | Only your team sees it |
+
+The app may write messages, read messages in channels it was invited to, and look up the names of people. Both keys are encrypted before they are stored. **Disconnect Slack** throws them away.
+
+A webhook for notices still works beside it, for Discord and other services. It only tells you that someone waits.
