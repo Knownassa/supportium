@@ -3,9 +3,8 @@
 // body scrolls instead of the window: things that are fixed to the screen then stay inside
 // the frame too. Everything is put back the way it was at the end.
 
-/** The frame around the page, in pixels. The top is taller, because the bot's name is there. */
-export interface Room { side: number; top: number }
-export const roomNow = (): Room => (innerWidth < 600 ? { side: 7, top: 46 } : { side: 12, top: 48 });
+/** How wide the frame around the page is, in pixels. The bot's name hangs in a notch at the top. */
+export const roomNow = () => (innerWidth < 600 ? 4 : 5);
 
 const TIME = 380;
 type Saved = [HTMLElement, string, string, string][];
@@ -43,9 +42,9 @@ export const frame = (calm: boolean): ((at_once?: boolean) => void) | null => {
   const top = scrollY;
   const tall = html.scrollHeight;
   const fit = () => {
-    const { side, top: head } = roomNow();
+    const side = roomNow();
     const scale = (innerWidth - 2 * side) / innerWidth;
-    return { height: `${Math.floor((innerHeight - head - side) / scale)}px`, transform: `translate(${side}px, ${head}px) scale(${scale})` };
+    return { height: `${Math.floor((innerHeight - 2 * side) / scale)}px`, transform: `translate(${side}px, ${side}px) scale(${scale})` };
   };
   put(html, { overflow: 'hidden', width: `${wide}px`, height: fit().height, 'min-height': '0', 'max-width': 'none', margin: '0', 'transform-origin': '0 0', transition: 'none', transform: 'translate(0px, 0px) scale(1)', 'scroll-behavior': 'auto' });
   put(body, {

@@ -74,7 +74,6 @@ export class Guide {
       this.layer.showPopover();
       if (this.shrink) this.unframe = frame(this.quiet.matches);
     }
-    this.layer.classList.toggle('framed', !!this.unframe);
     this.fit();
     addEventListener('resize', this.fit);
     this.at = { ...from };
@@ -105,9 +104,7 @@ export class Guide {
   }
 
   private fit = () => {
-    const { side, top } = this.unframe ? roomNow() : { side: 6, top: 6 };
-    this.layer.style.setProperty('--side', `${side}px`);
-    this.layer.style.setProperty('--top', `${top}px`);
+    this.layer.style.setProperty('--side', `${roomNow()}px`);
   };
 
   private go(state: GuideState) {
@@ -226,7 +223,8 @@ export class Guide {
   /** Puts the comment where it covers neither the target nor the bot's name, inside the screen. */
   private place(r: DOMRect | null) {
     // Without the scroll bar, which would cover the end of the comment, and inside the frame.
-    const { side, top } = this.unframe ? roomNow() : { side: 0, top: 0 };
+    const side = roomNow();
+    const bar = this.bar.getBoundingClientRect();
     const wide = this.unframe ? innerWidth - side - (document.body.offsetWidth - document.body.clientWidth) : document.documentElement.clientWidth || innerWidth;
     const w = this.note.offsetWidth;
     const hgt = this.note.offsetHeight;
@@ -240,19 +238,20 @@ export class Guide {
         { x: r.left - w - 20, y: r.top + r.height / 2 - 10 },
       ];
       const inside = spots
-        .map((s) => ({ x: Math.min(Math.max(side + 12, s.x), wide - w - 12), y: Math.min(Math.max(top + 12, s.y), innerHeight - side - hgt - 12) }))
+        .map((s) => ({ x: Math.min(Math.max(side + 12, s.x), wide - w - 12), y: Math.min(Math.max(side + 12, s.y), innerHeight - side - hgt - 12) }))
         .filter((s) => s.x + w < r.left - 4 || s.x > r.right + 4 || s.y + hgt < r.top - 4 || s.y > r.bottom + 4);
       const name = { left: this.at.x, right: this.at.x + this.cursor.offsetWidth, top: this.at.y, bottom: this.at.y + this.cursor.offsetHeight };
-      const clear = inside.find((s) => s.x + w < name.left || s.x > name.right || s.y + hgt < name.top || s.y > name.bottom - 4) ?? inside[0];
+      const free = inside.filter((s) => s.x + w < bar.left - 8 || s.x > bar.right + 8 || s.y + hgt < bar.top - 8 || s.y > bar.bottom + 8);
+      const clear = free.find((s) => s.x + w < name.left || s.x > name.right || s.y + hgt < name.top || s.y > name.bottom - 4) ?? free[0] ?? inside[0];
       if (clear) ({ x, y } = clear);
     }
     this.note.style.transform = `translate(${x}px, ${y}px)`;
-    // In the frame, the box covers nothing. Without one, it keeps out of the way of what is being shown.
-    if (this.unframe) return;
-    const high = Math.min(r ? Math.min(r.top - 8, this.at.y) : innerHeight, this.note.classList.contains('in') ? y : innerHeight);
-    const deep = Math.max(r ? r.bottom + 8 : 0, this.note.classList.contains('in') ? y + hgt : 0);
-    if (high < 72 && deep < innerHeight - 72) this.bar.classList.add('low');
-    else if (high >= 72) this.bar.classList.remove('low');
+    // The notch keeps out of the way of what is being shown, and hangs at the bottom for that long.
+    const beside = !r || r.right < bar.left - 12 || r.left > bar.right + 12;
+    const high = beside ? innerHeight : r.top - 8;
+    const deep = beside ? 0 : r.bottom + 8;
+    if (high < 60 && deep < innerHeight - 72) this.bar.classList.add('low');
+    else if (high >= 60) this.bar.classList.remove('low');
   }
 
   destroy() {

@@ -82,7 +82,7 @@ const Everything = () => {
         <h2>Chat on your website</h2>
         <Text label="Websites that can show the chat" hint="One on each line, such as https://nouka.example. Other sites are turned away." value={d.origins.join('\n')} set={(v) => set('origins')(v.split('\n'))} rows={3} />
         <Choice label="Chat colours" value={d.theme} set={set('theme')} options={[['auto', 'Follow the visitor'], ['light', 'Light'], ['dark', 'Dark']]} />
-        <Switch label="Shrink the page while a bot guides" hint="The page steps back into a frame in the bot’s colour, so that nothing on it is covered. Switched off, there is only a thin border." on={d.shrink !== false} set={set('shrink')} />
+        <Switch label="Shrink the page while a bot guides" hint="The page gets a little smaller, so that the thin border around it covers nothing. Switched off, the border lies on the edge of your page." on={d.shrink !== false} set={set('shrink')} />
         <p className="hint">The line for your website is on each bot’s page, under <b>Add to your website</b>.</p>
       </section> },
       { id: 'help', icon: 'knowledge', name: 'Help center', now: s.help?.on ? 'Public' : 'Off', on: !!s.help?.on, body: <HelpPart /> },

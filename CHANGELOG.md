@@ -10,7 +10,7 @@
 ### A faster guide that shows it is guiding
 
 - **Faster:** with an AI model, the bot answers and starts its cursor in one step instead of two, and the cursor itself sets off sooner
-- **The page steps back:** while a bot guides, the page shrinks into a frame in the bot's colour. A small box on the frame says who is guiding and how far along it is, and stops it. Prefer a thin border only? Switch off **Shrink the page while a bot guides** in Settings
+- **A border with a notch:** while a bot guides, a thin border in its colour goes around the page. A notch at the top says who is guiding and how far along it is, and stops it. The page gets a little smaller, so the border covers nothing. Prefer your page as it is? Switch off **Shrink the page while a bot guides** in Settings
 - **It can look:** an AI model that takes pictures can see the page as a picture when the names on it are not enough. What people typed and private parts are left out
 
 ### Analytics

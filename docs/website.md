@@ -22,11 +22,11 @@ To keep a part of the page out of it, mark that part:
 
 To turn the guide off, open the bot and switch off **Show visitors around**.
 
-## The frame while a bot guides
+## The border while a bot guides
 
-While a bot guides, your page shrinks a little into a frame in the bot's colour. The frame says who is guiding and has a Stop button. Your page is put back exactly as it was at the end. On a page where shrinking would upset the layout, there is only a border.
+While a bot guides, a thin border in its colour goes around your page. A notch at the top says who is guiding and at which step, and has a Stop button. It moves to the bottom when it would cover the thing the bot points at. Your page gets a little smaller for that time, so the border covers nothing, and is put back exactly as it was at the end. On a page where that would upset the layout, the border lies on its edge.
 
-Prefer the border everywhere? Switch off **Shrink the page while a bot guides** in **Settings**, **Chat on your website**.
+Prefer your page at its own size? Switch off **Shrink the page while a bot guides** in **Settings**, **Chat on your website**.
 
 ## Help the bot help your visitors
 
