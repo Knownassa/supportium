@@ -37,6 +37,14 @@ The visitor hears that the file was stopped. What you `found` is for you, in the
 
 > Whoever runs that service gets every file that people send you. Say so in your privacy notice.
 
+## What visitors agreed to
+
+Nobody sees a visitor's screen without their yes. A bot that wants to look asks first, and so do you: type `/screen` in their chat. The visitor sees the exact picture before it goes out, and presses **Share** or **No thanks**.
+
+Each answer is written down in the chat and in **Settings**, **Files and safety**: who was asked, by whom, when, on which page, and what they said. Screenshots that visitors took and sent themselves are there too. You can save all of it as a table.
+
+When a chat is deleted, its pictures go too. The record then keeps what was answered and when, without the visitor's name.
+
 ## Keep files in storage of your own
 
 Files lie on your server, encrypted. You can keep them in storage of your own instead: Amazon S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces, MinIO, or anything else that speaks S3. That helps when the server has little room, or starts fresh with every update.
