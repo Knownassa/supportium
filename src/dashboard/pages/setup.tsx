@@ -23,7 +23,7 @@ const Password = () => {
 };
 
 export const Setup = () => {
-  const { state, call, act, base, signOut, look, setLook } = useDesk();
+  const { state, call, act, base, signOut, account, look, setLook } = useDesk();
   const { draft: d, set, changed } = useDraft<Settings>(state.settings, JSON.stringify(state.settings));
   const [key, setKey] = useState('');
   const [notifyAddress, setAddress] = useState('');
@@ -79,6 +79,7 @@ export const Setup = () => {
         <Choice label="Delete a chat" hint="Counted from its last message. A visitor who is waiting is never deleted, and your articles stay." value={String(d.keepDays ?? 0)} set={(v) => set('keepDays')(Number(v))} options={[['0', 'Never'], ['30', 'After 30 days'], ['90', 'After 90 days'], ['365', 'After a year']]} />
       </section>
       {signOut && base === location.origin && <Password />}
+      {account}
       {signOut && <Button icon="out" onClick={signOut}>Sign out</Button>}
     </div>
   );

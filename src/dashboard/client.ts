@@ -48,6 +48,8 @@ export interface Desk {
   signOut?: () => void;
   /** Something the host wants the owner to see first. */
   notice?: ReactNode;
+  /** The host's own part at the end of Settings. */
+  account?: ReactNode;
 }
 export const DeskContext = createContext<Desk>(null as unknown as Desk);
 export const useDesk = () => useContext(DeskContext);

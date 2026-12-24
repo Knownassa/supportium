@@ -18,3 +18,24 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: npm run test:page
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose up --build --detach --wait --wait-timeout 90
+      - name: Make an owner, ask a question, and start again with the same data
+        run: |
+          set -e
+          code=$(docker compose logs supportium | grep -o 'setup=[0-9a-f]*' | cut -d= -f2)
+          post() { curl -fsS -H 'content-type: application/json' "$@"; }
+          post -d "{\"code\":\"$code\",\"password\":\"a long password\",\"example\":true}" http://localhost:4100/api/auth/setup
+          chat=$(post -d '{"door":"grp_front"}' http://localhost:4100/api/chat)
+          id=$(jq -r .conversation.id <<<"$chat"); token=$(jq -r .token <<<"$chat")
+          post -H "x-supportium-chat: $token" -d '{"text":"How long does delivery take?"}' "http://localhost:4100/api/chat/$id/message" | grep -q '2 working days'
+          curl -fsS http://localhost:4100/ | grep -q '<div id="app"'
+          curl -fsS http://localhost:4100/widget.js | grep -q supportium-chat
+          docker compose restart --timeout 20
+          docker compose up --detach --wait --wait-timeout 60
+          curl -fsS http://localhost:4100/api/auth/me | grep -q '"ready":true'
+      - if: failure()
+        run: docker compose logs
