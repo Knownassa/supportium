@@ -6,6 +6,8 @@ import { seed } from '../core/seed.ts';
 import { printSkill } from '../core/skillfile.ts';
 import { MemoryStore } from '../core/store.ts';
 
+/** The version in package.json. A test keeps the two the same. */
+export const VERSION = '1.1';
 /** Where the code lives. The page and its bot link to it. */
 export const REPO = 'https://github.com/Knownassa/supportium';
 /** Where people sign up for the hosted Supportium. While it is empty, the page says it opens soon. */
@@ -57,7 +59,7 @@ const questions = [
   ['Can it do things for my visitor?', 'It never presses anything on the page. A skill can call one address of yours, such as an order lookup, and can ask the visitor to confirm first.'],
   ['Where are the chats kept?', 'On your own server when you run Supportium yourself, and on ours when we host it. If you connect an AI provider, each question goes to that provider with the matching articles and the names on the page.'],
   ['Is the hosted one different?', 'The bots, skills, guide and dashboard are the same. With the hosted one you sign up instead of setting up a server, and we keep it running.'],
-  ['How finished is it?', 'This is version 1.0. Every change is checked automatically, but it has not run on a busy website yet, so start with a small one.'],
+  ['How finished is it?', `This is version ${VERSION}. Every change is checked automatically, but it has not run on a busy website yet, so start with a small one.`],
 ];
 
 const hero = `
@@ -65,7 +67,7 @@ const hero = `
   <a class="brand" href="#">${face(LIME)}Supportium</a>
   <nav aria-label="On this page"><a href="#how">How it works</a><a href="#team">Teams</a><a href="#built">Skills</a><a href="#get">Get it</a></nav>
   ${REPO ? `<a class="l-star" href="${REPO}" aria-label="Star Supportium on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1-5.4-3-5.4 3 1.1-6.1-4.5-4.3 6.1-.8Z"/></svg><span>GitHub</span><b hidden></b></a>` : ''}
-  <a class="l-key small" href="#dashboard" aria-label="Open the dashboard"><span class="l-long">Open the </span><span class="l-word">dashboard</span></a>
+  <a class="l-key small" href="#demo" aria-label="Try the demo"><span class="l-long">Try the </span><span class="l-word">demo</span></a>
 </header>
 <section class="hero">
   <div class="say">
@@ -154,8 +156,8 @@ const doors = `
 <section class="doors" data-grow>
   <a href="#shop" class="cust"><h2>Be the customer</h2><p>Walk into Nouka Prints, a made-up photo lab, and ask its bots anything. Try “Where is the gift receipt?”</p>
     <div class="pics" aria-hidden="true"><i class="pic river"></i><i class="pic tea"></i><i class="pic night"></i></div><span class="go">Open the example shop</span></a>
-  <a href="#dashboard" class="own"><h2>Be the owner</h2><p>See the same shop from behind the counter. Bots and visitors are listed like people you message.</p>
-    <div class="l-rows" aria-hidden="true">${row(LIME, 'Supportium', '2 things need you', '2')}${row(BLUE, 'Dak', 'Orders, delivery, damaged parcels')}${row(CORAL, 'Hishab', 'Payments, invoices, refunds')}</div><span class="go">Open the dashboard</span></a>
+  <a href="#demo" class="own"><h2>Be the owner</h2><p>See the same shop from behind the counter. Bots and visitors are listed like people you message.</p>
+    <div class="l-rows" aria-hidden="true">${row(LIME, 'Supportium', '2 things need you', '2')}${row(BLUE, 'Dak', 'Orders, delivery, damaged parcels')}${row(CORAL, 'Hishab', 'Payments, invoices, refunds')}</div><span class="go">Try the demo</span></a>
 </section>`;
 
 const mark = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -181,6 +183,6 @@ const setup = `
 </section>
 <section class="faq"><h2>Good to know</h2><div>${questions.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>
 <footer>${face(LIME)}<p>Ask the bot in the corner.<br>It knows this page.</p>
-  <nav aria-label="More"><a href="#shop">Example shop</a><a href="#dashboard">Dashboard</a><a href="#get">Free or hosted</a>${REPO ? `<a href="${REPO}">GitHub</a>` : ''}</nav><small>Supportium 1.0, Apache 2.0</small></footer>`;
+  <nav aria-label="More"><a href="#shop">Example shop</a><a href="#demo">Demo</a><a href="#get">Free or hosted</a>${REPO ? `<a href="${REPO}">GitHub</a>` : ''}</nav><small>Supportium ${VERSION}, Apache 2.0</small></footer>`;
 
 export const landing = `${hero}<main>${how}${teams}${skills}${builtIn}${doors}${get}${setup}</main>`.replace(/>\n\s*</g, '><');

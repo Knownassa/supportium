@@ -1,7 +1,7 @@
 // The bot on the landing page. It is a real Supportium bot that knows about Supportium.
 
 import type { Store } from '../core/store.ts';
-import { HOSTED, REPO } from './landing.ts';
+import { HOSTED, REPO, VERSION } from './landing.ts';
 
 const ARTICLES = [
   ['What Supportium is', 'Supportium is an open source support bot for websites. It answers from your knowledge base, guides visitors with a second cursor, and tells you what to write down next.'],
@@ -18,7 +18,8 @@ const ARTICLES = [
   ['What a skill is', 'A skill is a job written down once: when to use it and what to do. It can walk a visitor through the page, collect details in a short form, or call an address of yours.'],
   ['Skills that come built in', 'Every bot can make a tour of a page, find what a form is missing, explain what someone points at, notice when someone is stuck, and ask a teammate. For you, it briefs whoever takes over a chat, learns a path by watching you, keeps a path that worked, and tells you when one broke.'],
   ['How do I hear about a visitor who waits?', 'Paste a webhook address from Slack, Discord or another service in Settings, and you hear about it at once. The dashboard shows it too.'],
-  ['Which version is this?', 'This is version 1.0. It has not run on a busy website yet, so start with a small one.'],
+  ['Is there a demo?', 'Yes. Press **Try the demo** at the top of this page to see the owner’s dashboard with sample data. You can also visit the example shop and ask its bots anything. Nothing is saved, and you need no account.'],
+  ['Which version is this?', `This is version ${VERSION}. It has not run on a busy website yet, so start with a small one.`],
   ['Is it open source, and where is the code?', REPO ? `Yes, under the Apache 2.0 licence. The code is at ${REPO}` : 'It is being made as open source, under the Apache 2.0 licence. The code is not public yet.'],
 ];
 

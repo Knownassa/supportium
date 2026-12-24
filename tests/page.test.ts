@@ -22,7 +22,7 @@ const until = async <T>(what: string, look: () => T | null | undefined | false) 
 };
 const at = () => d.documentElement.dataset.view;
 const chat = () => d.querySelector(at() === 'home' ? '#landing supportium-chat' : '#app supportium-chat')!.shadowRoot!;
-const visit = async (where: 'home' | 'shop' | 'dashboard') => {
+const visit = async (where: 'home' | 'shop' | 'demo') => {
   dom.window.location.hash = where === 'home' ? '' : where;
   await until(`the ${where} page`, () => at() === where);
 };
@@ -71,6 +71,11 @@ before(async () => {
   await until('the chat', () => d.querySelector('#landing supportium-chat'));
 });
 after(() => dom.window.close());
+
+test('the website names the version it belongs to', () => {
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+  assert.match(text(d.querySelector('#landing footer')), new RegExp(`Supportium ${version.replace(/\.\d+$/, '')},`));
+});
 
 test('the landing page shares no class names with the shop or the dashboard', () => {
   const names = (css: string) => new Set([...css.replace(/\{[^{}]*\}/g, '{}').matchAll(/\.([a-z][\w-]*)/gi)].map((m) => m[1]));
@@ -130,7 +135,7 @@ test('a question solved from the page becomes an article once the owner approves
   assert.match(await ask('Where is the gift receipt?'), /right here on this page/);
   await comment('Gift receipt');
   await press(() => chat().querySelector('.note')!, 'Done');
-  await visit('dashboard');
+  await visit('demo');
   const draft = await until('the draft', () => [...desk().querySelectorAll('.draft')].find((x) => x.querySelector('input')!.value.includes('gift receipt')));
   await press(() => draft, 'Add to knowledge base');
   await until('the notice', () => /Added to your knowledge base/.test(text(d.querySelector('.toast'))));
@@ -178,7 +183,7 @@ test('someone whose form is refused twice is offered help, and the cursor goes f
 });
 
 test('the owner records a path by walking it, and the bot walks it for the next visitor', async () => {
-  await visit('dashboard');
+  await visit('demo');
   await press(() => desk().querySelector('.roster')!, 'Skills');
   await press(() => desk().querySelector('.list')!, 'Skill');
   await press(() => desk().querySelector('.starts')!, 'Change a password');
@@ -221,7 +226,7 @@ const type = async (words: string) => {
 };
 
 test('the brief for a waiting visitor, then every other page from there', async () => {
-  await visit('dashboard');
+  await visit('demo');
   await press(() => desk().querySelector('.tabs')!, 'Visitors');
   await press(() => desk().querySelector('.lines')!, 'Visitor');
   await until('the brief', () => /Before you answer.*They asked/.test(text(desk().querySelector('main'))));
@@ -232,8 +237,15 @@ test('the brief for a waiting visitor, then every other page from there', async 
   await press(() => desk().querySelector('.tabs')!, 'Bots');
 });
 
+test('an old link to the dashboard opens the demo', async () => {
+  await visit('home');
+  dom.window.location.hash = 'dashboard';
+  await until('the demo', () => at() === 'demo');
+  assert.equal(dom.window.location.hash, '#demo');
+});
+
 test('the owner asks a bot, teaches it the answer, and it knows', async () => {
-  await visit('dashboard');
+  await visit('demo');
   await press(() => desk().querySelector('.roster')!, 'Dak');
   assert.match(await type('Can I collect my order at the shop?'), /do not have an answer/);
   await press(desk, 'Teach the answer');
@@ -245,7 +257,7 @@ test('an unknown question is admitted, and every dashboard page opens', async ()
   await visit('shop');
   chat().querySelector<HTMLButtonElement>('.launch')!.click();
   assert.match(await ask('Do you print on wood?'), /do not have an answer/);
-  await visit('dashboard');
+  await visit('demo');
   const main = () => text(desk().querySelector('main'));
   for (const [name, seen] of [['Supportium', /wood|need/], ['Nouka help desk', /passes each question/], ['Hishab', /Payments/], ['Knowledge', /Matte or glossy/], ['Skills', /free reprint.*Built in, for every bot.*Find what a form is missing/], ['Settings', /AI model/]] as const) {
     await press(() => desk().querySelector('.roster')!, name);
@@ -261,7 +273,7 @@ test('an unknown question is admitted, and every dashboard page opens', async ()
 });
 
 test('the owner tries the choice of AI models, and a subscription is only for the owner', async () => {
-  await visit('dashboard');
+  await visit('demo');
   await press(() => desk().querySelector('.rfoot')!, 'Settings');
   const part = () => [...d.querySelectorAll('.setup section')].find((x) => text(x).startsWith('AI model'))!;
   await until('the providers', () => part() && button(part(), 'OpenRouter'));

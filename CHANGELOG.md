@@ -14,6 +14,10 @@
 
 Your provider, model and key from 1.0 stay as they are. How it works is in [docs/models.md](docs/models.md).
 
+### On the website
+
+- The dashboard with sample data is now called the demo, at `#demo`. Links to `#dashboard` still work
+
 ### For developers
 
 - `settings.provider` is now `settings.models`, and `PUT /api/owner/settings` no longer takes a provider or a key. Use `/api/owner/connections` and `/api/owner/models`

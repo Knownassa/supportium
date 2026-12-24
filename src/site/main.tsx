@@ -16,8 +16,12 @@ import { findSample, sampleModel, type Sample } from './sample.ts';
 import { mountShop, shopCss } from './shop.ts';
 import type { Tab } from './tab.ts';
 
-type View = 'home' | 'shop' | 'dashboard';
-const view = (): View => (location.hash === '#shop' ? 'shop' : location.hash === '#dashboard' ? 'dashboard' : 'home');
+type View = 'home' | 'shop' | 'demo';
+const view = (): View => (location.hash === '#shop' ? 'shop' : location.hash === '#demo' ? 'demo' : 'home');
+// The demo was at #dashboard until 1.1. Links from then still work.
+const moved = () => { if (location.hash === '#dashboard') location.replace('#demo'); };
+moved();
+addEventListener('hashchange', moved);
 const watch = (on: () => void) => {
   addEventListener('hashchange', on);
   return () => removeEventListener('hashchange', on);
@@ -78,12 +82,13 @@ const Stage = ({ again }: { again: () => void }) => {
     <div className="stage">
       <div className="strip">
         <a className="back" href="#"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m14.5 5-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>Supportium</a>
-        <p>{at === 'shop' ? 'An example shop, the way its customers see it.' : 'The shop owner’s dashboard, with sample data.'} Nothing is saved.</p>
+        <b className="tag">Demo</b>
+        <p>{at === 'shop' ? 'An example shop, the way its customers see it.' : 'The shop owner’s side, with sample data.'} Nothing is saved.</p>
         {sample && <button type="button" className="ai" aria-pressed={ai} onClick={() => setAi(!ai)}><i />{ai ? 'AI answers on' : 'Turn on AI answers'}</button>}
         <button type="button" onClick={again}>Start over</button>
       </div>
-      <div className="side" hidden={at === 'dashboard'} ref={shop} />
-      <div className="side" hidden={at !== 'dashboard'}>{tab && owner && <Dashboard call={owner} transport={tab.transport} base="" tick={tick} record={record} />}</div>
+      <div className="side" hidden={at === 'demo'} ref={shop} />
+      <div className="side" hidden={at !== 'demo'}>{tab && owner && <Dashboard call={owner} transport={tab.transport} base="" tick={tick} record={record} />}</div>
     </div>
   );
 };
@@ -101,7 +106,7 @@ const show = () => {
   landing.hidden = now !== 'home';
   app.hidden = now === 'home';
   document.documentElement.dataset.view = now;
-  document.title = now === 'shop' ? 'Example shop, Supportium' : now === 'dashboard' ? 'Dashboard, Supportium' : 'Supportium';
+  document.title = now === 'shop' ? 'Example shop, Supportium' : now === 'demo' ? 'Demo, Supportium' : 'Supportium';
   if (now !== 'home' && !root) {
     root = createRoot(app);
     root.render(<StrictMode><Example /></StrictMode>);

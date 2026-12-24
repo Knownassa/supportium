@@ -57,9 +57,9 @@ Start with a single bot that does everything. When it gets busy, make a group: t
 
 ## A dashboard like a chat app
 
-<a href="https://supportium.vercel.app/#dashboard"><img src="docs/pictures/dashboard.png" width="100%" alt="The dashboard: bots and groups listed like chats, with what needs an answer in the middle"></a>
+<a href="https://supportium.vercel.app/#demo"><img src="docs/pictures/dashboard.png" width="100%" alt="The dashboard: bots and groups listed like chats, with what needs an answer in the middle"></a>
 
-Your bots, groups and visitors are listed like people you message. Open a bot to see what it needs from you, ask it what a visitor would, or teach it something new. [Try it with sample data](https://supportium.vercel.app/#dashboard).
+Your bots, groups and visitors are listed like people you message. Open a bot to see what it needs from you, ask it what a visitor would, or teach it something new. [Try the demo](https://supportium.vercel.app/#demo).
 
 ## Run it
 
