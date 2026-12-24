@@ -391,6 +391,31 @@ test('an article is written on a page that looks like the article, and shows up 
   assert.deepEqual(errors, []);
 });
 
+test('tickets have a list of their own, and the owner a page of their own above it', async () => {
+  await visit('demo');
+  const roster = () => desk().querySelector('.roster')!;
+  await press(() => desk().querySelector('.tabs')!, 'Tickets');
+  await until('the tickets by who has them', () => /Waiting for a person.*#\d+, .*days? left/.test(text(roster().querySelector('.lines'))));
+  roster().querySelector<HTMLButtonElement>('.lines .line')!.click();
+  await until('the chat, with the list still there', () => desk().querySelector('.talk > header') && desk().querySelector('.tabs [aria-selected=true]')!.textContent!.startsWith('Tickets'));
+  roster().querySelector<HTMLButtonElement>('.mebar')!.click();
+  const main = () => desk().querySelector('main')!;
+  await until('the page about Rupa', () => /You.*Rupa Akter.*How visitors see you.*This dashboard/.test(text(main())));
+  const position = [...main().querySelectorAll<HTMLInputElement>('input')].find((i) => i.placeholder === 'Customer care')!;
+  Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(position, 'Lab manager');
+  position.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  await press(main, 'Save');
+  await until('the new position in the bar', () => /Lab manager/.test(text(roster().querySelector('.mebar'))));
+  // The brand's colour is the main colour of the chat.
+  await press(() => desk().querySelector('.rfoot')!, 'Settings');
+  await press(() => d.querySelector('.setnav')!, 'Brand');
+  await until('the colours', () => d.querySelector('.setpage .swatches'));
+  d.querySelector<HTMLButtonElement>('.setpage .swatches [aria-label="#6b4fd8"]')!.click();
+  await press(() => d.querySelector('.setpage')!, 'Save');
+  await until('the chat in the new colour', () => chat().querySelector<HTMLElement>('.wrap')!.style.getPropertyValue('--c') === '#6b4fd8');
+  assert.deepEqual(errors, []);
+});
+
 test('the owner adds a teammate, and Settings says how to answer from Slack', async () => {
   await visit('demo');
   await press(() => desk().querySelector('.rfoot')!, 'Settings');
@@ -412,7 +437,9 @@ test('the owner adds a teammate, and Settings says how to answer from Slack', as
   await until('the new team', () => /Night shift.*Tanim/.test(text(part().querySelector('.people'))));
   // Something half written follows along from one part to the next, and can be undone.
   await open('Brand', /What every bot should know/);
-  await open('Files and safety', /Virus scanner: Example scanner.*None so far/);
+  await open('Files and safety', /Virus scanner: Example scanner.*A check of your own.*Where files are kept.*On this server.*None so far/);
+  await press(part, 'Cloudflare R2');
+  await until('what it asks for', () => /Bucket.*Access key ID.*Secret/.test(text(part())));
   part().querySelector<HTMLButtonElement>('[role=switch]')!.click();
   await open('Old chats', /not saved/);
   await press(() => part().querySelector('.unsaved')!, 'Undo');

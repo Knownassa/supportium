@@ -24,7 +24,7 @@ You can switch the form off in **Settings**, **Tickets and notices**. Then a vis
 
 ## A real person in the chat
 
-In **Settings**, **How visitors see you**, add your picture, your name and your position, such as "Customer care". When you join a chat, the visitor sees all three. Without a picture they see your first letters.
+Press your picture at the top left of the dashboard. On that page you add your picture, your name and your position, such as "Customer care". When you join a chat, the visitor sees all three. Without a picture they see your first letters.
 
 The owner can change the name and position of everyone under **People**. Someone who answers from Slack brings their name, picture and job title from there.
 

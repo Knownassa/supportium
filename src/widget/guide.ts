@@ -58,12 +58,14 @@ export class Guide {
     return !!this.state;
   }
 
-  start(state: GuideState, who: { name: string; color: string; ink: string }, from: { x: number; y: number }, end: (finished: boolean) => void, missed: (index: number) => void = () => {}) {
+  start(state: GuideState, who: { name: string; color: string; ink: string; /** The brand's colour, for the border. */ tint: string; on: string }, from: { x: number; y: number }, end: (finished: boolean) => void, missed: (index: number) => void = () => {}) {
     this.stop(false, true);
     this.end = end;
     this.missed = missed;
-    this.layer.style.setProperty('--c', who.color);
-    this.layer.style.setProperty('--on', who.ink);
+    for (const [el, c, on] of [[this.layer, who.tint, who.on], [this.cursor, who.color, who.ink]] as const) {
+      el.style.setProperty('--c', c);
+      el.style.setProperty('--on', on);
+    }
     this.cursor.querySelector('.tag')!.textContent = who.name;
     this.bar.replaceChildren(svg(faceSvg(who.color), 'pic'), h('b', {}, this.words.guiding(who.name)), h('span', { class: 'steps' }), h('button', { type: 'button', onclick: () => this.stop(false) }, this.words.end));
     this.bar.classList.remove('low');

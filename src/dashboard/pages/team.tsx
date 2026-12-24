@@ -13,38 +13,6 @@ export const shrink = async (file: File) => {
   return canvas.toDataURL('image/jpeg', 0.86);
 };
 
-/** The name and picture that visitors see when this person joins. */
-export const MePart = () => {
-  const { state, call, act } = useDesk();
-  const { me } = state;
-  const [name, setName] = useState(me.name);
-  const [position, setPosition] = useState(me.position ?? '');
-  const dirty = name.trim() !== me.name || position.trim() !== (me.position ?? '');
-  const save = (body: Partial<Person>) => act(() => call('PUT', 'me', body), 'Saved');
-  const pick = (file?: File) => file && act(async () => {
-    const photo = await shrink(file).catch(() => { throw new Error('That picture could not be opened. Try a JPG or a PNG.'); });
-    return call('PUT', 'me', { photo });
-  }, 'Saved');
-  return (
-    <section className="form">
-      <h2>How visitors see you</h2>
-      <p className="hint under-title">When you join a chat, its logo turns into you: your picture, your name and what you do.</p>
-      <div className="mine">
-        <span className="turning" key={me.photo || me.color}><Avatar p={{ ...me, name }} size={76} /></span>
-        <div className="stack">
-          <Text label="Name" value={name} set={setName} max={40} />
-          <Text label="Position" value={position} set={setPosition} max={60} placeholder="Customer care" />
-          <div className="row">
-            {dirty && <Button look="main" disabled={!name.trim()} onClick={() => save({ name, position })}>Save</Button>}
-            <label className="btn plain">{me.photo ? 'Change picture' : 'Add a picture'}<input type="file" id="photo" accept="image/*" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
-            {me.photo && <Button look="quiet" onClick={() => save({ photo: '' })}>Remove picture</Button>}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-};
-
 const ROLE: Record<Person['role'], string> = { owner: 'Owner', agent: 'Answers visitors', slack: 'Answers from Slack' };
 
 export const TeamPart = () => {

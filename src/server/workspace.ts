@@ -6,7 +6,9 @@ import { FIRST, isPlan } from '../core/connect.ts';
 import { openChatgpt } from './chatgpt.ts';
 import { cliModel, cliModels, cliState } from './cli.ts';
 import { anthropicModel, anthropicModels, openaiHear, openaiModel, openaiModels } from './models.ts';
+import { openBucket } from './bucket.ts';
 import { openFiles } from './files.ts';
+import { openGuard } from './guard.ts';
 import { openMail } from './mail.ts';
 import { openScanner } from './scan.ts';
 import { openSlack } from './slack.ts';
@@ -41,13 +43,17 @@ export const openWorkspace = (dataDir: string, { keys = {}, plans = false, team,
     return (on.baseUrl === OPENAI || on.id === FIRST ? keys.openai : '') ?? '';
   };
   const chatgpt = plans ? openChatgpt({ read: (n) => vault.open(store.secret(n) ?? ''), write: (n, v) => store.setSecret(n, v && vault.seal(v)) }) : null;
-  const slack = openSlack({ read: () => vault.open(store.secret('slack') ?? ''), write: (v) => store.setSecret('slack', v && vault.seal(v)) });
+  /** One secret of the owner's, kept encrypted under its name. */
+  const locked = (name: string) => ({ read: () => vault.open(store.secret(name) ?? ''), write: (v: string) => store.setSecret(name, v && vault.seal(v)) });
+  const slack = openSlack(locked('slack'));
   const app = createApp({
     store,
     slack: slack.host,
     team: team?.(store),
-    mail: openMail({ read: () => vault.open(store.secret('mail') ?? ''), write: (v) => store.setSecret('mail', v && vault.seal(v)), anywhere: plans }),
+    mail: openMail({ ...locked('mail'), anywhere: plans }),
     files: openFiles(dataDir, vault),
+    guard: openGuard({ ...locked('guard'), anywhere: plans }),
+    bucket: openBucket({ ...locked('bucket'), anywhere: plans, vault }),
     ...(process.env.CLAMAV && { scanner: openScanner(process.env.CLAMAV) }),
     async hear(data, type, name) {
       const s = store.get('settings', 'settings');

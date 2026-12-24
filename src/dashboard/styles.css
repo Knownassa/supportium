@@ -35,6 +35,7 @@ body{margin:0}
 .tabs{display:flex;gap:4px;padding:12px 12px 6px}
 .tabs button{display:flex;align-items:center;gap:7px;min-height:36px;padding:0 14px;border:0;border-radius:18px;background:none;color:var(--mute);font-weight:600;font-size:15px}
 .tabs button:hover{color:var(--ink)}.tabs [aria-selected=true]{background:var(--soft);color:var(--ink)}
+.tabs.seg{position:relative;gap:0;margin:12px 12px 6px;padding:4px;border-radius:22px 22px 8px 22px;background:var(--soft)}.tabs.seg::before{content:"";position:absolute;top:4px;bottom:4px;left:0;width:var(--gw,0);transform:translateX(var(--gx,0));border-radius:18px 18px 6px 18px;background:light-dark(#fff,#24505a)}.tabs.seg.glides::before{transition:transform .32s var(--go),width .32s var(--go)}.tabs.seg button{position:relative;flex:1 1 auto;justify-content:center;padding:0 10px}.tabs.seg [aria-selected=true]{background:none}
 .roster strong{min-width:21px;padding:0 6px;border-radius:11px;background:var(--lime);color:#071c21;font-size:12.5px;font-weight:700;line-height:21px;text-align:center}
 .lines{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:2px 8px 16px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .lines h2{padding:16px 10px 6px;font-size:14px;font-weight:600;color:var(--mute);letter-spacing:0}.lines .calm{padding:14px 10px}
@@ -45,9 +46,16 @@ body{margin:0}
 .line em{flex:none;padding:0 7px;border-radius:7px;background:var(--soft);color:var(--mute);font-size:12.5px;font-style:normal;font-weight:600;line-height:19px}.line[aria-current] em{background:light-dark(#e9efec,#24505a);color:var(--ink)}.line em.strong{background:light-dark(#ffe3cd,#4a2b14);color:var(--warm)}
 .line small{display:flex;flex-direction:column;align-items:flex-end;gap:4px;align-self:flex-start;padding-top:2px;font-size:13px}.line time{color:var(--mute);white-space:nowrap}
 .sq{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:16px;background:var(--soft);color:var(--mute)}
-.rfoot{display:flex;gap:4px;padding:8px 10px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
-.rfoot button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 4px;border:0;border-radius:15px;background:none;color:var(--mute);font-size:13px;font-weight:600}
-.rfoot button:hover{color:var(--ink);background:light-dark(#dfe8e4,#0e262c)}.rfoot [aria-current]{background:light-dark(#fff,#17353c);color:var(--ink)}
+/* The bar at the bottom floats, and one lime mark slides to the page that is open. */
+.rfoot{position:relative;display:flex;margin:6px 12px max(12px,env(safe-area-inset-bottom));padding:7px 6px 8px;border:1px solid var(--line);border-radius:26px 26px 9px 26px;background:light-dark(#fff,#0c2126);box-shadow:0 10px 30px rgba(3,14,17,.16)}
+.rfoot::before{content:"";position:absolute;top:7px;left:0;width:54px;height:32px;border-radius:16px 16px 6px 16px;background:var(--lime);opacity:0;transform:translateX(calc(var(--gx,0px) + var(--gw,0px)/2 - 27px)) scale(.6)}
+.rfoot:has([aria-current=page])::before{opacity:1;transform:translateX(calc(var(--gx,0px) + var(--gw,0px)/2 - 27px))}.rfoot.glides::before{transition:transform .36s var(--go),opacity .2s}
+.rfoot button{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0;border:0;background:none;color:var(--mute);font-size:12.5px;font-weight:600;line-height:1.35}
+.rfoot svg{box-sizing:content-box;padding:5.5px 16px;border-radius:16px 16px 6px 16px;transition:background .16s,color .2s}.rfoot button:hover{color:var(--ink)}.rfoot button:not([aria-current=page]):hover svg{background:var(--soft)}
+.rfoot [aria-current=page]{color:var(--ink)}.rfoot [aria-current=page] svg{color:#071c21}
+/* Whoever is logged in, above everything else. */
+.mebar{display:flex;align-items:center;gap:12px;margin:-4px 12px 10px;padding:6px 12px 6px 6px;border:0;border-radius:27px 27px 9px 27px;background:none;text-align:left;transition:background .16s}.mebar:hover{background:light-dark(#dfe8e4,#0e262c)}.mebar[aria-current=page]{background:light-dark(#fff,#17353c)}
+.mebar>span:not(.avatar){flex:1}.mebar b,.mebar i{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}.mebar b{font-weight:680}.mebar i{font-style:normal;font-size:13.5px;color:var(--mute)}.mebar>svg{flex:none;color:var(--mute);transform:scaleX(-1);transition:transform .24s var(--go)}.mebar:hover>svg{transform:scaleX(-1) translateX(-3px)}.mebar .avatar{transition:transform .3s var(--spring)}.mebar:hover .avatar{transform:scale(1.06) rotate(-3deg)}
 .desk>main{scrollbar-width:thin;scrollbar-color:var(--line) transparent;grid-area:1/2;position:relative;overflow:auto;margin:8px 8px 8px 0;background:var(--sheet);border-radius:26px;overscroll-behavior:contain}
 
 .room{display:grid;grid-template-columns:minmax(0,1fr);height:100%}.room.open{grid-template-columns:minmax(0,1fr) 372px}
@@ -215,8 +223,8 @@ aside section .btn{margin-top:12px}aside dl{display:grid}aside dd+dt{margin-top:
 .glide .line[aria-current],.glide .line[aria-current]:hover,.glide .artrow[aria-current=true]{background:none}
 .line,.artrow{transition:background .16s}.line>.facebox,.line>.faces,.line>.avatar,.line>.sq{transition:transform .3s var(--spring)}.line:hover>.facebox,.line:hover>.faces,.line:hover>.avatar,.line:hover>.sq{transform:scale(1.07) rotate(-3deg)}.line:active>.facebox,.line:active>.faces,.line:active>.avatar{transform:scale(.94)}
 .artrow b{transition:transform .24s var(--go)}.artrow:hover b{transform:translateX(3px)}
-.btn,.tabs button,.rfoot button,.facts button,.tiles button,.choice button,.pill,.sendit,.slip,.picked{transition:transform .16s var(--go),background .16s,border-color .16s,color .16s,box-shadow .16s}
-.btn:active:enabled,.tabs button:active,.rfoot button:active,.facts button:active,.tiles button:active:enabled,.choice button:active,.pill:active,.slip:active{transform:scale(.965)}
+.btn,.tabs button,.facts button,.tiles button,.choice button,.pill,.sendit,.slip,.picked{transition:transform .16s var(--go),background .16s,border-color .16s,color .16s,box-shadow .16s}
+.btn:active:enabled,.tabs button:active,.rfoot button:active svg,.mebar:active,.facts button:active,.tiles button:active:enabled,.choice button:active,.pill:active,.slip:active{transform:scale(.965)}
 .sendit:enabled:hover{transform:rotate(-8deg) scale(1.05)}.sendit:enabled:active{transform:translate(4px,-4px) scale(.92)}
 .rfoot [aria-current] svg{animation:pop .4s var(--spring)}.ticks [aria-checked=true] svg,.members .on svg{animation:pop .34s var(--spring)}.roster strong{animation:pop .4s var(--spring)}
 .switch i{transition:transform .3s var(--spring)}.switch button:active i{width:30px}.switch [aria-checked=true]:active i{transform:translateX(16px)}
@@ -338,3 +346,16 @@ dl.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));g
 .desk .form>pre,.desk .form>.row+pre{margin:14px 0 0;padding:15px 17px;border-radius:16px 16px 5px 16px;background:#071c21;color:#e2f0b0;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:inset 0 0 0 1px var(--line)}
 .people li:not(.open){flex-wrap:wrap;column-gap:14px;row-gap:2px}.people li:not(.open)>span:nth-child(2){flex:1 1 240px}
 .any input{overflow:hidden;border-radius:12px 12px 5px 12px}.any input::-webkit-color-swatch-wrapper{padding:0}.any input::-webkit-color-swatch{border:0;border-radius:12px 12px 5px 12px}.any input::-moz-color-swatch{border:0}
+
+/* A ticket in the list, until a person has it. */
+.sq.tick.waiting{background:light-dark(#ffe3cd,#4a2b14);color:var(--warm)}
+/* Your own page. */
+.mecard{display:flex;align-items:center;gap:24px;max-width:680px;margin-bottom:30px;padding:24px;border-radius:32px 32px 10px 32px;background:var(--soft)}.mepic{position:relative;flex:none;border-radius:50% 50% 14% 50%;cursor:pointer}.mepic input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.mepic i{position:absolute;right:-5px;top:-1px;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--lime);color:#071c21;box-shadow:0 0 0 4px var(--soft);transition:transform .3s var(--spring)}.mepic:hover i{transform:scale(1.1) rotate(-8deg)}.mepic:has(input:focus-visible),.mepic.over{outline:2.5px solid var(--focus);outline-offset:4px}
+.mewho{flex:1}.desk .mewho h2{font-size:25px;letter-spacing:-.02em;overflow-wrap:anywhere}.mewho p{color:var(--mute);overflow-wrap:anywhere}.mewho .btn{margin:8px 0 0 -12px}.swatches.minis{gap:8px;margin-top:14px}.swatches.minis button{width:30px;height:30px;padding:0;border:0;border-radius:50% 50% 14% 50%;box-shadow:0 0 0 1.5px var(--line)}.swatches.minis button[aria-pressed=true]{box-shadow:0 0 0 2.5px var(--soft),0 0 0 5px var(--ink)}
+.joins{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:24px 24px 9px 24px;background:var(--c);color:var(--on)}.joins>span{display:flex;align-items:center;gap:10px;min-width:0}.joins>span:last-child{flex:1}.joins>span:first-child{opacity:.72}.joins .facebox{padding:6px;border-radius:50%;background:#0b2328}.joins>svg{flex:none;transform:scaleX(-1)}.joins b{line-height:1.25;overflow-wrap:anywhere}.joins i{display:block;font-style:normal;font-weight:500;font-size:13.5px;opacity:.85}
+.slips.withme{margin:0}.withme .slip{background:var(--soft)}
+/* The brand in a chat. */
+.bchat{display:grid;gap:8px;width:min(270px,82%);margin:-10px 0 14px auto;padding:0 0 14px;overflow:hidden;border-radius:20px 20px 7px 20px;background:var(--sheet);box-shadow:0 12px 34px rgba(3,14,17,.28);font-size:13.5px;line-height:1.4}.bchat>div{display:flex;align-items:center;gap:9px;padding:10px 13px;background:var(--c);color:var(--on)}.bchat .facebox{box-sizing:content-box;padding:3px;border-radius:50%;background:#0b2328}.bchat p{justify-self:start;max-width:84%;margin:0 12px;padding:7px 12px;border-radius:5px 14px 14px 14px;background:var(--soft)}.bchat .bask{justify-self:end;border-radius:14px 14px 5px 14px;background:color-mix(in oklab,var(--c) 34%,#0d2a31);color:#fff}
+.stored{display:flex;align-items:center;gap:15px;padding:16px 18px;border-radius:22px 22px 8px 22px;background:var(--soft)}.stored>svg{flex:none;color:light-dark(#46590a,var(--lime))}.stored>span{flex:1}.stored b,.stored i{display:block;overflow-wrap:anywhere}.stored i{font-style:normal;font-size:14.5px;color:var(--mute)}
+.checks .opened{border:0;padding-top:0}.checks .opened>span{display:grid;gap:14px}.checks .opened pre{margin:0}
+@media(max-width:560px){.mecard{gap:18px;padding:18px}.mepic .avatar{width:88px!important;height:88px!important;font-size:33px!important}.joins{flex-wrap:wrap}}

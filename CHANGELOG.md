@@ -1,5 +1,33 @@
 # What changed
 
+## 1.7.0, 24 December 2026
+
+### Your colour in every chat
+
+- **The brand's colour is the main colour of every chat,** whichever bot answers: the header, the buttons, the visitor's own messages, and the border around the page while a bot guides. Each bot keeps its own colour on its face and its cursor. Without a brand, the chat wears the colour of your main bot
+- Settings, Brand shows the chat as you pick the colour
+
+### Files, your way
+
+- **A check of your own:** connect an API that says yes or no to every file, or Cloudmersive with only a key. It is tried with a harmless file and a harmless test virus first. When it does not answer, no file gets through
+- **Storage of your own:** keep files in Amazon S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces, MinIO, or anything else that speaks S3. Each file is encrypted before it leaves. Move the older ones there, or bring all of them back, with one button
+
+### The dashboard
+
+- **Tickets** have a list of their own beside Bots and Visitors: who waits, who has them, what they need and how much time is left
+- **A page about you,** behind your picture at the top: your picture, name and position, what visitors see when you join, the tickets you have now, the look, and how you log in
+- **A new bar at the bottom,** which floats and marks the open page
+
+### When you update
+
+- Nothing to do. A chat changes colour if you had set a brand colour that is not your main bot's
+- Your login and the look moved from Settings to the page about you
+
+### For developers
+
+- Under `/api/owner/`: `guard`, `bucket` and `bucket/move`. `GET /api/door/main` has `color`
+- New: `src/core/keep.ts`, `src/server/guard.ts` and `src/server/bucket.ts`. No new packages
+
 ## 1.6.0, 24 December 2026
 
 ### One main bot

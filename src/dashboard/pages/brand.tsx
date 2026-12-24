@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { brandOf, letterIcon } from '../../core/brand.ts';
+import { brandOf, chatColor, letterIcon } from '../../core/brand.ts';
 import { inkOn } from '../../core/face.ts';
 import type { Brand } from '../../core/types.ts';
-import { useDesk } from '../client.ts';
+import { mainOf, useDesk } from '../client.ts';
 import { hides, makeIcon, makeLogo } from '../logo.ts';
-import { Button, Icon, Switch, Text, useDraft } from '../ui.tsx';
+import { Button, Face, Icon, Switch, Text, useDraft } from '../ui.tsx';
 
 const COLORS = ['#c6de41', '#3fb6c9', '#ff8a5c', '#1f3fd1', '#6b4fd8', '#0c6b4f', '#d23b5b', '#0b2328'];
 
@@ -14,8 +14,10 @@ const Pick = ({ children, take, id }: { children: string; take: (f: File) => voi
 
 /** The business itself: its name, what it is, and how it looks. */
 export const BrandPart = () => {
-  const { state: { settings: s }, call, act, openHelp, base } = useDesk();
-  const saved = { company: s.company, about: s.about, ...brandOf(s) };
+  const { state, call, act, openHelp, base } = useDesk();
+  const s = state.settings;
+  const main = mainOf(state);
+  const saved = { company: s.company, about: s.about, ...brandOf(s), ...(main && { color: chatColor(s, main) }) };
   const { draft: d, set, setDraft, changed } = useDraft<Brand & { company: string; about: string }>(saved, JSON.stringify(saved));
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
@@ -34,10 +36,11 @@ export const BrandPart = () => {
   return (
     <section className="form">
       <h2>Brand</h2>
-      <p className="hint under-title">Your name, your logo and a few words about you, in one place. They show in your help center, on its browser tab and here.</p>
+      <p className="hint under-title">Your name, your logo and a few words about you, in one place. They show in every chat, in your help center and on its browser tab.</p>
       <figure className="brandview" style={{ '--c': d.color, '--on': inkOn(d.color) } as React.CSSProperties} aria-label="How it looks">
         <div className="btabs"><span><img src={tab} alt="" />{title}<Icon name="x" size={13} /></span></div>
         <div className="bhead"><span className={d.plate && d.logo ? 'plate' : ''}>{d.logo && <img src={d.logo} alt="" />}{!d.nameless && <b>{title}</b>}</span><strong>{s.help?.intro || 'How can we help?'}</strong></div>
+        <div className="bchat"><div><Face color={main?.color ?? d.color} size={26} /><b>{main?.name ?? name}</b></div><p>{main?.welcome || 'Hi! What can I help you with?'}</p><p className="bask">Where is my order?</p></div>
       </figure>
       <Text label="Name" value={d.company} set={set('company')} max={80} />
       <div className="field"><span className="label">Logo</span><p className="hint">A PNG, a JPG or an SVG. Empty edges and a white background are cut off for you.</p>
@@ -50,7 +53,7 @@ export const BrandPart = () => {
       <div className="field"><span className="label">Tab icon</span><p className="hint">{d.icon ? 'Made from your logo. You can give your own, square works best.' : 'Your first letter, until you add a logo or an icon of your own.'}</p>
         <div className="row"><img className="tabicon" src={tab} alt="" /><Pick id="tabicon" take={icon}>Use another picture</Pick>{d.icon && <Button look="quiet" onClick={() => set('icon')('')}>Use my first letter</Button>}</div>
       </div>
-      <fieldset className="choice"><legend>Colour</legend><div className="swatches">{COLORS.map((c) => <button key={c} type="button" style={{ background: c }} aria-label={c} aria-pressed={d.color === c} onClick={() => set('color')(c)} />)}<label className="anycolor" style={{ background: COLORS.includes(d.color) ? undefined : d.color }}><input type="color" value={d.color} aria-label="Another colour" onChange={(e) => set('color')(e.target.value)} /></label></div></fieldset>
+      <fieldset className="choice"><legend>Colour</legend><p className="hint">The main colour of every chat, whichever bot answers, and of your help center.</p><div className="swatches">{COLORS.map((c) => <button key={c} type="button" style={{ background: c }} aria-label={c} aria-pressed={d.color === c} onClick={() => set('color')(c)} />)}<label className="anycolor" style={{ background: COLORS.includes(d.color) ? undefined : d.color }}><input type="color" value={d.color} aria-label="Another colour" onChange={(e) => set('color')(e.target.value)} /></label></div></fieldset>
       <Text label="About you, for everyone" hint="One or two sentences at the end of your help center." value={d.line} set={set('line')} rows={2} max={300} />
       <Text label="What every bot should know" hint="Only your bots read this: what you sell, to whom, and from where." value={d.about} set={set('about')} rows={3} max={4000} />
       <div className="row"><Button look="main" disabled={!changed || busy} onClick={save}>Save</Button>{s.help?.on && (openHelp ? <Button look="quiet" onClick={() => openHelp()}>See it in the help center</Button> : <a className="btn quiet" href={`${base}/help`} target="_blank" rel="noopener noreferrer">See it in the help center</a>)}</div>

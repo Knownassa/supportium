@@ -1,7 +1,7 @@
 import type { Door, VisitorConversation, VisitorMessage } from '../core/api.ts';
 import type { FaceOf } from '../core/live.ts';
 import type { Attached, Pin } from '../core/types.ts';
-import { faceSvg, initials, inkOn } from '../core/face.ts';
+import { faceSvg, initials, inkOn, near } from '../core/face.ts';
 import { HOME } from '../core/links.ts';
 import { h, ICONS, richText, svg } from './dom.ts';
 import { Guide, type GuideState } from './guide.ts';
@@ -79,8 +79,17 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
 
   // ------------------------------------------------------------- frame
   const wrap = h('div', { class: 'wrap' });
-  wrap.style.setProperty('--c', lead.color);
-  wrap.style.setProperty('--on', inkOn(lead.color));
+  // The brand's colour is the chat's. Each bot keeps its own on its face and its cursor.
+  let tint = '';
+  const crew = h('div', { class: 'crew', 'aria-hidden': 'true' });
+  const dye = (color: string) => {
+    tint = color;
+    wrap.style.setProperty('--c', tint);
+    wrap.style.setProperty('--on', inkOn(tint));
+    // Everyone who may answer looks over the edge. White is for whoever would vanish on the colour behind them.
+    crew.replaceChildren(...[lead, ...door.bots.filter((b) => b.id !== lead.id).slice(0, 2)].map((b) => svg(faceSvg(!near(b.color, tint) ? b.color : near('#ffffff', tint) ? '#2d6e7e' : '#ffffff'))));
+  };
+  dye(door.color || lead.color);
   const dark = matchMedia('(prefers-color-scheme: dark)');
   const paint = () => {
     const page = document.documentElement.dataset.theme;
@@ -150,15 +159,13 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   const stub = h('div', { class: 'stub', hidden: true });
   const again = h('button', { class: 'tool', type: 'button', title: w.fresh, 'aria-label': w.fresh, onclick: () => fresh() }, svg(ICONS.fresh));
   const welcome = door.welcome || w.type;
-  // Everyone who may answer looks over the edge. White is for whoever has the colour behind them.
-  const crew = [lead, ...door.bots.filter((b) => b.id !== lead.id).slice(0, 2)].map((b) => (b.color === lead.color ? '#ffffff' : b.color));
   const panel = h('section', { class: 'panel', role: 'dialog', 'aria-label': door.name, hidden: true },
     h('div', { class: 'hat' },
       h('header', { class: 'top' }, head,
         h('div', { class: 'who' }, title, status),
         reach, again,
         h('button', { class: 'tool', type: 'button', title: w.close, 'aria-label': w.close, onclick: () => show(false) }, svg(ICONS.close))),
-      h('div', { class: `hello${welcome.length > 110 ? ' long' : ''}` }, h('div', {}, richText(welcome), h('div', { class: 'crew', 'aria-hidden': 'true' }, ...crew.map((c) => svg(faceSvg(c))))))),
+      h('div', { class: `hello${welcome.length > 110 ? ' long' : ''}` }, h('div', {}, richText(welcome), crew))),
     h('div', { class: 'sheet' }, stub, log, held, bar, h('div', { class: 'drop', 'aria-hidden': 'true' }, svg(ICONS.file), w.dropHere),
       h('a', { class: 'foot', href: HOME, target: '_blank', rel: 'noopener', 'aria-label': `${w.by} ${w.site}` }, w.by, svg(faceSvg('#3fb6c9')), h('b', {}, 'Supportium'))));
   wrap.append(panel, launch);
@@ -231,7 +238,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     const r = launch.hidden ? panel.getBoundingClientRect() : launch.getBoundingClientRect();
     const b = bot(m.botId);
     const again = m.guide.state === 'done';
-    guide.start({ steps: m.guide.steps, index }, { name: b.name, color: b.color, ink: inkOn(b.color) }, { x: r.right - 50, y: r.bottom - 50 }, (finished) => {
+    guide.start({ steps: m.guide.steps, index }, { name: b.name, color: b.color, ink: inkOn(b.color), tint, on: inkOn(tint) }, { x: r.right - 50, y: r.bottom - 50 }, (finished) => {
       const answer = () => (again && !finished ? undefined : call('guided', { messageId: m.id, finished: finished && !again, page: look() }));
       // The last press may still be changing the page, so look a moment later.
       setTimeout(answer, finished ? 700 : 0);
@@ -480,7 +487,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   const aim = () => {
     show(false);
     const ring = h('div', { class: 'ring', hidden: true });
-    ring.style.setProperty('--c', lead.color);
+    ring.style.setProperty('--c', tint);
     const cover = h('div', { class: 'aim' }, ring, h('div', { class: 'hint', role: 'status' }, w.pointing));
     let hit: ReturnType<typeof nameable> = null;
     const under = (e: MouseEvent) => {
@@ -703,6 +710,8 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       return send(words);
     },
     reset: fresh,
+    /** Another main colour, at once. A website gets it with the next page. */
+    dye,
     destroy() {
       gone = true;
       unwatch();

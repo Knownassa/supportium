@@ -95,7 +95,7 @@ export const BotEditor = ({ saved }: { saved: Bot }) => {
   return (
       <div className="form">
           <Text label="Name" hint={main ? 'Visitors see it at the top of the chat.' : undefined} value={d.name} set={set('name')} max={40} />
-          <fieldset className="choice"><legend>Colour</legend><p className="hint">Its face, its chat and its cursor wear this.</p>
+          <fieldset className="choice"><legend>Colour</legend><p className="hint">Its face and its cursor wear this. The chat itself wears your brand’s colour.</p>
             <div className="colors">{[...new Set([...BOT_COLORS, saved.color])].map((c) => <button key={c} type="button" aria-pressed={d.color === c} aria-label={`Colour ${c}`} onClick={() => set('color')(c)}><Face color={c} size={44} /></button>)}
               <label className="any" title="Any colour"><input type="color" id="color" value={d.color} onChange={(e) => set('color')(e.target.value)} aria-label="Any colour" /></label></div></fieldset>
           <Text label="What it is for" hint={main ? 'One line.' : `One line. ${lead?.name ?? 'The main bot'} goes by it when it brings a bot in.`} value={d.role} set={set('role')} rows={2} max={200} />

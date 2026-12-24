@@ -6,6 +6,12 @@ export const inkOn = (hex: string) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? '#071c21' : '#ffffff';
 };
 
+/** Too close to tell apart when one lies on the other. */
+export const near = (a: string, b: string) => {
+  const [x, y] = [a, b].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  return Math.hypot(...x.map((v, i) => v - y[i])) < 70;
+};
+
 /** The first letters of a name, for someone without a picture. */
 export const initials = (name: string) => {
   const words = name.trim().split(/\s+/).filter(Boolean);

@@ -32,7 +32,7 @@ To turn the guide off, open the bot and switch off **Show visitors around**.
 
 ## The border while a bot guides
 
-While a bot guides, a thin border in its colour goes around your page. A notch at the top says who is guiding and at which step, and has a Stop button. It moves to the bottom when it would cover the thing the bot points at. Your page gets a little smaller for that time, so the border covers nothing, and is put back exactly as it was at the end. On a page where that would upset the layout, the border lies on its edge.
+While a bot guides, a thin border in your brand's colour goes around your page. A notch at the top says who is guiding and at which step, and has a Stop button. It moves to the bottom when it would cover the thing the bot points at. Your page gets a little smaller for that time, so the border covers nothing, and is put back exactly as it was at the end. On a page where that would upset the layout, the border lies on its edge.
 
 Prefer your page at its own size? Switch off **Shrink the page while a bot guides** in **Settings**, **Chat on your website**.
 

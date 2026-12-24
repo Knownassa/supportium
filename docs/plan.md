@@ -2,7 +2,7 @@
 
 The goal is a support bot that is simple to start and strong enough to keep: one small app, one database file, one line on your website.
 
-## Works in 1.6
+## Works in 1.7
 
 - Sign-up and login for the owner with an email and a password, and six first steps that set up everything
 - Teammates with a login of their own, who see visitors and answer them, and teams that get the tickets of their own bots
@@ -13,8 +13,8 @@ The goal is a support bot that is simple to start and strong enough to keep: one
 - Analytics for chats, token usage and cost, down to the single chat
 - One main bot that opens every chat, passes questions on to the others or works out an answer with them, and writes new bots when you ask
 - One line of script for the whole website
-- Files, screenshots and voice messages in the chat, each one checked first, with ClamAV as an extra virus scanner
-- Your logo, colour and tab icon on the help center and the dashboard
+- Files, screenshots and voice messages in the chat, each one checked first, with ClamAV or an API of your own as an extra check, on your server or in S3 storage of your own
+- Your brand's colour in every chat, and your logo, colour and tab icon on the help center
 - Knowledge base with articles, your whole website and text files, searched before every answer
 - Pages from your website are read again once a week, until you change the words yourself
 - Nine built in skills, and your own, for every bot or the ones you pick, with walkthroughs, forms and calls to an address of yours
@@ -38,6 +38,7 @@ Not tested yet:
 - A real Slack workspace. The requests are tested against a stand-in, and the signatures by Slack's own rules
 - A real mail service. Mail is tested against a small mail server of our own. **Send a test** in Settings tells you whether yours works
 - A real ClamAV scanner and real voice transcription, which are tested against stand-ins
+- A real file check such as Cloudmersive, and real storage. Both are tested against small servers of our own, and the signature for the storage is the one Amazon's own library makes
 - Voice messages and screenshots with a real microphone and a real screen
 - OpenRouter's live price list, which is tested against a copy of its shape
 - Codex and Claude Code on Windows

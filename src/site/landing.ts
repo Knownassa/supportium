@@ -8,7 +8,7 @@ import { printSkill } from '../core/skillfile.ts';
 import { MemoryStore } from '../core/store.ts';
 
 /** The version in package.json. A test keeps the two the same. */
-export const VERSION = '1.6';
+export const VERSION = '1.7';
 /** Where the code lives. The page and its bot link to it. */
 export const REPO = 'https://github.com/Knownassa/supportium';
 /** The guide for owners. */
@@ -180,7 +180,7 @@ const around = `
     <article><div class="r-pic r-help" aria-hidden="true"><b>How can we help?</b><i>Search the articles</i><span>Delivery</span><span>Payments</span><span>Frames</span></div>
       <h3>A public help center</h3><p>Your articles become pages that people can search and share. The bot’s answers link to them. <a href="#help">See the example</a></p></article>
     <article><div class="r-pic r-guide" aria-hidden="true"><b>Supportium is guiding</b><div><i></i><i></i><span>Gift receipt</span></div>${cursor}</div>
-      <h3>A page that steps back</h3><p>While a bot guides, a thin border in its colour goes around your page. A notch at the top says who is moving that cursor, and at which step.</p></article>
+      <h3>A page that steps back</h3><p>While a bot guides, a thin border in your colour goes around your page. A notch at the top says who is moving that cursor, and at which step.</p></article>
     <article><div class="r-pic r-bars" aria-hidden="true">${heights.map((v) => `<i style="height:${v}%"></i>`).join('')}<b>$0.009 a chat</b></div>
       <h3>Every token, counted</h3><p>See what bots solved alone, the tokens they used each day, and which chats took the most. Costs come with it.</p></article>
   </div>

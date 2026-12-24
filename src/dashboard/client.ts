@@ -8,6 +8,8 @@ export interface Row {
   id: string; visitor: string; status: Conversation['status']; botId: string; door: string; page: string; updatedAt: string; last: string; lastFrom: string;
   /** The number of their ticket. 0 when there is none. */
   ticket: number;
+  /** What the ticket is about, in the visitor's words. */
+  about: string;
   /** Who is in charge, or was last. */
   personId: string;
   /** The team whose ticket this is. */
@@ -50,7 +52,7 @@ export interface State {
   tried: boolean;
 }
 export type Call = (method: string, path: string, body?: unknown) => Promise<any>;
-export type PageName = 'home' | 'inbox' | 'knowledge' | 'bots' | 'skills' | 'analytics' | 'setup';
+export type PageName = 'home' | 'inbox' | 'knowledge' | 'bots' | 'skills' | 'analytics' | 'setup' | 'me';
 
 export type Look = 'dark' | 'light' | 'auto';
 

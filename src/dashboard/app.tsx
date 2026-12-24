@@ -1,5 +1,5 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DeskContext, ago, broken, count, left, mainOf, oldGroups, type Call, type Desk, type Look, type PageName, type State } from './client.ts';
+import { DeskContext, ago, broken, count, left, mainOf, oldGroups, type Call, type Desk, type Look, type PageName, type Row, type State } from './client.ts';
 import type { Bot } from '../core/types.ts';
 import { Avatar, Button, Empty, Face, Faces, Icon, useGlide } from './ui.tsx';
 import { mountChat, type Chat, type Transport } from '../widget/chat.ts';
@@ -9,10 +9,11 @@ import { Knowledge } from './pages/knowledge.tsx';
 import { Bots } from './pages/bots.tsx';
 import { Skills } from './pages/skills.tsx';
 import { Analytics } from './pages/analytics.tsx';
+import { Me } from './pages/me.tsx';
 import { Setup } from './pages/setup.tsx';
 import { Start } from './pages/start.tsx';
 
-const VIEWS = { home: Home, inbox: Inbox, knowledge: Knowledge, bots: Bots, skills: Skills, analytics: Analytics, setup: Setup };
+const VIEWS = { home: Home, inbox: Inbox, knowledge: Knowledge, bots: Bots, skills: Skills, analytics: Analytics, setup: Setup, me: Me };
 
 export interface DashboardProps {
   call: Call;
@@ -147,7 +148,7 @@ export const Dashboard = ({ call, transport, base, hash, signOut, joinAt, notice
   if (!desk || !state) return <div className="boot">{toast ? toast.text : <Face color="#c6de41" size={72} />}</div>;
   // A teammate has visitors to answer, and a page about themselves.
   const agent = state.me.role !== 'owner';
-  const place = agent && page !== 'setup' ? 'inbox' : page;
+  const place = !agent ? page : page === 'setup' || page === 'me' ? 'me' : 'inbox';
   const View = VIEWS[place];
   const first = state.settings.onboarding?.done === false;
   return (
@@ -168,11 +169,13 @@ interface Line { key: string; page: PageName; id?: string; picture: React.ReactN
 /** The main bot, the other bots and the visitors, listed the way a messaging app lists people. */
 const Roster = ({ state: s, go, page, id }: { state: State; go: Desk['go']; page: PageName; id?: string }) => {
   const agent = s.me.role !== 'owner';
-  const [tab, setTab] = useState<'team' | 'visitors'>(page === 'inbox' ? 'visitors' : 'team');
+  const [tab, setTab] = useState<'team' | 'visitors' | 'tickets'>(agent ? 'tickets' : page === 'inbox' ? 'visitors' : 'team');
   const lines = useGlide<HTMLDivElement>(`${page}/${id}/${tab}`);
+  const dock = useGlide<HTMLDivElement>(page);
+  const tabs = useGlide<HTMLDivElement>(tab);
   const [q, setQ] = useState('');
   const [adding, setAdding] = useState(false);
-  useEffect(() => { if (page === 'inbox') setTab('visitors'); else if (page === 'bots' || page === 'home') setTab('team'); }, [page]);
+  useEffect(() => { if (page === 'inbox') setTab((t) => (t === 'team' ? 'visitors' : t)); else if (page === 'bots' || page === 'home') setTab('team'); }, [page]);
   const bot = (b: string) => s.bots.find((x) => x.id === b);
   const who = (p: string) => s.people.find((x) => x.id === p);
   const waiting = s.conversations.filter((c) => c.status === 'waiting');
@@ -196,6 +199,15 @@ const Roster = ({ state: s, go, page, id }: { state: State; go: Desk['go']; page
     key: c.id, page: 'inbox', id: c.id, name: c.visitor, picture: c.status === 'person' && who(c.personId) ? <Avatar p={who(c.personId)!} size={46} /> : <Face color={bot(c.botId)?.color ?? '#c6de41'} size={46} />, tag: c.status === 'waiting' ? `Ticket #${c.ticket}${c.until && Date.parse(c.until) - Date.now() < 864e5 ? `, ${left(c.until)} left` : ''}` : c.expired ? 'Expired' : c.status === 'person' ? (c.personId === s.me.id ? 'With you' : `With ${who(c.personId)?.name.split(' ')[0] ?? 'your team'}`) : '', text: c.last, time: ago(c.updatedAt), strong: c.status === 'waiting',
   }));
 
+  // The same chats, listed by what they are about and who has them.
+  const open = s.conversations.filter((c) => c.ticket && (c.status === 'waiting' || c.status === 'person'));
+  const ticket = (c: Row): Line => ({
+    key: c.id, page: 'inbox', id: c.id, name: c.about || c.last || 'They asked for a person',
+    picture: c.status === 'person' && who(c.personId) ? <Avatar p={who(c.personId)!} size={46} /> : <span className={`sq tick ${c.status}`}><Icon name="ticket" size={22} /></span>,
+    text: [`#${c.ticket}`, c.visitor, c.status === 'person' && c.personId !== s.me.id && `with ${who(c.personId)?.name.split(' ')[0] ?? 'your team'}`, c.until && `${left(c.until)} left`, c.expired && 'expired'].filter(Boolean).join(', '), time: ago(c.updatedAt),
+  });
+  const tickets: [string, Row[]][] = [['Waiting for a person', waiting.filter((c) => c.ticket)], ['With you', open.filter((c) => c.status === 'person' && c.personId === s.me.id)], ['With your team', open.filter((c) => c.status === 'person' && c.personId !== s.me.id)], ['Closed', s.conversations.filter((c) => c.ticket && !open.includes(c))]];
+
   const words = q.trim().toLowerCase();
   const hit = (...t: string[]) => t.some((x) => x.toLowerCase().includes(words));
   const small = (name: string) => <span className="sq"><Icon name={name} size={22} /></span>;
@@ -216,6 +228,9 @@ const Roster = ({ state: s, go, page, id }: { state: State; go: Desk['go']; page
   const add = (page: PageName) => { setAdding(false); go(page, page === 'home' ? `new${Date.now() % 1e6}` : 'new'); };
   return (
     <nav className="roster" aria-label="Bots and visitors">
+      <button type="button" className="mebar" aria-current={page === 'me' ? 'page' : undefined} onClick={() => go('me')}>
+        <Avatar p={s.me} size={42} /><span><b>{s.me.name}</b><i>{s.me.position || (agent ? 'Answers visitors' : s.settings.company || 'Your page')}</i></span><Icon name="back" size={18} />
+      </button>
       <div className="rhead">
         <search className="find"><Icon name="search" size={19} /><input id="find" type="search" placeholder="Search" aria-label="Search everything" value={q} onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && found[0]) { setQ(''); go(found[0].page, found[0].id); } if (e.key === 'Escape') setQ(''); }} /></search>
@@ -224,17 +239,16 @@ const Roster = ({ state: s, go, page, id }: { state: State; go: Desk['go']; page
           <button type="button" onClick={() => add('bots')}><span className="sq mini"><Icon name="pencil" size={17} /></span><span><b>Write it yourself</b><i>Every setting, one by one</i></span></button></div>}
       </div>
       {words ? <div className="lines found">{found.map(row)}{!found.length && <p className="calm">Nothing matches “{q}”.</p>}</div> : <>
-        <div className="tabs" role="tablist" aria-label="What to list">
-          {!agent && <button type="button" role="tab" aria-selected={tab === 'team'} onClick={() => setTab('team')}>Bots</button>}
-          <button type="button" role="tab" aria-selected={tab === 'visitors'} onClick={() => setTab('visitors')}>Visitors{!!waiting.length && <strong>{waiting.length}</strong>}</button>
+        <div className="tabs seg" role="tablist" aria-label="What to list" ref={tabs}>
+          {([['team', 'Bots'], ['visitors', 'Visitors'], ['tickets', 'Tickets']] as const).map(([t, label]) => (t !== 'team' || !agent) && <button key={t} type="button" role="tab" aria-selected={tab === t} aria-current={tab === t} onClick={() => setTab(t)}>{label}{t === 'tickets' && !!waiting.length && <strong>{waiting.length}</strong>}</button>)}
         </div>
         <div className="lines glide" ref={lines} key={tab}>
-          {tab === 'team' && !agent ? <>{row(home)}<h2>{main?.name ?? 'It'} brings in</h2>{bots.map(row)}{!bots.length && <p className="calm">No other bots yet. Tell {main?.name} what a new one should look after.</p>}{!!groups.length && <h2>Older groups</h2>}{groups.map(row)}</> : visitors.length ? visitors.map(row) : <p className="calm">No visitors yet. {agent ? 'When someone asks for a person, their ticket shows up here.' : 'Every chat from your website shows up here.'}</p>}
+          {tab === 'team' && !agent ? <>{row(home)}<h2>{main?.name ?? 'It'} brings in</h2>{bots.map(row)}{!bots.length && <p className="calm">No other bots yet. Tell {main?.name} what a new one should look after.</p>}{!!groups.length && <h2>Older groups</h2>}{groups.map(row)}</> : tab === 'tickets' ? tickets.some(([, l]) => l.length) ? tickets.map(([title, l]) => !!l.length && [<h2 key={title}>{title}</h2>, ...l.map((c) => row(ticket(c)))]) : <p className="calm">No tickets yet. When a visitor asks for a person, their ticket shows up here.</p> : visitors.length ? visitors.map(row) : <p className="calm">No visitors yet. {agent ? 'When someone asks for a person, their ticket shows up here.' : 'Every chat from your website shows up here.'}</p>}
         </div>
       </>}
-      <div className="rfoot">
-        {(agent ? [['inbox', 'Visitors'], ['setup', 'You']] as [PageName, string][] : [['knowledge', 'Knowledge'], ['skills', 'Skills'], ['analytics', 'Analytics'], ['setup', 'Settings']] as [PageName, string][]).map(([p, label]) => <button key={p} type="button" aria-current={page === p ? 'page' : undefined} onClick={() => go(p)}><Icon name={p} size={21} />{label}</button>)}
-      </div>
+      {!agent && <div className="rfoot" ref={dock}>
+        {([['knowledge', 'Knowledge'], ['skills', 'Skills'], ['analytics', 'Analytics'], ['setup', 'Settings']] as [PageName, string][]).map(([p, label]) => <button key={p} type="button" aria-current={page === p ? 'page' : undefined} onClick={() => go(p)}><Icon name={p} size={21} />{label}</button>)}
+      </div>}
     </nav>
   );
 };

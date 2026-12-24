@@ -28,9 +28,9 @@ One small Node.js app, one database file, one line on your website. It works wit
 
 **A help center from the same articles.** Write in an editor with headings, steps, pictures and tip boxes. Choose who can read each article: everyone, or only your bots.
 
-**Files, screenshots and voice.** Visitors add or paste a picture, take a screenshot of the part they mean, or record a message. Every file is checked before anyone can open it, and a virus scanner can look too. [What is checked](SECURITY.md#files-that-people-send).
+**Files, screenshots and voice.** Visitors add or paste a picture, take a screenshot of the part they mean, or record a message. Every file is checked before anyone can open it, and a virus scanner or an API of your own can look too. Keep them on your server, or in your own S3 storage. [What is checked](SECURITY.md#files-that-people-send), [your own check and storage](docs/files.md).
 
-**Your brand.** Your logo and colour on the help center, on its browser tab and on your dashboard.
+**Your brand.** Your colour is the main colour of every chat. It also shows on the help center, with your logo, and your icon on the browser tab.
 
 **Every token, counted.** Analytics shows what bots solved alone, and the tokens and cost of every day, bot and model. It also lists the chats that used the most.
 
@@ -148,7 +148,7 @@ While `npm run dev` is running, an example shop with the chat on it is at <http:
 
 </details>
 
-This is version 1.6. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
+This is version 1.7. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
 
 Read [SECURITY.md](SECURITY.md) before you put Supportium on a public address.
 

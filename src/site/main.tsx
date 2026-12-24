@@ -117,7 +117,7 @@ const Stage = ({ again }: { again: () => void }) => {
   // On a real website the dashboard opens it in a new tab. Here the shop is next door.
   const record = useCallback((code: string) => { location.hash = 'shop'; void chat.current?.record(code); }, []);
   const openHelp = useCallback((path = '') => { location.hash = `help${path && `/${path}`}`; }, []);
-  const owner = useMemo(() => tab && ((method: string, path: string, body?: unknown) => tab.call(method, `/api/owner/${path}`, body, undefined, true)), [tab]);
+  const owner = useMemo(() => tab && ((method: string, path: string, body?: unknown) => tab.call(method, `/api/owner/${path}`, body, undefined, true).then((r) => { if (method === 'PUT' && path === 'brand') chat.current?.dye(r.color); return r; })), [tab]);
   return (
     <div className="stage">
       <div className="strip">

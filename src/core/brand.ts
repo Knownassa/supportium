@@ -6,6 +6,9 @@ export const NO_BRAND: Brand = { logo: '', icon: '', color: '#c6de41', line: '' 
 /** What was set for the help center before 1.6 counts until the owner sets a brand. */
 export const brandOf = (s: Settings): Brand => s.brand ?? { ...NO_BRAND, logo: s.help?.logo ?? '', icon: s.help?.logo ?? '', color: s.help?.color ?? NO_BRAND.color };
 
+/** The main colour of every chat. Until the owner picks one, it is the colour of the bot that opens it. */
+export const chatColor = (s: Settings, bot: { color: string }) => s.brand?.color ?? s.help?.color ?? bot.color;
+
 /** The first letter on the brand's colour, for tabs, until there is an icon. */
 export const letterIcon = (name: string, color: string) => {
   const first = ([...name.trim()][0] ?? 'S').toUpperCase().replace(/[<>&"]/g, 'S');

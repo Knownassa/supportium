@@ -33,6 +33,13 @@ export const assertPublic = async (address: string) => {
   return url;
 };
 
+/** An address the owner typed for a service of theirs. On a private network only where one person runs Supportium for themselves. */
+export const reachable = async (address: string, anywhere: boolean) => {
+  if (anywhere) return new URL(address);
+  if (!/^https:/.test(address)) throw new Error('Use an address that starts with https://');
+  return assertPublic(address);
+};
+
 const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', hellip: '…' };
 const decode = (s: string) =>
   s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) => {

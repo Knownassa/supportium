@@ -326,6 +326,8 @@ export interface ChatFile extends Attached {
   sent: boolean;
   /** Who looked: the built-in checks, or a virus scanner as well. */
   scanned: 'built-in' | 'scanner';
+  /** It is in the owner's own storage. Without this, it lies beside the database. */
+  away?: boolean;
   createdAt: string;
 }
 /** A file that was turned away. The file itself is not kept. */
@@ -396,6 +398,10 @@ export interface Settings {
   shrink?: boolean;
   /** What can be sent in a chat. All of it unless switched off, but documents only with a virus scanner. */
   files?: { pictures: boolean; voice: boolean; documents: boolean };
+  /** An API of the owner's own that looks at every file. Its key is kept encrypted. */
+  guard?: Guard;
+  /** Storage of the owner's own for the files of chats. Its secret is kept encrypted. */
+  bucket?: Bucket;
   /** Writes voice messages down, so that bots can answer them. */
   hears?: ModelPick | null;
   /** The business's own look, on its help center and its dashboard. */
@@ -408,6 +414,32 @@ export interface Settings {
   onboarding?: { step: number; done: boolean; hidden?: boolean };
   /** The last website that opened the chat. */
   seen?: { origin: string; at: string };
+}
+
+/** Where files go to be checked, and how. */
+export interface Guard {
+  /** What the owner calls it. */
+  name: string;
+  url: string;
+  /** The file alone as the request's body, or in a form, the way Cloudmersive takes it. */
+  send: 'file' | 'form';
+  /** The form's name for the file. */
+  field: string;
+  /** Which header carries the key. */
+  header: string;
+  hasKey: boolean;
+  /** It stopped the harmless test virus when it was connected, so documents can go through it. */
+  viruses: boolean;
+}
+/** Storage that speaks the S3 language: Amazon S3, Cloudflare R2, Backblaze B2, MinIO and others. */
+export interface Bucket {
+  name: string;
+  endpoint: string;
+  region: string;
+  bucket: string;
+  /** Put before every name, such as supportium/. */
+  folder: string;
+  keyId: string;
 }
 
 export interface Brand {

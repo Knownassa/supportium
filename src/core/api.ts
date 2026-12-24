@@ -4,8 +4,8 @@
 import { runAgent, type Outcome, type TurnInput } from './agent.ts';
 import { behind, hasSkill, MAIN, mainBot, team } from './crew.ts';
 import { addReply, addToChat, addTokens, analyse, keepCount, priceFor, type Call as Counted, type Listed } from './analytics.ts';
-import { createAttach, gist, inWords, saidIn, takes } from './attach.ts';
-import { brandOf } from './brand.ts';
+import { createAttach, gist, inWords, saidIn, scans, takes } from './attach.ts';
+import { brandOf, chatColor } from './brand.ts';
 import { briefOf } from './brief.ts';
 import { list, markOf, obj, Refuse, text } from './check.ts';
 import { runBuiltin } from './builtin.ts';
@@ -21,7 +21,7 @@ import { parseSkill, printSkill } from './skillfile.ts';
 import { blank, seed } from './seed.ts';
 import { newId, newToken, type Store } from './store.ts';
 import { clip } from './text.ts';
-import { PROBLEMS, type Article, type Attached, type Basis, type Bot, type Brand, type Collection, type Connection, type Conversation, type FormField, type Group, type Help, type Mail, type Message, type ModelPick, type PageMap, type Person, type Pin, type Settings, type Skill, type Suggestion, type WalkStep } from './types.ts';
+import { PROBLEMS, type Article, type Attached, type Basis, type Bot, type Brand, type Bucket, type Guard, type Collection, type Connection, type Conversation, type FormField, type Group, type Help, type Mail, type Message, type ModelPick, type PageMap, type Person, type Pin, type Settings, type Skill, type Suggestion, type WalkStep } from './types.ts';
 
 export interface Host {
   store: Store;
@@ -88,6 +88,22 @@ export interface Host {
     scan(data: Uint8Array): Promise<{ clean: boolean; found?: string }>;
     /** Which one it is. Throws when it does not answer. */
     about(): Promise<string>;
+  };
+  /** An API of the owner's own that looks at files. When one is connected, no file goes through without it. */
+  guard?: {
+    /** Tries it with a good file and with the harmless test virus, and keeps the key encrypted. Without a key it uses the saved one. */
+    connect(guard: Guard, key?: string): Promise<{ viruses: boolean }>;
+    forget(): void;
+    scan(guard: Guard, file: { data: Uint8Array; name: string; type: string }): Promise<{ clean: boolean; found?: string }>;
+  };
+  /** Storage of the owner's own for the files of chats. */
+  bucket?: {
+    /** Writes, reads and deletes a small file, and keeps the secret encrypted. */
+    connect(bucket: Bucket, secret?: string): Promise<void>;
+    forget(): void;
+    write(bucket: Bucket, id: string, data: Uint8Array): Promise<void>;
+    read(bucket: Bucket, id: string): Promise<Uint8Array | null>;
+    remove(bucket: Bucket, id: string): Promise<void>;
   };
   /** Writes a voice message down. Empty when nothing is set up for it. */
   hear?(data: Uint8Array, type: string, name: string): Promise<string>;
@@ -239,6 +255,7 @@ export const createApp = (host: Host) => {
       name: main ? bot.name : (group?.name ?? bot.name),
       company: s.company,
       theme: s.theme,
+      color: chatColor(s, bot),
       welcome: bot.welcome,
       quickReplies: bot.quickReplies,
       guide: bots.some((b) => b.guide),
@@ -246,7 +263,7 @@ export const createApp = (host: Host) => {
       stuck: has(s, 'stuck') && bot.guide,
       eyes: s.eyes === true && candidates(s, bot, false).length > 0,
       shrink: s.shrink !== false,
-      takes: host.files ? takes(s, !!host.scanner) : { pictures: false, voice: false, documents: false },
+      takes: host.files ? takes(s, scans(host, s)) : { pictures: false, voice: false, documents: false },
       lead: bot.id,
       bots: bots.map(face),
     };
@@ -739,7 +756,8 @@ export const createApp = (host: Host) => {
 
   /** What looks at files here, and what was turned away. */
   const safety = async () => ({
-    files: !!host.files, takes: takes(settings(), !!host.scanner), hears: !!host.hear,
+    files: !!host.files, takes: takes(settings(), scans(host, settings())), scans: scans(host, settings()), hears: !!host.hear,
+    guards: !!host.guard, buckets: !!host.bucket, ...attach.about(),
     scanner: host.scanner ? await host.scanner.about().then((name) => ({ name, ok: true }), (e) => ({ name: '', ok: false, why: (e as Error).message })) : null,
     stopped: store.list('stopped').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20),
   });
@@ -860,6 +878,7 @@ export const createApp = (host: Host) => {
       last: words ? clip(words.replace(/\*\*/g, ''), 90) : '',
       lastFrom: last?.from ?? 'visitor',
       ticket: c.ticket?.number ?? 0,
+      about: clip(c.ticket?.about ?? '', 90),
       personId: c.personId ?? '',
       teamId: live.teamOf(c)?.id ?? '',
       until: live.until(c),
@@ -1077,6 +1096,8 @@ export const createApp = (host: Host) => {
     if (table === 'help' && method === 'PUT') return saveHelp(body);
     if (table === 'brand' && method === 'PUT') return saveBrand(body);
     if (table === 'safety' && method === 'GET') return safety();
+    if (table === 'guard') return attach.guard(method, body);
+    if (table === 'bucket') return attach.bucket(method, id, body);
     if (table === 'hears' && method === 'PUT') {
       const pick = readPick(body, 'visitors');
       if (pick && connection(pick.on).kind !== 'openai') throw new Refuse(400, 'This provider cannot write voice messages down. OpenAI and Groq can.');
@@ -1423,6 +1444,8 @@ export type Door = {
   name: string;
   company: string;
   theme: 'auto' | 'light' | 'dark';
+  /** The brand's colour: the main colour of the chat, whichever bot answers. */
+  color: string;
   welcome: string;
   quickReplies: string[];
   guide: boolean;

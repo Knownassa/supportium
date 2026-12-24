@@ -39,13 +39,21 @@ Files in chats come from strangers, so nobody can open one before it was checked
 - Pictures come out as a clean copy: only the picture, without where it was taken, without notes, and without anything hidden behind it
 - PDF files with scripts, files inside them, or things that start by themselves are refused. So are Office files with macros or parts they fetch from elsewhere, and packed files that unpack without end
 - At most 10 MB a file and five files a message, with a limit on how many one visitor can send in ten minutes
-- Files are encrypted at rest, away from the database, under names that say nothing. They are only sent to the two sides of that chat, as a download that a browser may not run, and they go when the chat is deleted
+- Files are encrypted at rest, on your server or in storage of your own, away from the database, under names that say nothing. They are only sent to the two sides of that chat, as a download that a browser may not run, and they go when the chat is deleted
 
 **With a virus scanner**
 
 Connect [ClamAV](https://www.clamav.net), which is free, by setting `CLAMAV` to its address, such as `clamav:3310`, or to the path of its socket. With Docker, two lines in a `.env` file start one beside Supportium: `COMPOSE_PROFILES=scan` and `CLAMAV=clamav:3310`. It needs about 3 GB of memory.
 
-Every file then goes through it as well. When it does not answer, no file gets through. PDF, Word, Excel and PowerPoint files are only taken when a scanner is connected.
+Every file then goes through it as well. When it does not answer, no file gets through. PDF, Word, Excel and PowerPoint files are only taken when a scanner is connected, or a check of your own that stopped the test virus.
+
+**With a check of your own**
+
+An API of yours, or a service such as Cloudmersive, can look at every file too. Connect it in Settings, under **Files and safety**. Its key is kept encrypted, never follows a change of address and never follows a redirect. When it does not answer, or answers with anything but a clear yes, no file gets through. [How it works](docs/files.md).
+
+**Where files are kept**
+
+On your server, or in S3 storage of your own. A file is encrypted before it leaves for the storage, and is deleted there when its chat is deleted.
 
 No check finds everything. Open files from strangers with the same care as files from a mail.
 
@@ -57,4 +65,5 @@ No check finds everything. Open files from strangers with the same care as files
 - Set **Old chats** in Settings if you do not want to keep what visitors wrote.
 - Codex and Claude Code run on your server as the user that runs Supportium, in an empty folder and with their tools switched off. Only the owner's own chats reach them.
 - With a model connected, questions, matching articles and page labels are sent to that provider. With **Look at the visitor's screen** on, a picture of the page can go too. Mark what must stay private.
+- With a file check of your own connected, every file goes to that service. With storage of your own connected, encrypted files lie there.
 - **Look up prices** in Analytics asks OpenRouter for its public price list. Nothing about you or your visitors goes along.

@@ -5,9 +5,9 @@ export const css = `
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:2.5px solid var(--focus);outline-offset:2px}
-.wrap{--sheet:#fff;--text:#071c21;--soft:#4c6469;--bubble:#eef3f1;--line:#d5dfdc;--mine:#1c4149;--mineink:#fff;--field:#f3f7f5;--focus:#2d6e7e;--rim:rgba(7,28,33,.1);
+.wrap{--sheet:#fff;--text:#071c21;--soft:#4c6469;--bubble:#eef3f1;--line:#d5dfdc;--mine:color-mix(in oklab,var(--c) 34%,#0d2a31);--mineink:#fff;--field:#f3f7f5;--focus:color-mix(in oklab,var(--c) 45%,#0b2f38);--rim:rgba(7,28,33,.1);
  position:fixed;z-index:2147483000;inset:auto;right:20px;bottom:20px;font-family:"Plus Jakarta Sans Variable","Plus Jakarta Sans",var(--font,system-ui),system-ui,"Noto Sans Bengali",sans-serif;font-size:15px;line-height:1.5;color:var(--text)}
-.wrap.dark{color-scheme:dark;--sheet:#0a2228;--text:#eaf4f1;--soft:#9fbabf;--bubble:#12343c;--line:#234a53;--mine:#1d4c58;--mineink:#eaf4f1;--field:#0f2c33;--focus:var(--c);--rim:#2a525b}
+.wrap.dark{color-scheme:dark;--sheet:#0a2228;--text:#eaf4f1;--soft:#9fbabf;--bubble:#12343c;--line:#234a53;--mine:color-mix(in oklab,var(--c) 30%,#14353d);--mineink:#fff;--field:#0f2c33;--focus:color-mix(in oklab,var(--c) 66%,#fff);--rim:#2a525b}
 .launch{position:relative;display:grid;place-items:center;width:64px;height:64px;border-radius:24px 24px 6px 24px;background:var(--deep);box-shadow:0 0 0 1px rgba(255,255,255,.12),0 10px 28px rgba(7,28,33,.32);transition:transform .18s}
 .launch:hover{transform:translateY(-2px)}.launch:active{transform:scale(.96)}
 .launch .face{width:46px;height:48px}

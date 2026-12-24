@@ -35,6 +35,7 @@ const I: Record<string, ReactNode> = {
   clip: <path d="m20 11.5-8 8a5 5 0 0 1-7-7l8.3-8.4a3.4 3.4 0 0 1 4.8 4.8L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4" />,
   mic: <path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3ZM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />,
   file: <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Zm0 0v5h5M9 13h6M9 16.5h4" />,
+  ticket: <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5v2.3a2.2 2.2 0 0 0 0 4.4v2.3a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5v-2.3a2.2 2.2 0 0 0 0-4.4V7.5ZM14 6v2.5M14 10.8v2.5M14 15.5V18" />,
   bin: <path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.8 12a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-12" />,
   play: <path d="M8 5.5v13l10.5-6.5L8 5.5Z" fill="currentColor" />,
   pause: <path d="M8 5.5v13M16 5.5v13" strokeWidth="3.4" />,
@@ -141,6 +142,8 @@ export const useGlide = <T extends HTMLElement>(now: string | undefined) => {
       const row = el.querySelector<HTMLElement>('[aria-current]:not([aria-current=false])');
       el.style.setProperty('--gy', `${row?.offsetTop ?? 0}px`);
       el.style.setProperty('--gh', `${row?.offsetHeight ?? 0}px`);
+      el.style.setProperty('--gx', `${row?.offsetLeft ?? 0}px`);
+      el.style.setProperty('--gw', `${row?.offsetWidth ?? 0}px`);
       // The first time it only appears. After that it moves.
       requestAnimationFrame(() => el.classList.toggle('glides', !!row));
     };

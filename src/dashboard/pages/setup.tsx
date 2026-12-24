@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { MAIN } from '../../core/crew.ts';
 import type { Settings } from '../../core/types.ts';
 import { readPage } from '../../widget/page.ts';
-import { ask } from '../ask.ts';
 import { count, DOCS, mainOf, useDesk } from '../client.ts';
 import { Button, Choice, Face, Field, Icon, Switch, Text, Top, useDraft, useGlide } from '../ui.tsx';
 import { ScriptLine } from '../feed.tsx';
@@ -11,60 +10,17 @@ import { HelpPart } from './helpcenter.tsx';
 import { MailPart } from './mail.tsx';
 import { ModelsPart } from './models.tsx';
 import { SafetyPart } from './safety.tsx';
-import { AsksPart, MePart, SlackPart, TeamPart, TeamsPart } from './team.tsx';
-
-const Account = () => {
-  const { act } = useDesk();
-  const blank = { name: '', email: '', now: '', password: '' };
-  const [saved, setSaved] = useState(blank);
-  const [f, setF] = useState(blank);
-  useEffect(() => {
-    let off = false;
-    ask('GET', '/api/auth/me').then((me) => { if (!off) { const was = { ...blank, name: me.name ?? '', email: me.email ?? '' }; setSaved(was); setF(was); } }, () => {});
-    return () => { off = true; };
-  }, []);
-  const save = () => act(() => ask('POST', '/api/auth/account', f), f.password ? 'Saved. Other devices are logged out' : 'Saved').then((r) => { if (r) { const was = { ...f, now: '', password: '' }; setSaved(was); setF(was); } });
-  const changed = f.name !== saved.name || f.email !== saved.email || !!f.password;
-  return (
-    <section className="form">
-      <h2>Your account</h2>
-      <Text label="Name" value={f.name} set={(name) => setF({ ...f, name })} max={80} />
-      <Text label="Email" type="email" hint={saved.email ? 'You log in with it.' : 'Add one, and you log in with it from then on.'} value={f.email} set={(email) => setF({ ...f, email })} max={200} />
-      <Text label="New password" type="password" hint="At least 10 characters. Leave it empty to keep the one you have." value={f.password} set={(password) => setF({ ...f, password })} />
-      {changed && <Text label="Current password" type="password" value={f.now} set={(now) => setF({ ...f, now })} />}
-      <div><Button disabled={!changed || !f.now || !f.email.trim() || (!!f.password && f.password.length < 10)} onClick={save}>Save my account</Button></div>
-    </section>
-  );
-};
-
-const Look = () => {
-  const { look, setLook } = useDesk();
-  return <Choice label="Look" hint="Only on this device." value={look} set={setLook} options={[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Match my device']]} />;
-};
-
-/** All that a teammate can change: themselves, and how the dashboard looks. */
-const Mine = () => {
-  const { base, signOut, account } = useDesk();
-  return (
-    <div className="page setup">
-      <div className="head"><Top title="You" /></div>
-      <MePart />
-      <section className="form"><h2>This dashboard</h2><Look /></section>
-      {signOut && base === location.origin && <Account />}
-      {account}
-      {signOut && <div className="row"><Button icon="out" onClick={signOut}>Log out</Button></div>}
-    </div>
-  );
-};
-export const Setup = () => (useDesk().state.me.role === 'owner' ? <Everything /> : <Mine />);
+import { AsksPart, SlackPart, TeamPart, TeamsPart } from './team.tsx';
 
 interface Part { id: string; icon: string; name: string; now: string; on?: boolean; body: ReactNode }
 
-const Everything = () => {
-  const { state, call, act, go, id, base, signOut, account, look } = useDesk();
+export const Setup = () => {
+  const { state, call, act, go, id, base, account } = useDesk();
+  // Who you are has a page of its own since 1.7.
+  useEffect(() => { if (id === 'you' || id === 'look') go('me'); }, [id, go]);
   // Models, mail, Slack and the help center save themselves. Changing one must not throw away what is half written here.
-  const { models: _, mail: _m, help: _h, slack: _s, seen: _n, brand: _b, hears: _r, ...saved } = state.settings;
-  const { draft: d, set, setDraft, changed } = useDraft<Omit<Settings, 'models' | 'mail' | 'help' | 'slack' | 'seen' | 'brand' | 'hears'>>(saved, JSON.stringify(saved));
+  const { models: _, mail: _m, help: _h, slack: _s, seen: _n, brand: _b, hears: _r, guard: _g, bucket: _k, ...saved } = state.settings;
+  const { draft: d, set, setDraft, changed } = useDraft<Omit<Settings, 'models' | 'mail' | 'help' | 'slack' | 'seen' | 'brand' | 'hears' | 'guard' | 'bucket'>>(saved, JSON.stringify(saved));
   const [notifyAddress, setAddress] = useState('');
   const [busy, setBusy] = useState('');
   const demo = !base;
@@ -87,7 +43,6 @@ const Everything = () => {
       { id: 'help', icon: 'knowledge', name: 'Help center', now: s.help?.on ? 'Public' : 'Off', on: !!s.help?.on, body: <HelpPart /> },
     ]],
     ['People', [
-      { id: 'you', icon: 'eye', name: 'How visitors see you', now: state.me.name, body: <MePart /> },
       { id: 'people', icon: 'people', name: 'People', now: count(own, 'person', 'people'), body: <TeamPart /> },
       { id: 'teams', icon: 'bots', name: 'Teams', now: state.teams.length ? count(state.teams.length, 'team') : 'Everyone answers everything', body: <TeamsPart /> },
     ]],
@@ -109,16 +64,14 @@ const Everything = () => {
         <ModelsPart limit={<Field label="Most AI replies in a day" hint="After this, bots go on without the model until midnight UTC, so a busy day cannot run up your bill. Your own subscription is not counted.">{(x) => <input id={x} type="number" min={0} className="short" value={d.dailyLimit} onChange={(e) => set('dailyLimit')(Number(e.target.value))} />}</Field>} />
         <EyesPart on={d.eyes === true} set={set('eyes')} />
       </> },
-      { id: 'look', icon: 'eye', name: 'Look', now: { dark: 'Dark', light: 'Light', auto: 'Matches your device' }[look], body: <section className="form"><h2>This dashboard</h2><Look /></section> },
       { id: 'data', icon: 'copy', name: 'Old chats', now: d.keepDays ? `Deleted after ${d.keepDays} days` : 'Kept', body: <section className="form">
         <h2>Old chats</h2>
         <Choice label="Delete a chat" hint="Counted from its last message. A visitor who is waiting is never deleted, and your articles stay." value={String(d.keepDays ?? 0)} set={(v) => set('keepDays')(Number(v))} options={[['0', 'Never'], ['30', 'After 30 days'], ['90', 'After 90 days'], ['365', 'After a year']]} />
       </section> },
-      { id: 'account', icon: 'setup', name: signOut || account ? 'Your account' : 'First steps', now: signOut ? 'Login and first steps' : 'Go through them again', body: <>
-        {signOut && base === location.origin && <Account />}
+      { id: 'account', icon: 'spark', name: account ? 'Your workspace' : 'First steps', now: account ? 'Workspaces and first steps' : 'Go through them again', body: <>
         {account}
         <section className="form"><h2>First steps</h2><p className="hint">Go through the setup again whenever you like. Nothing is lost.</p>
-          <div className="row"><Button onClick={() => act(() => call('PUT', 'onboarding', { step: 0, done: false, hidden: false }))}>Go through the setup again</Button><a className="btn plain" href={DOCS} target="_blank" rel="noopener noreferrer">Read the docs</a>{signOut && <Button icon="out" onClick={signOut}>Log out</Button>}</div></section>
+          <div className="row"><Button onClick={() => act(() => call('PUT', 'onboarding', { step: 0, done: false, hidden: false }))}>Go through the setup again</Button><a className="btn plain" href={DOCS} target="_blank" rel="noopener noreferrer">Read the docs</a></div></section>
       </> },
     ]],
   ];
