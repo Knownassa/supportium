@@ -237,6 +237,21 @@ test('the brief for a waiting visitor, then every other page from there', async 
   await press(() => desk().querySelector('.tabs')!, 'Bots');
 });
 
+test('an article and a skill open beside their list, which keeps its place', async () => {
+  await visit('demo');
+  for (const [page, row] of [['Knowledge', 'Matte or glossy'], ['Skills', 'Ask for a free reprint']] as const) {
+    await press(() => desk().querySelector('.rfoot')!, page);
+    const panes = () => desk().querySelector('.panes');
+    const look = () => { const s = dom.window.getComputedStyle(panes()!); return [s.display, s.alignItems, s.padding, s.borderRadius].join(); };
+    await until(`the ${page} list`, () => text(panes()).includes(row));
+    const closed = look();
+    await press(() => panes()!, row);
+    await until(`“${row}” open`, () => panes()!.querySelector('.editor textarea, .editor input'));
+    assert.equal(look(), closed);
+  }
+  await press(() => desk().querySelector('.tabs')!, 'Bots');
+});
+
 test('an old link to the dashboard opens the demo', async () => {
   await visit('home');
   dom.window.location.hash = 'dashboard';

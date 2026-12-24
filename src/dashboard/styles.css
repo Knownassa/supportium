@@ -241,6 +241,6 @@ aside section .btn{margin-top:12px}aside dl{display:grid}aside dd+dt{margin-top:
 @media(max-width:819px){
  .desk{grid-template-columns:minmax(0,1fr)}.desk>main{grid-area:1/1;margin:0;border-radius:0}.desk:not(.inside)>main:not(.start),.desk.inside>.roster{display:none}
  .btn.narrow{display:inline-flex;margin:0 -4px 0 -6px}.talk .btn.wide,.talk>header span.wide{display:none}.desk h1{font-size:25px}.talk>header{padding:8px 10px}
- .page{padding-top:18px}.panes{display:block;height:auto;min-height:100%}.panes>*+*{display:none;border:0}.panes>*{overflow:visible}.panes.picked .list{display:none}.panes.picked>*+*{display:block}
+ .page{padding-top:18px}.panes{display:block;height:auto;min-height:100%}.panes>*+*{display:none;border:0}.panes>*{overflow:visible}.panes.showing .list{display:none}.panes.showing>*+*{display:block}
  .rowline{flex-wrap:wrap}.rowline>input,.rowline>textarea{flex:1 1 180px}.compose .hint{display:none}.mode button{padding:0 11px}}
 @media(prefers-reduced-motion:reduce){.desk *,.gate *{animation:none!important;transition:none!important}}

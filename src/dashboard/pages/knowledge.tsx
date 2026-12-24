@@ -86,7 +86,7 @@ export const Knowledge = () => {
   const rows = s.articles.filter((a) => `${a.title} ${a.body}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const picked = id === 'new' ? BLANK : s.articles.find((a) => a.id === id);
   return (
-    <div className={`panes two ${picked || id === 'website' ? 'picked' : ''}`} style={{ '--from': `${from}px` } as React.CSSProperties} onClickCapture={(e) => { const row = (e.target as Element).closest('.artrow')?.getBoundingClientRect(); if (row) setFrom(row.top + row.height / 2 - e.currentTarget.getBoundingClientRect().top); }}>
+    <div className={`panes two ${picked || id === 'website' ? 'showing' : ''}`} style={{ '--from': `${from}px` } as React.CSSProperties} onClickCapture={(e) => { const row = (e.target as Element).closest('.artrow')?.getBoundingClientRect(); if (row) setFrom(row.top + row.height / 2 - e.currentTarget.getBoundingClientRect().top); }}>
       <section className="list glide" aria-label="Articles" ref={list}>
         <Top title="Knowledge" />
         <div className="row tools">

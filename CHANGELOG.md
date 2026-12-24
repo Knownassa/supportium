@@ -13,6 +13,8 @@
 ### A dashboard that moves
 
 - An article opens out of the row you press, and the highlight slides along the list. Messages, tickets, panels, switches and buttons answer when you use them. All of it is off for people who ask their device for less motion
+- Fixed: opening an article or a skill squeezed the page and pushed its list to the middle
+- Settings has shortcuts to its parts at the top
 
 ### Better pages from your website
 

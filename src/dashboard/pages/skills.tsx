@@ -80,7 +80,7 @@ export const Skills = () => {
     if (k) go('skills', k.id);
   };
   return (
-    <div className={`panes two ${picked || own ? 'picked' : ''}`} style={{ '--from': `${from}px` } as React.CSSProperties} onClickCapture={(e) => { const row = (e.target as Element).closest('.artrow')?.getBoundingClientRect(); if (row) setFrom(row.top + row.height / 2 - e.currentTarget.getBoundingClientRect().top); }}>
+    <div className={`panes two ${picked || own ? 'showing' : ''}`} style={{ '--from': `${from}px` } as React.CSSProperties} onClickCapture={(e) => { const row = (e.target as Element).closest('.artrow')?.getBoundingClientRect(); if (row) setFrom(row.top + row.height / 2 - e.currentTarget.getBoundingClientRect().top); }}>
       <section className="list glide" aria-label="Skills" ref={list}>
         <Top title="Skills" />
         <div className="row tools"><Button look="main" icon="plus" onClick={() => go('skills', 'new')}>Skill</Button>
