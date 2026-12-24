@@ -36,7 +36,7 @@ shopStyle.textContent = shopCss;
 document.head.append(shopStyle);
 
 const forget = () => {
-  try { localStorage.removeItem('supportium:grp_front'); } catch { /* storage may be blocked */ }
+  try { localStorage.removeItem('supportium:main'); } catch { /* storage may be blocked */ }
 };
 
 const Example = () => {
@@ -106,7 +106,7 @@ const Stage = ({ again }: { again: () => void }) => {
     mountShop(page);
     forget();
     let off = false;
-    void mountChat({ door: 'grp_front', transport: tab.transport, scope: page, into: el, onChange: () => setTick((t) => t + 1) }).then((c) => {
+    void mountChat({ door: 'main', transport: tab.transport, scope: page, into: el, onChange: () => setTick((t) => t + 1) }).then((c) => {
       if (off) return c.destroy();
       chat.current = c;
       if (innerWidth > 700) c.open();

@@ -1,7 +1,8 @@
 // Every request the widget and the dashboard make lands here. It knows nothing
 // about HTTP servers or databases, so the same code runs in Node and in a browser tab.
 
-import { groupBots, runAgent, team, type Outcome, type TurnInput } from './agent.ts';
+import { runAgent, type Outcome, type TurnInput } from './agent.ts';
+import { behind, hasSkill, MAIN, mainBot, team } from './crew.ts';
 import { addReply, addToChat, addTokens, analyse, keepCount, priceFor, type Call as Counted, type Listed } from './analytics.ts';
 import { createAttach, gist, inWords, saidIn, takes } from './attach.ts';
 import { brandOf } from './brand.ts';
@@ -59,7 +60,7 @@ export interface Host {
     forget(): void;
     /** Returns the message's own id. */
     post(channel: string, text: string, thread?: string): Promise<string>;
-    who(user: string): Promise<{ name: string; photo: string; email: string }>;
+    who(user: string): Promise<{ name: string; photo: string; email: string; position?: string }>;
     /** Says hello in another channel, and returns which one it is. */
     join(channel: string, hello: string): Promise<{ channel: string; name: string }>;
     /** Everyone in the workspace, without bots. */
@@ -221,33 +222,33 @@ export const createApp = (host: Host) => {
     return spent;
   };
 
-  const door = (id: string): { bot: Bot; group?: Group } => {
-    const group = store.get('groups', id);
-    const bot = group ? groupBots(store, group)[0] : store.get('bots', id);
-    if (!bot) throw new Refuse(404, 'This bot does not exist any more.');
-    return { bot, group };
+  const door = (id: string) => {
+    const { bots, group, main } = behind(store, id);
+    if (!bots.length) throw new Refuse(404, 'There is no bot here yet.');
+    return { bot: bots[0], bots, group, main };
   };
 
   /** What a visitor may know about the bots. Never their instructions. */
   const face = (b: Bot) => ({ id: b.id, name: b.name, role: b.role, color: b.color });
   const publicDoor = (id: string) => {
-    const { bot, group } = door(id);
+    const { bot, bots, group, main } = door(id);
     const s = settings();
     return {
-      id,
-      name: group?.name ?? bot.name,
+      // Someone whose page still has an older script keeps the chat they had.
+      id: id || MAIN,
+      name: main ? bot.name : (group?.name ?? bot.name),
       company: s.company,
       theme: s.theme,
       welcome: bot.welcome,
       quickReplies: bot.quickReplies,
-      guide: (group ? groupBots(store, group) : [bot]).some((b) => b.guide),
+      guide: bots.some((b) => b.guide),
       explain: has(s, 'explain'),
       stuck: has(s, 'stuck') && bot.guide,
       eyes: s.eyes === true && candidates(s, bot, false).length > 0,
       shrink: s.shrink !== false,
       takes: host.files ? takes(s, !!host.scanner) : { pictures: false, voice: false, documents: false },
       lead: bot.id,
-      bots: (group ? groupBots(store, group) : [bot]).map(face),
+      bots: bots.map(face),
     };
   };
   const publicConversation = (c: Conversation) => ({
@@ -312,6 +313,7 @@ export const createApp = (host: Host) => {
       ...(plan && { plan }),
       ...(sources.length && { sources }),
       ...(o.guide && { guide: { ...o.guide, state: 'offered' as const } }),
+      ...(o.idea && { idea: o.idea }),
       ...(form && { form: { skillId: form.id, name: form.name, fields: form.form, sent: false } }),
       ...(confirm && { confirm: { skillId: confirm.id, name: confirm.name, input: o.confirm!.input, state: 'asking' as const } }),
     });
@@ -363,6 +365,7 @@ export const createApp = (host: Host) => {
         }] : [];
       });
     };
+    if (!store.get('bots', c.botId)) c.botId = input.conversation.botId = door(c.door).bot.id;
     if (models(door(c.door).bot).length) {
       try {
         const o = await runAgent(models, input);
@@ -412,10 +415,11 @@ export const createApp = (host: Host) => {
     }
     if (path[0] !== 'chat') throw new Refuse(404, 'Nothing here.');
     if (path.length === 1 && method === 'POST') {
-      const { bot } = door(text(body.door, 60, 'door', true));
+      const at = text(body.door, 60, 'door') || MAIN;
+      const { bot } = door(at);
       const c: Conversation = {
         id: newId('con'),
-        door: body.door,
+        door: at,
         botId: bot.id,
         token: newToken(),
         visitor: `Visitor ${newId('v').slice(2, 6).toUpperCase()}`,
@@ -428,6 +432,7 @@ export const createApp = (host: Host) => {
       store.put('conversations', c);
       return { token: c.token, conversation: publicConversation(c) };
     }
+    live.expire(path[1]);
     const c = mine(path[1], token);
     live.mail.seen(c.id);
     if (path.length === 2 && method === 'GET') return publicConversation(c);
@@ -463,9 +468,10 @@ export const createApp = (host: Host) => {
       const m = say(c, { from: 'visitor', text: words, ...(files.length && { files }), ...(pin && { pin }) });
       const said = saidIn(m);
       if (page?.path) c.page = page.path;
+      const again = live.reopen(c);
       if (c.status === 'solved') c.status = 'bot';
       save(c);
-      live.tell(c, [words, inWords(files)].filter(Boolean).join('\n'));
+      if (!again) live.tell(c, [words, inWords(files)].filter(Boolean).join('\n'));
       // While a person is in charge the bot stays quiet.
       if (c.status === 'person') return;
       const began = c.messages.length;
@@ -594,6 +600,8 @@ export const createApp = (host: Host) => {
     beyond: b.beyond === 'never' ? 'never' : 'careful',
     guide: b.guide !== false,
     skillIds: list(b.skillIds, 200, String).filter((id) => store.get('skills', id)),
+    picks: b.picks === true,
+    off: b.off === true && old?.id !== mainBot(store)?.id,
     model: readPick(b.model, 'visitors'),
     teamId: readTeam(b.teamId),
     createdAt: old?.createdAt ?? now(),
@@ -744,7 +752,8 @@ export const createApp = (host: Host) => {
       on: body.on === true,
       title: text(body.title, 80, 'Title') || `${s.company || 'Our'} help center`,
       intro: text(body.intro, 200, 'Welcome line'),
-      door: store.get('bots', door) || store.get('groups', door) ? door : '',
+      // One chat for every page. A help center from before 1.6 may name a bot of its own.
+      door: door ? (behind(store, door).main ? MAIN : door) : '',
       base: /^https?:\/\//.test(base) ? base.replace(/[#?].*$/, '').replace(/\/+$/, '') : '',
     };
     store.put('settings', { ...s, help, brand: brandOf(s) });
@@ -799,7 +808,7 @@ export const createApp = (host: Host) => {
         if (m.from === 'person') by.person++;
         else if (m.from === 'bot' && m.basis) by[m.basis]++;
       }
-    return { chats: recent.length, solved: recent.filter((c) => c.status === 'solved').length, by };
+    return { chats: recent.length, solved: recent.filter((c) => c.status === 'solved' && !c.expired).length, by };
   };
 
   const price = (v: unknown) => {
@@ -853,6 +862,8 @@ export const createApp = (host: Host) => {
       ticket: c.ticket?.number ?? 0,
       personId: c.personId ?? '',
       teamId: live.teamOf(c)?.id ?? '',
+      until: live.until(c),
+      expired: !!c.expired,
     };
   };
   const rows = (sees: (c: Conversation) => boolean = () => true) =>
@@ -863,7 +874,26 @@ export const createApp = (host: Host) => {
       .slice(0, 200)
       .map(row);
 
-  /** The owner talking to a bot or group: ask it what a visitor would, or teach it something. */
+  /** The owner takes a bot the main bot wrote, as it is or with other words. */
+  const take = (c: Conversation, body: Record<string, any>) => {
+    const m = c.messages.find((x) => x.id === body.messageId);
+    const idea = m?.idea;
+    if (!m || !idea || idea.state !== 'asking') throw new Refuse(404, 'That is not here any more.');
+    if (body.yes !== true) {
+      idea.state = 'no';
+      return;
+    }
+    const old = idea.botId ? store.get('bots', idea.botId) : undefined;
+    if (idea.botId && !old) throw new Refuse(410, 'That bot is not here any more.');
+    const words = { name: body.name ?? idea.name, role: body.role ?? idea.role, instructions: body.instructions ?? idea.instructions };
+    const skills = idea.skillIds?.length ? { skillIds: idea.skillIds, picks: true } : {};
+    const bot = store.put('bots', readBot(old ? { ...old, ...words, ...skills } : { ...words, ...skills, color: idea.color, welcome: idea.welcome }, old));
+    Object.assign(idea, { state: 'yes', botId: bot.id, name: bot.name, role: bot.role, instructions: bot.instructions });
+    say(c, { from: 'bot', botId: c.botId, basis: 'chat', text: old ? `${bot.name} works this way from now on.` : `${bot.name} is on the team. I bring it in when a question is about its job.` });
+    return bot;
+  };
+
+  /** The owner talking to a bot: ask it what a visitor would, or teach it something. */
   const desk = async (method: string, id: string, verb: string | undefined, body: Record<string, any>) => {
     const { bot } = door(id);
     const key = `own_${id}`;
@@ -878,6 +908,8 @@ export const createApp = (host: Host) => {
       if (busy.has(key)) throw new Refuse(409, 'Still answering your last message.');
       busy.add(key);
       try {
+        // The main bot opens each question, whoever answered the last one.
+        c.botId = bot.id;
         // Only the latest part is kept: this is a place to try things, not a record.
         c.messages = c.messages.slice(-60);
         if (verb === 'ask') {
@@ -894,7 +926,8 @@ export const createApp = (host: Host) => {
           closeTaught(store, article, now());
           say(c, { from: 'person', text: said });
           say(c, { from: 'bot', botId: c.botId, basis: 'chat', text: 'Got it. Every bot answers with this from now on.', sources: [{ id: article.id, title: article.title, url: '' }] });
-        } else throw new Refuse(404, 'Nothing here.');
+        } else if (verb === 'idea') take(c, body);
+        else throw new Refuse(404, 'Nothing here.');
         save(c);
       } finally {
         busy.delete(key);
@@ -1000,10 +1033,11 @@ export const createApp = (host: Host) => {
 
   const forAgent = (me: Person) => {
     const { company, theme, brand } = settings();
+    live.expire();
     return {
       settings: { ...DEFAULT_SETTINGS, company, theme, ...(brand && { brand }) },
       bots: store.list('bots').map((b) => ({ ...b, instructions: '', model: null })),
-      groups: store.list('groups'), skills: [], articles: [], suggestions: [], collections: [], teams: store.list('teams').map(({ slack: _s, ...t }) => t), conversations: rows(live.sees(me)), own: [], report: null, aiToday: 0, trouble: {}, serverKeys: [], plans: false, tried: true, slack: false, mail: false,
+      mainId: mainBot(store)?.id ?? '', groups: store.list('groups'), skills: [], articles: [], suggestions: [], collections: [], teams: store.list('teams').map(({ slack: _s, ...t }) => t), conversations: rows(live.sees(me)), own: [], report: null, aiToday: 0, trouble: {}, serverKeys: [], plans: false, tried: true, slack: false, mail: false,
       me,
       // Who is who, without how they log in.
       people: [live.owner(), ...store.list('people').filter((p) => p.id !== OWNER)].map(({ email: _e, slack: _s, ...p }) => p),
@@ -1021,6 +1055,25 @@ export const createApp = (host: Host) => {
     if (table === 'teams') return live.teams(method, id, body);
     if (table === 'slack') return live.connectSlack(method, id, body);
     if (table === 'mail') return live.mail.manage(method, id, body);
+    if (table === 'main' && method === 'PUT') {
+      const bot = store.get('bots', String(body.id ?? ''));
+      if (!bot) throw new Refuse(404, 'That bot is not here any more.');
+      store.put('bots', { ...bot, off: false });
+      store.put('settings', { ...settings(), mainId: bot.id });
+      return { id: bot.id };
+    }
+    // Which bots have a skill, set from the skill's own page.
+    if (table === 'skills' && id && verb === 'bots' && method === 'PUT') {
+      if (!store.get('skills', id)) throw new Refuse(404, 'That skill is not here any more.');
+      const want = new Set(list(body.botIds, 200, String));
+      const all = store.list('skills').map((x) => x.id);
+      for (const b of store.list('bots')) {
+        if (hasSkill(b, id) === want.has(b.id)) continue;
+        const had = all.filter((x) => hasSkill(b, x));
+        store.put('bots', { ...b, picks: true, skillIds: want.has(b.id) ? [...had, id] : had.filter((x) => x !== id), updatedAt: now() });
+      }
+      return {};
+    }
     if (table === 'help' && method === 'PUT') return saveHelp(body);
     if (table === 'brand' && method === 'PUT') return saveBrand(body);
     if (table === 'safety' && method === 'GET') return safety();
@@ -1032,8 +1085,10 @@ export const createApp = (host: Host) => {
     }
     if (table === 'media' && method === 'POST') return addMedia(body);
     if (table === 'state' && method === 'GET') {
+      live.expire();
       return {
         settings: settings(),
+        mainId: mainBot(store)?.id ?? '',
         bots: store.list('bots'),
         groups: store.list('groups'),
         skills: store.list('skills'),
@@ -1101,6 +1156,7 @@ export const createApp = (host: Host) => {
           notify: { on: wantsNotice, link: /^https?:\/\//.test(link) ? link.replace(/#.*$/, '') : '' },
           keepDays: Math.min(3650, Math.max(0, Math.round(Number(body.keepDays) || 0))),
           asks: body.asks !== false,
+          ticketDays: Math.min(365, Math.max(0, Math.round(Number(body.ticketDays) || 0))),
           eyes: body.eyes === true,
           shrink: body.shrink !== false,
           files: { pictures: obj(body.files).pictures !== false, voice: obj(body.files).voice !== false, documents: obj(body.files).documents !== false },
@@ -1278,9 +1334,9 @@ export const createApp = (host: Host) => {
       if (method === 'PUT') return store.put(t, read({ ...old, ...body }, old));
       if (method === 'DELETE') {
         if (t === 'bots') {
-          const used = store.list('groups').find((g) => g.memberIds.includes(id));
-          if (used) throw new Refuse(409, `This bot is in the group ${used.name}. Take it out of the group first.`);
           if (store.list('bots').length === 1) throw new Refuse(409, 'Keep at least one bot.');
+          if (id === mainBot(store)?.id) throw new Refuse(409, 'This is your main bot. Make another one the main bot first.');
+          for (const g of store.list('groups')) if (g.memberIds.includes(id)) store.put('groups', { ...g, memberIds: g.memberIds.filter((m) => m !== id) });
         }
         if (t === 'collections') for (const a of store.list('articles')) if (a.collectionId === id) store.put('articles', { ...a, collectionId: '' });
         store.remove(t, id);
@@ -1299,6 +1355,7 @@ export const createApp = (host: Host) => {
   /** Deletes chats that are older than the owner wants to keep. */
   const tidy = () => {
     attach.tidy();
+    live.expire();
     const days = settings().keepDays;
     if (!days) return 0;
     const old = new Date(Date.parse(now()) - days * 864e5).toISOString();
@@ -1357,7 +1414,7 @@ export const createApp = (host: Host) => {
     }
   };
 
-  return { handle, file, settings, tidy, refresh, begin, connectPlan, mail: live.mail, nameOwner: live.nameOwner, arrived: live.arrived, hear: live.hear, team: (c: Conversation) => team(store, c) };
+  return { handle, file, settings, tidy, expire: () => live.expire(), refresh, begin, connectPlan, mail: live.mail, nameOwner: live.nameOwner, arrived: live.arrived, hear: live.hear, team: (c: Conversation) => team(store, c) };
 };
 
 export type App = ReturnType<typeof createApp>;
@@ -1392,6 +1449,6 @@ export type VisitorConversation = {
   people?: FaceOf[];
   /** Who is in charge right now. */
   person?: string | null;
-  ticket?: { number: number; about: string } | null;
+  ticket?: { number: number; about: string; /** When it closes by itself. Empty when it does not. */ until?: string } | null;
   writing?: boolean;
 };

@@ -1,12 +1,13 @@
 import { useState } from 'react';
+import { MAIN } from '../../core/crew.ts';
 import type { Help } from '../../core/types.ts';
-import { count, useDesk } from '../client.ts';
-import { Button, Choice, Switch, Text, useDraft } from '../ui.tsx';
+import { count, mainOf, useDesk } from '../client.ts';
+import { Button, Switch, Text, useDraft } from '../ui.tsx';
 
 /** The public pages made from articles. */
 export const HelpPart = () => {
   const { state: s, call, act, go, base, openHelp } = useDesk();
-  const saved: Help = s.settings.help ?? { on: false, title: s.settings.company ? `${s.settings.company} help center` : '', intro: 'How can we help?', door: s.groups[0]?.id ?? s.bots[0]?.id ?? '', base: '' };
+  const saved: Help = s.settings.help ?? { on: false, title: s.settings.company ? `${s.settings.company} help center` : '', intro: 'How can we help?', door: MAIN, base: '' };
   const { draft: d, set, changed } = useDraft(saved, JSON.stringify(saved));
   const [busy, setBusy] = useState(false);
   const open = s.articles.filter((a) => a.public && a.live).length;
@@ -25,7 +26,7 @@ export const HelpPart = () => {
       <Text label="Name" value={d.title} set={set('title')} max={80} />
       <Text label="Welcome line" hint="The large words on the first page." value={d.intro} set={set('intro')} max={200} />
       <p className="hint">Its logo, colour and tab icon come from <button type="button" className="link" onClick={() => go('setup', 'brand')}>your brand</button>.</p>
-      <Choice label="Chat on these pages" value={d.door} set={set('door')} options={[...s.groups.map((g): [string, string] => [g.id, g.name]), ...s.bots.map((b): [string, string] => [b.id, b.name]), ['', 'No chat']]} />
+      <Switch label="Chat on these pages" hint={`${mainOf(s)?.name} opens it, the same as on your website.`} on={!!d.door} set={(on) => set('door')(on ? MAIN : '')} />
       <div><Button look="main" disabled={!changed || busy} onClick={() => save()}>Save</Button></div>
     </section>
   );

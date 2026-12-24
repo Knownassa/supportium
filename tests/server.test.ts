@@ -124,10 +124,10 @@ test('Slack reaches its own address without a login, and only with a signature',
 
 test('other websites are turned away until the owner allows them, and never reach the owner side', async () => {
   const origin = 'https://nouka.example';
-  assert.equal((await send('GET', '/api/door/grp_front', undefined, { origin })).status, 403);
+  assert.equal((await send('GET', '/api/door/main', undefined, { origin })).status, 403);
   const { settings } = (await send('GET', '/api/owner/state')).body;
   assert.equal((await send('PUT', '/api/owner/settings', { ...settings, origins: ['nouka.example/shop'] })).status, 200);
-  const ok = await send('GET', '/api/door/grp_front', undefined, { origin });
+  const ok = await send('GET', '/api/door/main', undefined, { origin });
   assert.equal(ok.status, 200);
   assert.equal(ok.headers.get('access-control-allow-origin'), origin);
   assert.equal((await send('GET', '/api/owner/state')).body.settings.seen.origin, origin, 'the owner sees where the chat was opened');
@@ -139,7 +139,7 @@ test('other websites are turned away until the owner allows them, and never reac
 test('a file goes over the wire as plain bytes, and comes back as something a browser never runs', async () => {
   const origin = 'https://nouka.example';
   const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-  const chat = (await send('POST', '/api/chat', { door: 'grp_front' }, { cookie: '' })).body;
+  const chat = (await send('POST', '/api/chat', { door: 'main' }, { cookie: '' })).body;
   const to = `${at}/api/chat/${chat.conversation.id}/file`;
   const put = async (body: Uint8Array, headers: Record<string, string> = {}, where = to) => { const r = await fetch(where, { method: 'POST', body: body as BodyInit, headers: { 'content-type': 'application/octet-stream', 'x-supportium-chat': chat.token, 'x-supportium-name': encodeURIComponent('ছবি "1".png'), ...headers } }); return { status: r.status, body: (await r.json()) as any }; };
   const ahead = await fetch(to, { method: 'OPTIONS', headers: { origin } });
@@ -173,7 +173,7 @@ for (const kind of ['openai', 'anthropic'] as const)
     assert.equal((await send('PUT', '/api/owner/models', { main: { on: saved.body.id, model: 'any' } })).status, 200);
     assert.ok(!JSON.stringify(saved.body).includes('secret-'));
     assert.ok(!readFileSync(join(dir, 'supportium.sqlite')).includes(`secret-${kind}`));
-    const chat = (await send('POST', '/api/chat', { door: 'bot_nila' })).body;
+    const chat = (await send('POST', '/api/chat', { door: 'bot_main' })).body;
     const r = await send('POST', `/api/chat/${chat.conversation.id}/message`, { text: 'Which paper for a frame?' }, { 'x-supportium-chat': chat.token });
     assert.equal(r.body.messages.at(-1).text, 'Matte hides fingerprints.');
     assert.equal(r.body.messages.at(-1).sources[0].id, 'art_paper');
@@ -233,7 +233,7 @@ test('a notice goes out when a visitor waits, and its address is stored encrypte
   assert.ok(!JSON.stringify(saved.body).includes('hook-secret'));
   assert.ok(!readFileSync(join(dir, 'supportium.sqlite')).includes('hook-secret'));
   assert.equal((await send('POST', '/api/owner/settings/notice', {})).status, 200);
-  const chat = (await send('POST', '/api/chat', { door: 'bot_nila' })).body;
+  const chat = (await send('POST', '/api/chat', { door: 'bot_main' })).body;
   await send('POST', `/api/chat/${chat.conversation.id}/ticket`, { name: 'Mitu', email: 'mitu@example.com', about: 'My order' }, { 'x-supportium-chat': chat.token });
   for (let i = 0; i < 40 && heard.length < 2; i++) await new Promise((r) => setTimeout(r, 25));
   assert.deepEqual(heard.map((x) => [x.path, x.body.event]), [['/hook-secret', 'test'], ['/hook-secret', 'waiting']]);
@@ -265,7 +265,7 @@ test('changing the account needs the password, and a new password signs every ot
 test('the help center is a public page of its own, and only once the owner switches it on', async () => {
   const get = async (path: string) => { const r = await fetch(at + path); return { status: r.status, type: r.headers.get('content-type') ?? '', csp: r.headers.get('content-security-policy') ?? '', text: await r.text() }; };
   assert.equal((await get('/help')).status, 404);
-  assert.equal((await send('PUT', '/api/owner/help', { on: true, title: 'Nouka help', door: 'grp_front', base: 'https://help.example' })).status, 200);
+  assert.equal((await send('PUT', '/api/owner/help', { on: true, title: 'Nouka help', door: 'main', base: 'https://help.example' })).status, 200);
   const first = await get('/help');
   assert.equal(first.status, 200);
   assert.match(first.text, /Nouka help[\s\S]*Matte or glossy paper/);

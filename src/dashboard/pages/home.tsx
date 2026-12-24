@@ -1,27 +1,54 @@
+import { useEffect, useRef, useState } from 'react';
+import { MAIN } from '../../core/crew.ts';
 import type { Basis } from '../../core/types.ts';
-import { broken, count, useDesk } from '../client.ts';
-import { Draft, Room, Said, Waiting } from '../feed.tsx';
-import { Button, Face } from '../ui.tsx';
+import { broken, count, mainOf, useDesk } from '../client.ts';
+import { Composer } from '../composer.tsx';
+import { Bubble, Draft, Proposal, Room, Said, useTalk, Waiting, Yours } from '../feed.tsx';
+import { Button, Face, Icon } from '../ui.tsx';
+import { BotEditor } from './bots.tsx';
 import { STEPS } from './start.tsx';
 
 const SOURCES: [Basis | 'person', string][] = [
   ['knowledge', 'Your knowledge base'], ['skill', 'Your skills'], ['page', 'What was on the page'], ['general', 'General knowledge'], ['person', 'Your team'], ['none', 'No answer yet'],
 ];
 
-/** Everything that needs the owner, told by the bots themselves. */
+const HOW = {
+  ask: 'Ask what a visitor would, or say how a bot should work. Only you see this.',
+  teach: 'It goes into your knowledge base, so every bot knows it.',
+  make: 'I write it, you read it, and it starts when you press the button.',
+};
+
+/** The main bot: everything that needs the owner, the bots it brings in, and a place to tell it what to do. */
 export const Home = () => {
-  const { state: s, go, act, call, notice } = useDesk();
+  const { state: s, go, act, call, notice, id, tryBot } = useDesk();
+  const main = mainOf(s);
+  const others = s.bots.filter((b) => b.id !== main?.id);
+  const { own, saying, mode, setMode, question, setQuestion, send, teach, unsure, clear, decide } = useTalk(MAIN);
+  const end = useRef<HTMLDivElement>(null);
+  const [side, setSide] = useState<'today' | 'how'>(id && id === main?.id ? 'how' : 'today');
+  const pick = (m: typeof mode) => { setMode(m); setQuestion(''); setTimeout(() => document.getElementById('say')?.focus()); };
+  // Opened from the plus: the next words are the new bot's job.
+  useEffect(() => { if (id?.startsWith('new')) pick('make'); }, [id]);
+  // Only what is said now moves the page. What needs the owner stays in view when it opens.
+  const talking = useRef(false);
+  useEffect(() => { if (saying) talking.current = true; if (talking.current) void end.current?.scrollIntoView({ block: 'end' }); }, [own.length, saying]);
+  const name = main?.name ?? 'Supportium';
   const paths = broken(s);
   const waiting = s.conversations.filter((c) => c.status === 'waiting');
   const drafts = [...s.suggestions].sort((a, b) => b.confirmed - a.confirmed || b.asked - a.asked);
   const left = s.settings.onboarding && !s.settings.onboarding.hidden ? STEPS.filter((x) => !x.done(s)) : [];
   const need = waiting.length + drafts.length + paths.length;
   return (
-    <Room picture={<Face color="#c6de41" size={34} />} title="Supportium" side={<Report />}>
+    <Room picture={<Face color={main?.color ?? '#c6de41'} size={34} />} title={name} tag={<span className="state">Main bot</span>}
+      tools={<Button className="wide" icon="eye" onClick={() => tryBot(MAIN)}>View as a visitor</Button>}
+      side={<><div className="tabs sidetabs" role="tablist" aria-label="Details">{([['today', 'Overview'], ['how', 'How it works']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={side === k} onClick={() => setSide(k)}>{l}</button>)}</div>{side === 'how' && main ? <BotEditor key={main.id} saved={main} /> : <Report />}</>}
+      foot={<Composer label={mode === 'teach' ? (question ? `The answer to “${question}”` : `Teach ${name} something`) : mode === 'make' ? 'What should the new bot look after?' : `Ask ${name}, or tell it what to change`} hint={HOW[mode]} send={send}
+        before={<div className="mode" role="group" aria-label="What to do with your message">{([['ask', 'Ask'], ['teach', 'Teach'], ['make', 'New bot']] as const).map(([m, l]) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => pick(m)}>{l}</button>)}</div>} />}>
       <div className="intro">
-        <Face color="#c6de41" size={84} />
+        <Face color={main?.color ?? '#c6de41'} size={84} />
         <h2>{need ? `${count(need, 'thing')} ${need === 1 ? 'needs' : 'need'} you` : 'Nothing needs you right now'}</h2>
         {!need && <p>When a visitor asks for a person, or a bot solves something your knowledge base does not cover, it tells you here.</p>}
+        <div className="crew"><p>{others.length ? 'I open every chat and bring in' : 'I open every chat. Give me bots to bring in'}</p><div>{others.map((b) => <button key={b.id} type="button" className={b.off ? 'off' : ''} title={b.role} onClick={() => go('bots', b.id)}><Face color={b.color} size={30} />{b.name}</button>)}<button type="button" className="more" onClick={() => pick('make')}><Icon name="plus" size={17} />New bot</button></div></div>
       </div>
       {notice && <Said>{notice}</Said>}
       {waiting.map((c) => <Waiting key={c.id} c={c} />)}
@@ -37,6 +64,11 @@ export const Home = () => {
         <div className="row"><Button look="main" onClick={() => act(() => call('PUT', 'onboarding', { step: STEPS.indexOf(left[0]), done: false }))}>Go on</Button><Button look="quiet" onClick={() => act(() => call('PUT', 'onboarding', { hidden: true }), 'You can start it again in Settings')}>Hide this</Button></div>
       </Said>}
       {!left.length && s.articles.length < 3 && <Said><p>Three short articles cover most questions. Want to write the first one?</p><div className="row"><Button look="main" onClick={() => go('knowledge', 'new')}>Write an article</Button></div></Said>}
+      {!!own.length && <p className="note">Between you and {name} <button type="button" className="link" onClick={clear}>Clear</button></p>}
+      {own.map((m) => <div key={m.id} className="turn"><Bubble m={m} bots={s.bots} mine />{m.idea && <Proposal m={m} decide={decide} />}</div>)}
+      {unsure && !saying && <div className="row under"><Button look="main" onClick={() => { teach(unsure); document.getElementById('say')?.focus(); }}>Teach the answer</Button></div>}
+      {saying && <><Yours color={main?.color}>{saying}</Yours><div className="thinking" role="status"><Face color={main?.color ?? '#c6de41'} size={30} />{mode === 'make' ? 'Writing' : 'Looking'}</div></>}
+      <div ref={end} />
     </Room>
   );
 };

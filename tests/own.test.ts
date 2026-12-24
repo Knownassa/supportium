@@ -29,7 +29,7 @@ const setup = (model: Model | null = null, extra: Partial<Parameters<typeof crea
     if (r.status !== 200) throw new Error((r.body as any).error);
     return r.body as any;
   };
-  const visit = async (door = 'grp_front') => {
+  const visit = async (door = 'main') => {
     const r = (await app.handle({ method: 'POST', path: '/api/chat', body: { door }, owner: false })).body as any;
     const post = async (what: string, body: unknown) => {
       const res = await app.handle({ method: 'POST', path: `/api/chat/${r.conversation.id}/${what}`, body, owner: false, token: r.token });
@@ -81,7 +81,7 @@ test('two questions in one: the bots work it out together and give one answer', 
   const m = await (await visit()).ask('How long does delivery take, and can I get refunds?');
   assert.deepEqual(m.at(-1)!.sources?.map((s) => s.id), ['art_delivery', 'art_refund']);
   assert.equal(m.filter((x) => x.from === 'bot').length, 1);
-  assert.deepEqual(m.filter((x) => x.from === 'note').map((x) => x.text), ['Nila asked Dak', 'Nila asked Hishab']);
+  assert.deepEqual(m.filter((x) => x.from === 'note').map((x) => x.text), ['Supportium asked Dak', 'Supportium asked Hishab']);
 });
 
 test('with a model: a bot asks a teammate and stays with the visitor', async () => {
@@ -103,7 +103,7 @@ test('with a model: a bot asks a teammate and stays with the visitor', async () 
   assert.match(seen[1].system, /You are Hishab/);
   assert.match(seen[1].messages[0].content, /within 5 working days/);
   assert.equal(m.at(-1)!.text, 'Five working days.');
-  assert.ok(m.some((x) => x.text === 'Nila asked Hishab'));
+  assert.ok(m.some((x) => x.text === 'Supportium asked Hishab'));
 });
 
 test('a person who takes over reads what was asked and tried, and hears about it once', async () => {
@@ -178,7 +178,7 @@ test('every built in skill can be switched off, and then it is gone', async () =
   assert.equal((await v.ask('Can you show me around?')).at(-1)!.guide, undefined);
   assert.equal((await v.ask('What is missing on this form?', FORM)).at(-1)!.guide, undefined);
   assert.equal((await v.ask('How long does delivery take, and can I get refunds?')).at(-1)!.sources?.length ?? 0, 1);
-  const door = (await app.handle({ method: 'GET', path: '/api/door/grp_front', owner: false })).body as any;
+  const door = (await app.handle({ method: 'GET', path: '/api/door/main', owner: false })).body as any;
   assert.deepEqual([door.explain, door.stuck], [false, false]);
   await assert.rejects(owner('POST', 'skills/skl_reprint/record'));
   assert.equal((await owner('GET', `conversations/${v.id}`)).notes, null);

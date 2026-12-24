@@ -2,8 +2,10 @@
 // reached. It quotes the knowledge base, runs walkthroughs and forms, and points at
 // things on the page. It never makes anything up, because it cannot write.
 
-import { botSkills, team, type Outcome, type TurnInput } from './agent.ts';
+import type { Outcome, TurnInput } from './agent.ts';
+import { botSkills, mainBot, team } from './crew.ts';
 import { lines } from './lines.ts';
+import { wish } from './maker.ts';
 import { has } from './own.ts';
 import { clip, covered, likeness, search, words } from './text.ts';
 import type { Article, Bot, PageItem, PageMap, Skill, WalkStep } from './types.ts';
@@ -61,11 +63,15 @@ const tourOf = (page: PageMap, articles: Article[], opens: (label: string) => st
 
 export const runBuiltin = (input: TurnInput): Outcome => {
   const { store, settings, conversation, text, page, pin } = input;
-  const { members } = team(store, conversation);
+  const members = team(store, conversation);
   const say = lines(text);
   const out: Outcome = { text: '', basis: 'chat', botId: conversation.botId, sourceIds: [], notes: [] };
   let bot = store.get('bots', out.botId);
   if (!bot) throw new Error('This bot no longer exists.');
+
+  // The owner may want a new bot, or one that works another way.
+  const wanted = conversation.own && members[0]?.id === mainBot(store)?.id ? wish(store, text) : null;
+  if (wanted) return { ...out, ...wanted };
 
   if (HELLO.test(text)) return { ...out, text: say.hello };
   if (THANKS.test(text)) return { ...out, text: say.welcome };
@@ -74,7 +80,7 @@ export const runBuiltin = (input: TurnInput): Outcome => {
   const articles = store.list('articles');
   const question = pin ? `${text} ${pin.label}` : text;
 
-  // In a group, the best-fitting bot takes over.
+  // The bot whose job it is takes over.
   const fits = (b: Bot, asked: string) =>
     likeness(asked, `${b.name} ${b.role}`) +
     (b.skillIds.length ? Math.max(0, ...botSkills(store, b).map((s) => fit(s, asked))) * 0.8 : 0);

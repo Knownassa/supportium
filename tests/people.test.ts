@@ -20,7 +20,7 @@ const setup = (extra: Partial<Host> = {}) => {
     return { status: r.status, body: r.body as any };
   };
   const visit = async () => {
-    const r = (await app.handle({ method: 'POST', path: '/api/chat', body: { door: 'grp_front' }, owner: false })).body as any;
+    const r = (await app.handle({ method: 'POST', path: '/api/chat', body: { door: 'main' }, owner: false })).body as any;
     const post = async (what: string, body: unknown = {}) => (await app.handle({ method: 'POST', path: `/api/chat/${r.conversation.id}/${what}`, body, owner: false, token: r.token })).body as VisitorConversation & { error?: string };
     const look = async () => (await app.handle({ method: 'GET', path: `/api/chat/${r.conversation.id}`, owner: false, token: r.token })).body as VisitorConversation;
     return { id: r.conversation.id as string, post, look };
@@ -40,7 +40,7 @@ test('a visitor makes a ticket, a person joins, and the chat shows who it is', a
   assert.equal((await v.post('ticket', { ...MITU, email: 'mitu' })).error, 'That email does not look right.');
   const made = await v.post('ticket', MITU);
   assert.equal(made.status, 'waiting');
-  assert.deepEqual(made.ticket, { number: 1, about: 'Wrong paper' });
+  assert.deepEqual(made.ticket, { number: 1, about: 'Wrong paper', until: made.ticket!.until });
   assert.equal(made.person, null);
   assert.equal((await owner('GET', 'state')).body.conversations[0].visitor, 'Mitu Rahman');
 
@@ -102,7 +102,7 @@ test('a teammate answers visitors, and everything else stays with the owner', as
   assert.ok(body.bots.every((b: any) => b.instructions === ''));
   assert.doesNotMatch(JSON.stringify(body.people), /@nouka/);
   assert.equal((await tanim('GET', `conversations/${v.id}`)).body.ticket.email, 'mitu@example.com');
-  for (const [m, p] of [['PUT', 'settings'], ['POST', 'articles'], ['DELETE', `conversations/${v.id}`], ['POST', 'team'], ['PUT', 'slack'], ['DELETE', 'team/per_owner'], ['POST', 'bots'], ['GET', 'plans'], ['POST', 'desk/bot_nila/teach'], ['PUT', 'models']]) assert.equal((await tanim(m, p, {})).status, 403, `${m} ${p}`);
+  for (const [m, p] of [['PUT', 'settings'], ['POST', 'articles'], ['DELETE', `conversations/${v.id}`], ['POST', 'team'], ['PUT', 'slack'], ['DELETE', 'team/per_owner'], ['POST', 'bots'], ['GET', 'plans'], ['POST', 'desk/bot_main/teach'], ['PUT', 'models']]) assert.equal((await tanim(m, p, {})).status, 403, `${m} ${p}`);
 
   await tanim('POST', `conversations/${v.id}/reply`, { text: 'Not yet.' });
   const seen = await v.look();

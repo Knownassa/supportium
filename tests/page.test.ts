@@ -97,7 +97,7 @@ test('the landing page has a bot of its own, and it shows people around', async 
   assert.match(text(d.querySelector('h1')), /points at the answer/);
   await press(() => d.querySelector('.hero')!, 'Show me around');
   await comment('Start here');
-  for (const words of ['work as a team', 'come with every bot', 'whole example shop', 'run it yourself']) {
+  for (const words of ['opens every chat and brings in the others', 'come with every bot', 'whole example shop', 'run it yourself']) {
     await press(() => chat().querySelector('.note')!, 'Next');
     await comment(words);
   }
@@ -288,7 +288,7 @@ test('an unknown question is admitted, and every dashboard page opens', async ()
   assert.match(await ask('Do you print on wood?'), /do not have an answer/);
   await visit('demo');
   const main = () => text(desk().querySelector('main'));
-  for (const [name, seen] of [['Supportium', /wood|need/], ['Nouka help desk', /passes each question/], ['Hishab', /Payments/], ['Knowledge', /Matte or glossy/], ['Skills', /free reprint.*Built in, for every bot.*Find what a form is missing/], ['Settings', /AI model/]] as const) {
+  for (const [name, seen] of [['Supportium', /wood|need/], ['Dak', /brings it in when a question is about its job/], ['Hishab', /Payments/], ['Knowledge', /Matte or glossy/], ['Skills', /free reprint.*Built in, for every bot.*Find what a form is missing/], ['Settings', /AI model/]] as const) {
     await press(() => desk().querySelector('.roster')!, name);
     await until(`the ${name} page`, () => seen.test(main()));
   }
@@ -296,8 +296,35 @@ test('an unknown question is admitted, and every dashboard page opens', async ()
   await press(() => desk().querySelector('.lines')!, 'Visitor');
   await until('the chat', () => /N-1009/.test(main()));
   desk().querySelector<HTMLButtonElement>('.rhead .btn')!.click();
-  await press(desk, 'New bot');
+  await press(await until('the menu', () => desk().querySelector('.menu')) && desk, 'Write it yourself');
   await until('the new bot page', () => /What it is for/.test(main()));
+  assert.deepEqual(errors, []);
+});
+
+test('the owner has the main bot make another one, and puts it to work', async () => {
+  await visit('demo');
+  const roster = () => desk().querySelector('.roster')!;
+  await press(roster, 'Bots');
+  await press(roster, 'Supportium');
+  const main = () => desk().querySelector('main')!;
+  // The example has one waiting already.
+  await until('the bot that waits', () => (desk().querySelector('.idea input') as HTMLInputElement | null)?.value === 'Kagoj');
+  assert.equal(desk().querySelectorAll('.idea textarea').length, 1);
+  await press(main, 'Put Kagoj to work');
+  await until('the bot on the team', () => /Kagoj is on the team/.test(text(main())) && /Kagoj/.test(text(roster())));
+  // One line of script, whoever answers.
+  await press(roster, 'Settings');
+  await press(main, 'Chat on your website');
+  await until('the line', () => /widget\.js" defer/.test(text(main().querySelector('pre'))) && /opens every chat.*Then Dak, Hishab, Kagoj/.test(text(main())));
+  await press(main, 'Tickets and notices');
+  await until('when a ticket expires', () => text([...main().querySelectorAll('.choice')].find((c) => /A ticket expires/.test(text(c)))?.querySelector('[aria-pressed=true]') ?? null) === 'After 7 days');
+  // A skill belongs to the bots that are ticked on its page.
+  await press(roster, 'Skills');
+  await press(main, 'Ask for a free reprint');
+  await until('the bots of the skill', () => main().querySelectorAll('.whohas [aria-checked]').length === 4);
+  await press(() => main().querySelector('.whohas')!, 'Supportium');
+  await press(main, 'Save');
+  await until('the change to be kept', () => /Saved/.test(text(desk().querySelector('.toast'))) && main().querySelector('.whohas button')!.getAttribute('aria-checked') === 'false');
   assert.deepEqual(errors, []);
 });
 
@@ -469,7 +496,7 @@ test('a new owner signs up and goes through every step to a bot that knows somet
   await until('the wrong address', () => /does not look like a website/.test(text(start())));
   fill('Your website', 'rupabooks.example');
   next();
-  await step('Now make your first bot');
+  await step('Meet your main bot');
   fill('Its name', 'Boi');
   assert.match(text(start().querySelector('.look')), /Rupa Books.*Boi/);
   await press(start, 'To the point');
@@ -490,7 +517,7 @@ test('a new owner signs up and goes through every step to a bot that knows somet
   await until('the answer', () => /on Saturdays/.test(text(start().querySelector('.trial'))));
   await press(start, 'Next');
   await step('Put it on your website');
-  assert.match(text(start().querySelector('pre')), /data-bot="bot_first"/);
+  assert.match(text(start().querySelector('pre')), /widget\.js" defer/);
   assert.match(text(start().querySelector('.seen')), /once someone opens rupabooks\.example/);
   await press(start, 'Open my dashboard');
   const mine = () => [...d.querySelectorAll('.desk')].at(-1)!;

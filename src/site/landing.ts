@@ -43,15 +43,15 @@ const said = [
 ];
 
 export const team = [
-  { name: 'Nila', color: LIME, job: 'Greets people and answers general questions', ask: 'Which photo size should I upload?', reply: 'Upload the original file, not a copy from a chat app. For a 4 × 6 print it should be at least 1200 × 1800 pixels.' },
+  { name: 'Supportium', color: LIME, job: 'The main bot. It opens every chat and brings in the others', ask: 'Which photo size should I upload?', reply: 'Upload the original file, not a copy from a chat app. For a 4 × 6 print it should be at least 1200 × 1800 pixels.' },
   { name: 'Dak', color: BLUE, job: 'Orders, delivery and damaged parcels', ask: 'My print arrived damaged', reply: 'I am sorry about that. Reprints are free within 60 days. Tell me the order number and what went wrong.' },
   { name: 'Hishab', color: CORAL, job: 'Payments, invoices and refunds', ask: 'I need the invoice for my last order', reply: 'It is under Payments. Follow my cursor to “Download invoice”.' },
 ];
 
 const run = [
   ['Start it', 'You need Node.js 22.18 or newer. There is no database to set up: everything lives in one file.', `${REPO ? `git clone ${REPO}\ncd supportium\n` : ''}npm install\nnpm run build\nnpm start`],
-  ['Sign up and follow the six steps', 'Open the link that the terminal prints. You make your account and your first bot, type your website’s address so it can read your pages, and pick an AI model, one thing at a time.', 'http://localhost:4100/?setup=...'],
-  ['Paste one line into your website', 'The last step gives it to you, and tells you once it works. The chat keeps its styles to itself, so it can’t upset your page.', '<script src="https://support.example.com/widget.js"\n  data-bot="bot_..." defer></script>'],
+  ['Sign up and follow the six steps', 'Open the link that the terminal prints. You make your account and name your main bot, type your website’s address so it can read your pages, and pick an AI model, one thing at a time.', 'http://localhost:4100/?setup=...'],
+  ['Paste one line into your website', 'The last step gives it to you, and tells you once it works. The chat keeps its styles to itself, so it can’t upset your page.', '<script src="https://support.example.com/widget.js"\n  defer></script>'],
 ];
 
 const questions = [
@@ -93,12 +93,12 @@ const scene = `
       <div class="ord"><i class="pic tea"></i><div><b>Album, 24 pages</b><small>Delivered</small><p><span data-at="2">Gift receipt</span><span>Order again</span></p></div></div>
     </div>
   </div>
-  <div class="l-talk"><div class="l-who">${face(LIME)}<b>Nila</b></div>
+  <div class="l-talk"><div class="l-who">${face(LIME)}<b>Supportium</b></div>
     <div class="msgs">${said.map(([q, a, from], i) => `<div data-in="${i}"><p class="me">${q}</p><p>${a}</p>${from ? `<small>${from}</small>` : ''}</div>`).join('')}</div>
   </div>
-  <div class="keep" data-in="3"><div class="l-who">${face(LIME)}<b>Nila solved this without an article</b></div>
+  <div class="keep" data-in="3"><div class="l-who">${face(LIME)}<b>Supportium solved this without an article</b></div>
     <h4>Where is the gift receipt?</h4><p>Open Your orders and press “Gift receipt”.</p><span class="l-key small">Add to knowledge base</span></div>
-  <div class="hand">${cursor}<b>Nila</b><p><span data-in="1">Your saved addresses live here. Press Addresses.</span><span data-in="2">Here it is. Press “Gift receipt”.</span></p></div>
+  <div class="hand">${cursor}<b>Supportium</b><p><span data-in="1">Your saved addresses live here. Press Addresses.</span><span data-in="2">Here it is. Press “Gift receipt”.</span></p></div>
 </div>`;
 
 const how = `
@@ -110,8 +110,8 @@ const how = `
 
 const teams = `
 <section class="team" id="team">
-  <div class="l-lead"><h2>One bot, or a team that passes work on</h2>
-    <p>Start with a single bot that does everything. When it gets busy, make a group: the first bot greets people and hands each question to whoever knows it best. Pick a question and see who takes it.</p></div>
+  <div class="l-lead"><h2>One main bot, and everyone it brings in</h2>
+    <p>Your website has one chat. The main bot opens it, answers what it can, and brings in another bot or a real person when the question is theirs. Need a new bot? Tell the main bot what it should look after, and it writes one for you. Pick a question and see who takes it.</p></div>
   <div class="asks" role="group" aria-label="Questions to try">${team.map((b, i) => `<button type="button" aria-pressed="${i === 1}" data-ask="${i}">${b.ask}</button>`).join('')}</div>
   <div class="cast">${team.map((b, i) => `<figure style="--c:${b.color}" ${i === 1 ? 'class="l-on"' : ''}>${face(b.color)}<figcaption><b>${b.name}</b>${b.job}</figcaption></figure>`).join('')}</div>
   <p class="reply" role="status" style="--c:${team[1].color}"><b>${team[1].name}</b><span>${team[1].reply}</span></p>
@@ -179,7 +179,7 @@ const around = `
   <div class="r-three">
     <article><div class="r-pic r-help" aria-hidden="true"><b>How can we help?</b><i>Search the articles</i><span>Delivery</span><span>Payments</span><span>Frames</span></div>
       <h3>A public help center</h3><p>Your articles become pages that people can search and share. The bot’s answers link to them. <a href="#help">See the example</a></p></article>
-    <article><div class="r-pic r-guide" aria-hidden="true"><b>Nila is guiding</b><div><i></i><i></i><span>Gift receipt</span></div>${cursor}</div>
+    <article><div class="r-pic r-guide" aria-hidden="true"><b>Supportium is guiding</b><div><i></i><i></i><span>Gift receipt</span></div>${cursor}</div>
       <h3>A page that steps back</h3><p>While a bot guides, a thin border in its colour goes around your page. A notch at the top says who is moving that cursor, and at which step.</p></article>
     <article><div class="r-pic r-bars" aria-hidden="true">${heights.map((v) => `<i style="height:${v}%"></i>`).join('')}<b>$0.009 a chat</b></div>
       <h3>Every token, counted</h3><p>See what bots solved alone, the tokens they used each day, and which chats took the most. Costs come with it.</p></article>

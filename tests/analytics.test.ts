@@ -28,7 +28,7 @@ const setup = (extra: Partial<Host> = {}) => {
     return r.status === 200 ? (r.body as any) : r;
   };
   const visit = async (text: string, person = false) => {
-    const { conversation: c, token } = (await app.handle({ method: 'POST', path: '/api/chat', body: { door: 'bot_nila' }, owner: false })).body as any;
+    const { conversation: c, token } = (await app.handle({ method: 'POST', path: '/api/chat', body: { door: 'bot_main' }, owner: false })).body as any;
     const post = (what: string, body: unknown) => app.handle({ method: 'POST', path: `/api/chat/${c.id}/${what}`, body, owner: false, token });
     const said = (await post('message', { text })).body as any;
     await post('helped', { messageId: said.messages.at(-1).id, helped: true });
@@ -72,7 +72,7 @@ test('tokens are counted for each bot and model, and cost what the owner’s pri
   a = await owner('GET', 'analytics/7');
   // 2000 × 2 + 400 × 10 + 6000 × 0.2, for a million.
   assert.ok(Math.abs(a.total.cost - 0.0092) < 1e-9);
-  assert.equal(a.bots[0].id, 'bot_nila');
+  assert.equal(a.bots[0].id, 'bot_main');
   await owner('PUT', 'prices', { model: 'maker/good-1.5', price: null });
   assert.equal((await owner('GET', 'analytics/7')).total.cost, 0);
 });
@@ -94,7 +94,7 @@ test('a deleted chat stays in the numbers, without a word of it', async () => {
 test('the owner’s own chats cost tokens, but are not visitors', async () => {
   const { owner } = setup();
   await connect(owner);
-  await owner('POST', 'desk/bot_nila/ask', { text: 'How long does delivery take?' });
+  await owner('POST', 'desk/bot_main/ask', { text: 'How long does delivery take?' });
   const a: Analytics = await owner('GET', 'analytics/30');
   assert.deepEqual([a.total.chats, a.reply], [0, null]);
   assert.ok(a.total.in > 0);
@@ -107,7 +107,7 @@ test('each chat knows its own tokens, and only the owner sees them', async () =>
   const { app, owner, visit, later } = setup();
   await connect(owner);
   const short = await visit('How long does delivery take?');
-  const { conversation: c, token } = (await app.handle({ method: 'POST', path: '/api/chat', body: { door: 'bot_nila' }, owner: false })).body as any;
+  const { conversation: c, token } = (await app.handle({ method: 'POST', path: '/api/chat', body: { door: 'bot_main' }, owner: false })).body as any;
   const ask = async (text: string) => (await app.handle({ method: 'POST', path: `/api/chat/${c.id}/message`, body: { text }, owner: false, token })).body as any;
   await ask('How long is delivery?');
   const said = await ask('And abroad?');

@@ -93,7 +93,8 @@ export const openSlack = ({ read, write, api = API }: { read: () => string; writ
     async who(user) {
       const { user: u } = await call(keys().token, 'users.info', { user });
       const p = u?.profile ?? {};
-      return { ...face(u ?? {}), photo: await photoOf(p.image_192 || p.image_72 || '').catch(() => '') };
+      const position = String(p.title ?? '').trim().slice(0, 60);
+      return { ...face(u ?? {}), ...(position && { position }), photo: await photoOf(p.image_192 || p.image_72 || '').catch(() => '') };
     },
   };
 

@@ -1,7 +1,8 @@
 // The pieces every chat in the dashboard is made of.
 import { useEffect, useState, type ReactNode } from 'react';
+import { MAIN } from '../core/crew.ts';
 import type { Bot, Message, Person, Suggestion } from '../core/types.ts';
-import { ago, count, owns, useDesk, type Row } from './client.ts';
+import { ago, count, left, owns, useDesk, type Row } from './client.ts';
 import { FileList } from './files.tsx';
 import { Area, Avatar, Button, Face, Icon, Rich } from './ui.tsx';
 
@@ -82,7 +83,7 @@ export const Waiting = ({ c }: { c: Row }) => {
   const { state, go } = useDesk();
   return (
     <Said wide bot={state.bots.find((b) => b.id === c.botId)}>
-      <p><strong>{c.visitor}</strong> is waiting for a person{c.ticket ? `, ticket #${c.ticket}` : ''}.</p>
+      <p><strong>{c.visitor}</strong> is waiting for a person{c.ticket ? `, ticket #${c.ticket}` : ''}.{c.until && ` It closes by itself in ${left(c.until)}.`}</p>
       <button type="button" className="slip" onClick={() => go('inbox', c.id)}><span>{c.last}</span><time>{ago(c.updatedAt)}</time><b>Open chat</b></button>
     </Said>
   );
@@ -97,12 +98,34 @@ export const Bubble = ({ m, bots, mine, people = [], me = '' }: { m: Message; bo
   return mine || m.from === 'person' ? <Yours by={who && who.id !== me ? who : undefined}>{inside}{m.mailed && <span className="bymail"><Icon name="send" size={13} />Sent by email too</span>}</Yours> : <div className="said visitor"><div className="bubble">{inside}</div></div>;
 };
 
-/** The owner's own chat with a bot or group: ask it something, or teach it the answer. */
+/** A bot that the main bot wrote. The owner reads it, changes a word, and puts it to work. */
+export const Proposal = ({ m, decide }: { m: Message; decide: (id: string, body: Record<string, unknown>) => Promise<unknown> }) => {
+  const { state: s, go } = useDesk();
+  const idea = m.idea!;
+  const [f, setF] = useState({ name: idea.name, role: idea.role, instructions: idea.instructions });
+  const [busy, setBusy] = useState(false);
+  const put = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const say = (yes: boolean) => { setBusy(true); void decide(m.id, yes ? { yes, ...f } : { yes }).then(() => setBusy(false)); };
+  if (idea.state === 'no') return <p className="hint made">Not used.</p>;
+  if (idea.state === 'yes') return s.bots.some((b) => b.id === idea.botId) ? <button type="button" className="slip made" onClick={() => go('bots', idea.botId)}><Face color={idea.color} size={38} /><span><strong>{idea.name}</strong><span>{idea.role}</span></span><b>Open</b></button> : null;
+  const skills = idea.skillIds?.map((id) => s.skills.find((k) => k.id === id)?.name).filter(Boolean) ?? [];
+  return (
+    <article className="draft idea" style={{ '--c': idea.color } as React.CSSProperties}>
+      <div className="ideatop"><Face color={idea.color} size={54} /><label><span>Name</span><input id={`n-${m.id}`} value={f.name} maxLength={40} onChange={put('name')} /></label></div>
+      <label><span>What it is for</span><input id={`r-${m.id}`} value={f.role} maxLength={200} onChange={put('role')} /></label>
+      <label><span>How it works</span><Area id={`i-${m.id}`} rows={3} value={f.instructions} maxLength={6000} onChange={put('instructions')} /></label>
+      {!!skills.length && <p className="ideaskills"><Icon name="skills" size={16} />{skills.join(', ')}</p>}
+      <div className="row"><Button look="main" disabled={busy || !f.name.trim() || !f.role.trim()} onClick={() => say(true)}>{idea.botId ? 'Use this' : `Put ${f.name.trim() || 'it'} to work`}</Button><Button look="quiet" disabled={busy} onClick={() => say(false)}>{idea.botId ? 'Leave it as it was' : 'Not now'}</Button></div>
+    </article>
+  );
+};
+
+/** The owner's own chat with a bot: ask it something, teach it the answer, or have the main bot make another. */
 export const useTalk = (door: string) => {
   const { call, act } = useDesk();
   const [own, setOwn] = useState<Message[]>([]);
   const [saying, setSaying] = useState('');
-  const [mode, setMode] = useState<'ask' | 'teach'>('ask');
+  const [mode, setMode] = useState<'ask' | 'teach' | 'make'>('ask');
   const [question, setQuestion] = useState('');
   useEffect(() => {
     let off = false;
@@ -111,17 +134,19 @@ export const useTalk = (door: string) => {
   }, [call, door]);
   const send = async (text: string) => {
     setSaying(text);
-    const r = await act(() => call('POST', `desk/${door}/${mode}`, { text, ...(mode === 'teach' && { question }) }));
+    const words = mode === 'make' && !/\bbot\b|বট/i.test(text) ? `Make a bot for ${text}` : text;
+    const r = await act(() => call('POST', `desk/${door}/${mode === 'teach' ? 'teach' : 'ask'}`, { text: words, ...(mode === 'teach' && { question }) }));
     setSaying('');
     if (!r) return false;
     setOwn(r.messages);
     setQuestion('');
-    if (mode === 'teach') setMode('ask');
+    if (mode !== 'ask') setMode('ask');
     return true;
   };
   const last = own.at(-1);
   return {
     own, saying, mode, setMode, question, setQuestion, send,
+    decide: (messageId: string, body: Record<string, unknown>) => act(() => call('POST', `desk/${door}/idea`, { messageId, ...body })).then((r) => r && setOwn(r.messages)),
     teach: (q: string) => { setMode('teach'); setQuestion(q); },
     /** The question the bot could not answer just now. */
     unsure: last?.from === 'bot' && last.basis === 'none' ? (own.findLast((m) => m.from === 'visitor')?.text.slice(0, 160) ?? '') : '',
@@ -129,11 +154,11 @@ export const useTalk = (door: string) => {
   };
 };
 
-/** The line that puts a bot or group on a website, ready to copy. */
-export const ScriptLine = ({ door, children }: { door: string; children?: ReactNode }) => {
+/** The one line that puts the chat on a website, ready to copy. The main bot opens it. Only a group from before 1.6 is still named in it. */
+export const ScriptLine = ({ door = MAIN, children }: { door?: string; children?: ReactNode }) => {
   const { base } = useDesk();
   const [done, setDone] = useState(false);
-  const code = `<script src="${base || 'https://your-server'}/widget.js" data-bot="${door}" defer></script>`;
+  const code = `<script src="${base || 'https://your-server'}/widget.js"${door === MAIN ? '' : ` data-bot="${door}"`} defer></script>`;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code);

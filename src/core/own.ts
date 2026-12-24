@@ -49,8 +49,8 @@ export const OWN: OwnSkill[] = [
   },
   {
     key: 'team', name: 'Ask a teammate', for: 'visitors',
-    when: 'One question has two parts, and different bots in the group know them.',
-    what: 'A bot asks another bot in its group and gives the visitor one answer, so nobody is passed around.',
+    when: 'One question has two parts, and different bots know them.',
+    what: 'A bot asks another bot and gives the visitor one answer, so nobody is passed around.',
     brief: 'When only a part of the question belongs to a teammate, call ask_teammate for that part and give the visitor one answer. Hand off only when all of it is theirs.',
   },
   {

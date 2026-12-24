@@ -20,7 +20,7 @@ const setup = (extra: Partial<Host> = {}, model: Model | null = null) => {
     const r = await app.handle({ method, path: `/api/owner/${path}`, body, owner: who === true, ...(typeof who === 'string' && { agent: who }) });
     return { status: r.status, body: r.body as any };
   };
-  const visit = async (door = 'grp_front') => {
+  const visit = async (door = 'main') => {
     const r = (await app.handle({ method: 'POST', path: '/api/chat', body: { door }, owner: false })).body as any;
     const post = async (what: string, body: unknown = {}) => (await app.handle({ method: 'POST', path: `/api/chat/${r.conversation.id}/${what}`, body, owner: false, token: r.token })).body as VisitorConversation & { error?: string };
     const look = async () => (await app.handle({ method: 'GET', path: `/api/chat/${r.conversation.id}`, owner: false, token: r.token })).body as VisitorConversation;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { initials, inkOn } from '../../core/face.ts';
 import type { Person, Team } from '../../core/types.ts';
-import { DOCS, useDesk } from '../client.ts';
+import { DOCS, oldGroups, useDesk } from '../client.ts';
 import { Avatar, Button, Delete, Icon, Switch, Text } from '../ui.tsx';
 
 /** A picture as a small square, so that it loads at once in every chat. */
@@ -18,6 +18,8 @@ export const MePart = () => {
   const { state, call, act } = useDesk();
   const { me } = state;
   const [name, setName] = useState(me.name);
+  const [position, setPosition] = useState(me.position ?? '');
+  const dirty = name.trim() !== me.name || position.trim() !== (me.position ?? '');
   const save = (body: Partial<Person>) => act(() => call('PUT', 'me', body), 'Saved');
   const pick = (file?: File) => file && act(async () => {
     const photo = await shrink(file).catch(() => { throw new Error('That picture could not be opened. Try a JPG or a PNG.'); });
@@ -26,13 +28,14 @@ export const MePart = () => {
   return (
     <section className="form">
       <h2>How visitors see you</h2>
-      <p className="hint under-title">When you join a chat, its logo turns into you.</p>
+      <p className="hint under-title">When you join a chat, its logo turns into you: your picture, your name and what you do.</p>
       <div className="mine">
         <span className="turning" key={me.photo || me.color}><Avatar p={{ ...me, name }} size={76} /></span>
         <div className="stack">
           <Text label="Name" value={name} set={setName} max={40} />
+          <Text label="Position" value={position} set={setPosition} max={60} placeholder="Customer care" />
           <div className="row">
-            {name.trim() !== me.name && <Button look="main" disabled={!name.trim()} onClick={() => save({ name })}>Save name</Button>}
+            {dirty && <Button look="main" disabled={!name.trim()} onClick={() => save({ name, position })}>Save</Button>}
             <label className="btn plain">{me.photo ? 'Change picture' : 'Add a picture'}<input type="file" id="photo" accept="image/*" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
             {me.photo && <Button look="quiet" onClick={() => save({ photo: '' })}>Remove picture</Button>}
           </div>
@@ -47,7 +50,8 @@ const ROLE: Record<Person['role'], string> = { owner: 'Owner', agent: 'Answers v
 export const TeamPart = () => {
   const { state, call, act, joinAt } = useDesk();
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ name: '', email: '' });
+  const [f, setF] = useState({ name: '', email: '', position: '' });
+  const [change, setChange] = useState('');
   const [link, setLink] = useState<{ id: string; name: string; at: string; mailed: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
   const show = (r: { person: Person; code: string; mailed?: boolean } | null) => {
@@ -58,7 +62,7 @@ export const TeamPart = () => {
   const add = async () => {
     const r = await act(() => call('POST', 'team', { ...f, link: joinAt('{code}') }), `${f.name.trim()} is on the team`);
     if (!r) return;
-    setF({ name: '', email: '' });
+    setF({ name: '', email: '', position: '' });
     setOpen(false);
     show(r);
   };
@@ -69,10 +73,11 @@ export const TeamPart = () => {
     <section className="form" id="teammates">
       <h2>People</h2>
       <p className="hint under-title">Teammates log in with their own email. They see visitors and answer them, and nothing else.</p>
-      <ul className="people">{state.people.map((p) => (
+      <ul className="people">{state.people.map((p) => change === p.id ? <li key={p.id} className="open"><PersonForm p={p} done={() => setChange('')} /></li> : (
         <li key={p.id}>
           <Avatar p={p} size={44} />
-          <span><b>{p.name}{p.id === state.me.id && ' (you)'}</b><i>{p.invited ? 'Has not opened the link yet' : [ROLE[p.role], p.email].filter(Boolean).join(', ')}</i>{state.teams.some((t) => t.memberIds.includes(p.id)) && <i className="inteams">{state.teams.filter((t) => t.memberIds.includes(p.id)).map((t) => <em key={t.id} style={{ '--c': t.color } as React.CSSProperties}>{t.name}</em>)}</i>}</span>
+          <span><b>{p.name}{p.id === state.me.id && ' (you)'}</b>{p.position && <i className="does">{p.position}</i>}<i>{p.invited ? 'Has not opened the link yet' : [ROLE[p.role], p.email].filter(Boolean).join(', ')}</i>{state.teams.some((t) => t.memberIds.includes(p.id)) && <i className="inteams">{state.teams.filter((t) => t.memberIds.includes(p.id)).map((t) => <em key={t.id} style={{ '--c': t.color } as React.CSSProperties}>{t.name}</em>)}</i>}</span>
+          <Button look="quiet" onClick={() => setChange(p.id)}>Change</Button>
           {p.role === 'agent' && <Button look="quiet" onClick={() => act(() => call('POST', `team/${p.id}/link`, { link: joinAt('{code}') })).then(show)}>{p.invited ? 'New link' : 'New password'}</Button>}
           {p.role !== 'owner' && <Delete what="" word="Remove" run={() => act(() => call('DELETE', `team/${p.id}`), `${p.name} cannot log in any more`).then(() => link?.id === p.id && setLink(null))} />}
         </li>
@@ -80,10 +85,24 @@ export const TeamPart = () => {
       {link && <div className="invite" role="status"><p>{link.mailed ? `${link.name} has it by email. This is the same link, in case the mail does not arrive.` : `Send this link to ${link.name}.`} It works once, for a week.</p><pre tabIndex={0}>{link.at}</pre><div className="row"><Button look="main" icon={copied ? 'check' : 'copy'} onClick={copy}>{copied ? 'Copied' : 'Copy link'}</Button><Button look="quiet" onClick={() => setLink(null)}>Done</Button></div></div>}
       {open ? <form className="connect" onSubmit={(e) => { e.preventDefault(); void add(); }}>
         <Text label="Name" hint="Visitors see it." value={f.name} set={(name) => setF({ ...f, name })} max={40} />
+        <Text label="Position" hint="Visitors see it under the name." value={f.position} set={(position) => setF({ ...f, position })} max={60} placeholder="Customer care" />
         <Text label="Email" type="email" hint={state.settings.mail ? 'They log in with it, and get their link there.' : 'They log in with it. You get a link to send them.'} value={f.email} set={(email) => setF({ ...f, email })} max={200} />
         <div className="row"><Button look="main" type="submit" disabled={!f.name.trim() || !f.email.trim()}>Add</Button><Button look="quiet" onClick={() => setOpen(false)}>Cancel</Button></div>
       </form> : <div><Button icon="plus" onClick={() => setOpen(true)}>Add a teammate</Button></div>}
     </section>
+  );
+};
+
+/** Someone's name and what they do, as visitors read it. */
+const PersonForm = ({ p, done }: { p: Person; done: () => void }) => {
+  const { call, act } = useDesk();
+  const [f, setF] = useState({ name: p.name, position: p.position ?? '' });
+  return (
+    <form className="connect" onSubmit={(e) => { e.preventDefault(); void act(() => call('PUT', `team/${p.id}`, f), 'Saved').then((r) => r && done()); }}>
+      <Text label="Name" value={f.name} set={(name) => setF({ ...f, name })} max={40} />
+      <Text label="Position" hint="Visitors see it under the name." value={f.position} set={(position) => setF({ ...f, position })} max={60} placeholder="Customer care" />
+      <div className="row"><Button look="main" type="submit" disabled={!f.name.trim()}>Save</Button><Button look="quiet" onClick={done}>Cancel</Button></div>
+    </form>
   );
 };
 
@@ -93,7 +112,7 @@ const COLORS = ['#c6de41', '#3fb6c9', '#ff8a5c', '#8fa8ff', '#f2c14e', '#7fd1ae'
 export const TeamsPart = () => {
   const { state: s, call, act, go } = useDesk();
   const [open, setOpen] = useState('');
-  const doors = (id: string) => [...s.groups, ...s.bots].filter((b) => b.teamId === id).map((b) => b.name);
+  const doors = (id: string) => [...oldGroups(s), ...s.bots].filter((b) => b.teamId === id).map((b) => b.name);
   return (
     <section className="form">
       <h2>Teams</h2>
@@ -116,7 +135,7 @@ export const TeamMark = ({ t, size = 44 }: { t: Pick<Team, 'name' | 'color'>; si
 const TeamForm = ({ saved, done }: { saved?: Team; done: () => void }) => {
   const { state: s, call, act } = useDesk();
   const [f, setF] = useState({ name: saved?.name ?? '', color: saved?.color ?? COLORS[s.teams.length % COLORS.length], memberIds: saved?.memberIds ?? [], channel: saved?.slack?.name ?? '' });
-  const doors = [...s.groups, ...s.bots];
+  const doors = [...oldGroups(s), ...s.bots];
   const [from, setFrom] = useState(() => doors.filter((b) => saved && b.teamId === saved.id).map((b) => b.id));
   const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const save = () => act(async () => {

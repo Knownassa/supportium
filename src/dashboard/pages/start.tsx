@@ -1,9 +1,10 @@
 // The first steps: everything a new owner needs, one thing at a time.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { MAIN } from '../../core/crew.ts';
 import { BOT_COLORS } from '../../core/seed.ts';
 import { bothOrigins } from '../../core/sites.ts';
 import type { Bot, Settings } from '../../core/types.ts';
-import { ago, useDesk, type State } from '../client.ts';
+import { ago, mainOf, useDesk, type State } from '../client.ts';
 import { Composer } from '../composer.tsx';
 import { Bubble, ScriptLine, useTalk, Yours } from '../feed.tsx';
 import { Button, Choice, Face, Icon, Text } from '../ui.tsx';
@@ -88,7 +89,7 @@ const Business = ({ next }: StepProps) => {
 
 const First = ({ next, back }: StepProps) => {
   const { state: s, act, call } = useDesk();
-  const saved = s.bots.find((b) => b.id === 'bot_first') ?? s.bots[0];
+  const saved = mainOf(s);
   const [f, setF] = useState(saved);
   const own = !!saved.instructions && !TONES.some(([, t]) => t === saved.instructions);
   const save = async () => {
@@ -96,7 +97,7 @@ const First = ({ next, back }: StepProps) => {
     if (await act(() => call('PUT', `bots/${saved.id}`, { ...f, instructions: f.instructions || (own ? '' : TONES[0][1]) }))) next();
   };
   return (
-    <Step title="Now make your first bot" about="Visitors see its name and its face. You can add more bots later, and let them work as a team." next={save} back={back} off={!f.name.trim()} beside={<Preview company={s.settings.company} bot={f} />}>
+    <Step title="Meet your main bot" about="It opens every chat. Later it brings in other bots, or a person from your team, and it can make those bots for you. Visitors see its name and its face." next={save} back={back} off={!f.name.trim()} beside={<Preview company={s.settings.company} bot={f} />}>
       <Text label="Its name" value={f.name} set={(name) => setF({ ...f, name })} max={40} />
       <fieldset className="choice"><legend>Its colour</legend>
         <div className="colors">{[...new Set([...BOT_COLORS, saved.color])].map((c) => <button key={c} type="button" aria-pressed={f.color === c} aria-label={`Colour ${c}`} onClick={() => setF({ ...f, color: c })}><Face color={c} size={48} /></button>)}</div></fieldset>
@@ -116,7 +117,7 @@ const Teach = ({ next, back }: StepProps) => {
     return a;
   };
   const all = [...s.articles].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const bot = s.bots.find((b) => b.id === 'bot_first') ?? s.bots[0];
+  const bot = mainOf(s);
   const shown = all.find((a) => !a.read) ?? all.at(-1);
   return (
     <Step form={false} title={`What should ${bot.name} know?`} about="Give it your website, and it knows what your pages say. Add the answers that are not on there yet." press={written ? 'Add it and go on' : all.length ? 'Next' : 'Go on without'} back={back}
@@ -142,9 +143,9 @@ const Brain = ({ next, back }: StepProps) => {
 
 const Try = ({ next, back }: StepProps) => {
   const { state: s } = useDesk();
-  const door = s.groups[0] ?? s.bots.find((b) => b.id === 'bot_first') ?? s.bots[0];
-  const { own, saying, mode, setMode, question, send, teach, unsure } = useTalk(door.id);
-  const color = (s.bots.find((b) => b.id === door.id) ?? s.bots[0]).color;
+  const door = mainOf(s);
+  const { own, saying, mode, setMode, question, send, teach, unsure } = useTalk(MAIN);
+  const color = door.color;
   // What the owner wrote says more than the titles of pages.
   const best = [...s.articles].sort((a, b) => Number(!!a.read) - Number(!!b.read));
   const ideas = [...best.slice(0, 2).map((a) => a.title), 'Do you have a phone number?'].filter((q) => !own.some((m) => m.text === q));
@@ -165,7 +166,6 @@ const Try = ({ next, back }: StepProps) => {
 const Website = ({ next, back }: StepProps) => {
   const { state: s, base } = useDesk();
   const save = useSettings();
-  const door = s.groups[0] ?? s.bots.find((b) => b.id === 'bot_first') ?? s.bots[0];
   const [site, setSite] = useState('');
   const [hook, setHook] = useState('');
   const { origins, seen, notify } = s.settings;
@@ -176,7 +176,7 @@ const Website = ({ next, back }: StepProps) => {
   const near = /^https?:\/\/(localhost|127\.0\.0\.1)[:/]?/.test(base);
   return (
     <Step form={false} title="Put it on your website" about="One line does it. Paste it before the end of the body on every page." next={finish} back={back} press="Open my dashboard">
-      <ScriptLine door={door.id} />
+      <ScriptLine />
       {near && <p className="hint warn">This address only works on this computer. Put Supportium on a server with its own https address before your visitors use it.</p>}
       {!base && <p className="hint">The address becomes your own once Supportium runs on your server.</p>}
       {!origins.length && <form className="pull" onSubmit={(e) => { e.preventDefault(); void allow(); }}><Text label="Which website is it?" hint="Every other website is turned away." value={site} set={setSite} placeholder="https://" /><Button type="submit" disabled={!bothOrigins(site).length}>Allow it</Button></form>}
@@ -197,7 +197,7 @@ export const Start = () => {
   const leave = () => void act(() => call('PUT', 'onboarding', { step: at, done: true })).then((r) => r && go('home'));
   useEffect(() => { document.querySelector('.start')?.scrollTo(0, 0); }, [at]);
   const Page = PAGES[at];
-  const bot = s.bots.find((b) => b.id === 'bot_first') ?? s.bots[0];
+  const bot = mainOf(s);
   return (
     <main className="start" style={{ '--at': at, '--of': PAGES.length - 1 } as React.CSSProperties}>
       <header>

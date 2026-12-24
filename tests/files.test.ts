@@ -90,7 +90,7 @@ const setup = (extra: Partial<Host> = {}) => {
   const owner = async (method: string, path: string, body?: unknown) => (await app.handle({ method, path: `/api/owner/${path}`, body, owner: true })).body as any;
   const file = async (path: string, more: Partial<FileRequest> = {}) => (await app.file({ method: more.data ? 'POST' : 'GET', path, owner: false, ...more })) as any;
   const visit = async () => {
-    const r = (await app.handle({ method: 'POST', path: '/api/chat', body: { door: 'grp_front' }, owner: false })).body as any;
+    const r = (await app.handle({ method: 'POST', path: '/api/chat', body: { door: 'main' }, owner: false })).body as any;
     const at = `/api/chat/${r.conversation.id}`;
     const post = async (what: string, body: unknown = {}) => (await app.handle({ method: 'POST', path: `${at}/${what}`, body, owner: false, token: r.token })).body as VisitorConversation & { error?: string };
     const put = (name: string, data: Uint8Array, secs?: number) => file(`${at}/file`, { token: r.token, name, data, secs });

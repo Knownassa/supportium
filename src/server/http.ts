@@ -229,7 +229,7 @@ export const serveHelp = async (req: IncomingMessage, res: ServerResponse, url: 
 ${p.status === 200 && !q ? `<link rel="canonical" href="${here}">` : '<meta name="robots" content="noindex">'}<link rel="icon" type="${icon?.[1] ?? 'image/svg+xml'}" href="${root}/icon?${markOf(look.icon || look.color)}">${icon ? `<link rel="apple-touch-icon" href="${root}/icon?${markOf(look.icon)}">` : ''}<meta name="theme-color" content="${look.color}">
 <style>@font-face{font-family:"Plus Jakarta Sans";src:url("${root}/font.woff2") format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0-24F,U+2000-206F,U+20A0-20BF}body{margin:0}${helpStyle}</style>
 ${p.data ? `<script type="application/ld+json">${JSON.stringify(p.data).replace(/</g, '\\u003c')}</script>` : ''}</head>
-<body>${p.html}<script src="${root}/help.js" defer></script>${s.help.door ? `<script src="${at}/widget.js" data-bot="${attr(s.help.door)}" defer></script>` : ''}</body></html>`, p.status, {
+<body>${p.html}<script src="${root}/help.js" defer></script>${s.help.door ? `<script src="${at}/widget.js" ${s.help.door === 'main' ? '' : `data-bot="${attr(s.help.door)}" `}defer></script>` : ''}</body></html>`, p.status, {
     'cache-control': 'no-cache', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'",
   });
 };

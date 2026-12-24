@@ -64,18 +64,18 @@ test('someone’s own subscription answers them in the dashboard, and never a vi
   assert.equal((await owner('POST', 'connections', { kind: 'claude-code' })).id, 'claude-code');
   const mine = { on: 'claude-code', model: 'plan' };
   for (const body of [{ main: mine }, { main: { on, model: 'a' }, backup: mine }]) assert.equal((await raw('PUT', 'models', body)).status, 400);
-  const bot = store.get('bots', 'bot_nila')!;
-  assert.equal((await raw('PUT', 'bots/bot_nila', { ...bot, model: mine })).status, 400);
+  const bot = store.get('bots', 'bot_main')!;
+  assert.equal((await raw('PUT', 'bots/bot_main', { ...bot, model: mine })).status, 400);
   await owner('PUT', 'models', { main: null, desk: mine });
   // Even with nothing else connected, a visitor gets the answer without AI.
-  assert.doesNotMatch(await visit('bot_nila', 'How long does delivery take?'), /from plan/);
+  assert.doesNotMatch(await visit('bot_main', 'How long does delivery take?'), /from plan/);
   assert.deepEqual(asked, []);
   // Settings that were changed by hand do not open it up either.
   const s = store.get('settings', 'settings')!;
   store.put('settings', { ...s, models: { ...s.models, main: mine, backup: mine } });
-  await visit('bot_nila', 'How long does delivery take?');
+  await visit('bot_main', 'How long does delivery take?');
   assert.deepEqual(asked, []);
-  const { messages } = await owner('POST', 'desk/bot_nila/ask', { text: 'Hello there' });
+  const { messages } = await owner('POST', 'desk/bot_main/ask', { text: 'Hello there' });
   assert.equal(messages.at(-1).text, 'from plan');
   assert.equal((await owner('GET', 'state')).aiToday, 0, 'a subscription is not on the daily limit');
 });
@@ -95,14 +95,14 @@ test('the backup steps in when the first model fails, and the owner sees why', a
   const on = await connect(owner);
   await owner('PUT', 'models', { main: { on, model: 'big' }, backup: { on, model: 'small' } });
   broken.add('big');
-  assert.equal(await visit('bot_nila', 'Hi there'), 'from small');
+  assert.equal(await visit('bot_main', 'Hi there'), 'from small');
   assert.deepEqual(asked, ['big', 'small']);
   assert.equal((await owner('GET', 'state')).aiToday, 1);
   broken.add('small');
-  await visit('bot_nila', 'How long does delivery take?');
+  await visit('bot_main', 'How long does delivery take?');
   assert.deepEqual((await owner('GET', 'state')).trouble, { [on]: 'small is down.' });
   broken.clear();
-  await visit('bot_nila', 'Hi there');
+  await visit('bot_main', 'Hi there');
   assert.deepEqual((await owner('GET', 'state')).trouble, {});
 });
 
@@ -115,7 +115,7 @@ test('a skill that did something is not done again by the backup', async () => {
   await owner('POST', 'skills', { name: 'Cancel it', when: 'They want to cancel', steps: 'Cancel it.', walkthrough: [], form: [], on: true, action: { method: 'POST', url: 'https://shop.example/x', params: [{ name: 'order', about: 'number' }], confirm: false } });
   await owner('PUT', 'models', { main: { on, model: 'big' }, backup: { on, model: 'small' } });
   broken.add('big');
-  await visit('bot_nila', 'Cancel order N-7');
+  await visit('bot_main', 'Cancel order N-7');
   assert.deepEqual([ran, asked], [1, ['big']]);
 });
 
@@ -123,12 +123,11 @@ test('each bot can have a model of its own, also after a hand-off', async () => 
   const { owner, store, visit, asked } = setup({}, async (name, r) => {
     if (name === 'main') return r.tools.find((t) => t.name === 'hand_off')?.run({ to: other.name });
   });
-  const group = store.get('groups', 'grp_front')!;
-  const other = store.get('bots', group.memberIds.find((id) => id !== group.leadId)!)!;
+  const other = store.get('bots', 'bot_dak')!;
   const on = await connect(owner);
   await owner('PUT', 'models', { main: { on, model: 'main' } });
   await owner('PUT', `bots/${other.id}`, { ...other, model: { on, model: 'own' } });
-  assert.equal(await visit('grp_front', 'Something for the other one'), 'from own');
+  assert.equal(await visit('main', 'Something for the other one'), 'from own');
   assert.deepEqual(asked, ['main', 'own']);
   // Disconnecting takes it out of every place that used it.
   await owner('DELETE', `connections/${on}`);
@@ -191,7 +190,7 @@ test('Codex and Claude Code answer through their own apps, with no key and nothi
         { name: 'search_knowledge', description: 'Search.', schema: { type: 'object', properties: {}, required: ['query'] }, run: async () => 'lantern42' },
         { name: 'answer', description: 'Reply.', schema: { type: 'object', properties: {}, required: ['text'] }, run: async (i) => ((told = String(i.text)), STOP) },
       ];
-      const ask = (model: Model, t = tools) => model.run({ system: 'You are Nila.', messages: [{ role: 'user', content: 'Which word?' }], tools: t, maxSteps: 4 });
+      const ask = (model: Model, t = tools) => model.run({ system: 'You are Supportium.', messages: [{ role: 'user', content: 'Which word?' }], tools: t, maxSteps: 4 });
       assert.equal(await ask(cliModel(kind, 'gpt-x')), '');
       assert.equal(told, 'lantern42');
       assert.equal(await ask(cliModel(kind, ''), []), 'plain');
@@ -202,7 +201,7 @@ test('Codex and Claude Code answer through their own apps, with no key and nothi
     for (const h of heard) {
       assert.ok(!h.env.includes('OPENAI_API_KEY'));
       assert.equal(h.cwd, 0, 'it starts in an empty folder');
-      assert.match(h.rules, /^You are Nila\./);
+      assert.match(h.rules, /^You are Supportium\./);
     }
     assert.ok(heard[0].args.join(' ').includes('--sandbox read-only'));
     assert.equal(heard.at(-1).args[heard.at(-1).args.indexOf('--tools') + 1], '');
@@ -284,7 +283,7 @@ test('signing in with ChatGPT: once, checked, renewed, and only on the same comp
   assert.deepEqual(await gpt.models(), [{ id: 'gpt-x', name: 'GPT X' }]);
   let told = '';
   await gpt.model('gpt-x').run({
-    system: 'You are Nila.', messages: [{ role: 'user', content: 'Which word?' }], maxSteps: 3, tools: [
+    system: 'You are Supportium.', messages: [{ role: 'user', content: 'Which word?' }], maxSteps: 3, tools: [
       { name: 'search', description: 'Search.', schema: { type: 'object', properties: {}, required: ['query'] }, run: async () => 'lantern42' },
       { name: 'answer', description: 'Reply.', schema: { type: 'object', properties: {}, required: ['text'] }, run: async (i) => ((told = String(i.text)), STOP) },
     ],

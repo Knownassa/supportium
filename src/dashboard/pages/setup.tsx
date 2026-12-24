@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { MAIN } from '../../core/crew.ts';
 import type { Settings } from '../../core/types.ts';
 import { readPage } from '../../widget/page.ts';
 import { ask } from '../ask.ts';
-import { count, DOCS, useDesk } from '../client.ts';
-import { Button, Choice, Field, Icon, Switch, Text, Top, useDraft, useGlide } from '../ui.tsx';
+import { count, DOCS, mainOf, useDesk } from '../client.ts';
+import { Button, Choice, Face, Field, Icon, Switch, Text, Top, useDraft, useGlide } from '../ui.tsx';
 import { ScriptLine } from '../feed.tsx';
 import { BrandPart } from './brand.tsx';
 import { HelpPart } from './helpcenter.tsx';
@@ -91,9 +92,10 @@ const Everything = () => {
       { id: 'teams', icon: 'bots', name: 'Teams', now: state.teams.length ? count(state.teams.length, 'team') : 'Everyone answers everything', body: <TeamsPart /> },
     ]],
     ['Reaching you', [
-      { id: 'tickets', icon: 'form', name: 'Tickets and notices', now: d.asks !== false ? 'A ticket comes first' : 'Visitors wait at once', body: <section className="form">
+      { id: 'tickets', icon: 'form', name: 'Tickets and notices', now: d.ticketDays ? `A ticket closes after ${count(d.ticketDays, 'day')}` : 'Tickets stay open', body: <section className="form">
         <h2>Tickets and notices</h2>
         <AsksPart on={d.asks !== false} set={set('asks')} />
+        <Expiry days={d.ticketDays ?? 0} set={set('ticketDays')} />
         {demo ? <p className="notice">On your own server, Supportium can tell you in Slack, Discord or anywhere that takes a webhook, the moment a visitor asks for a person.</p> : <>
           <Text label="Webhook address" type="password" hint={s.notify?.on ? 'An address is saved. Leave this empty to keep it.' : 'For a short notice in Slack, Discord or elsewhere: make an incoming webhook there and paste its address. It is kept encrypted, and gets the visitor’s question.'} value={notifyAddress} set={setAddress} placeholder="https://" />
           {s.notify?.on && <div className="row"><Button disabled={dirty || !!busy} onClick={() => run('notice', () => act(() => call('POST', 'settings/notice'), 'Sent. Look for it there'))}>{busy === 'notice' ? 'Sending' : 'Send a test'}</Button><Button look="quiet" onClick={() => set('notify')({ on: false, link: '' })} disabled={!d.notify?.on}>{d.notify?.on ? 'Stop the notices' : 'Save to stop them'}</Button></div>}
@@ -141,20 +143,32 @@ const Everything = () => {
   );
 };
 
-/** The line for the website, for whichever bot or group should open. */
+/** The one line for the whole website. */
 const OnSite = () => {
-  const { state: s, tryBot, base } = useDesk();
-  const doors = [...s.groups, ...s.bots];
-  const [door, setDoor] = useState(doors[0]?.id ?? '');
+  const { state: s, tryBot, base, go } = useDesk();
+  const others = s.bots.filter((b) => b.id !== s.mainId && !b.off);
+  const main = mainOf(s);
   return (
     <section className="form">
       <h2>Chat on your website</h2>
-      <p className="hint under-title">Paste this line into your website, just before <b>&lt;/body&gt;</b>. The chat shows up on every page that has it.</p>
-      {doors.length > 1 && <Field label="Who opens">{(x) => <select id={x} value={door} onChange={(e) => setDoor(e.target.value)}>{!!s.groups.length && <optgroup label="Groups">{s.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</optgroup>}<optgroup label="Bots">{s.bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</optgroup></select>}</Field>}
-      {door ? <ScriptLine door={door}><Button look="quiet" icon="inbox" onClick={() => tryBot(door)}>Try it here</Button></ScriptLine> : <p className="hint">Make a bot first.</p>}
+      <p className="hint under-title">Paste this line into your website, just before <b>&lt;/body&gt;</b>. It is the same line for every page. {main?.name} opens each chat, and brings in your other bots or a person when they are needed.</p>
+      <ScriptLine><Button look="quiet" icon="inbox" onClick={() => tryBot(MAIN)}>Try it here</Button></ScriptLine>
+      <div className="opens"><Face color={main?.color ?? '#c6de41'} size={40} /><span><b>{main?.name} opens every chat</b><i>{others.length ? `Then ${others.slice(0, 3).map((b) => b.name).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''} when it is their job` : 'It is your only bot for now'}</i></span><Button onClick={() => go('home')}>Open it</Button></div>
+      <p className="hint">A line with <code>data-bot</code> in it, from an older version, keeps working.</p>
       {!base && <p className="hint">Your own server’s address stands here once you run Supportium.</p>}
     </section>
   );
+};
+
+/** When a ticket that nobody writes in closes by itself. */
+const Expiry = ({ days, set }: { days: number; set: (n: number) => void }) => {
+  const { state: s } = useDesk();
+  const now = days ? s.conversations.filter((c) => c.ticket && (c.status === 'waiting' || c.status === 'person') && Date.parse(c.updatedAt) + days * 864e5 < Date.now()).length : 0;
+  const all = [0, 1, 3, 7, 14, 30];
+  return <>
+    <Choice label="A ticket expires" hint="Counted from its last message. It closes with a line in the chat, and opens again when the visitor writes." value={String(days)} set={(v) => set(Number(v))} options={(all.includes(days) ? all : [...all, days]).map((n): [string, string] => [String(n), n ? `After ${count(n, 'day')}` : 'Never'])} />
+    {now > 0 && days !== (s.settings.ticketDays ?? 0) && <p className="hint warn">{now === 1 ? 'One open ticket has' : `${now} open tickets have`} been quiet for longer than that, and {now === 1 ? 'closes' : 'close'} when you save.</p>}
+  </>;
 };
 
 /** Lets bots look at the page, and shows the owner exactly what they would see. */

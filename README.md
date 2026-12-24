@@ -34,7 +34,7 @@ One small Node.js app, one database file, one line on your website. It works wit
 
 ## Nine skills built in
 
-<img src="docs/pictures/skills.svg" width="100%" alt="The cursor of the bot Nila points at the empty City field of an address form and says: this is still empty.">
+<img src="docs/pictures/skills.svg" width="100%" alt="The cursor of the bot Supportium points at the empty City field of an address form and says: this is still empty.">
 
 They rest on what Supportium has: a cursor of its own, bots that work as a team, and drafts that wait for you. Every bot has them from the first day, and each has a switch.
 
@@ -57,7 +57,7 @@ Write your own next to them. A skill is a job written down once: it can walk a v
 
 ## One bot, or a team
 
-<img src="docs/pictures/team.svg" width="100%" alt="A group of three bots. Nila greets people and answers first. Dak takes orders, delivery and damaged parcels. Hishab takes payments, invoices and refunds.">
+<img src="docs/pictures/team.svg" width="100%" alt="A group of three bots. Supportium greets people and answers first. Dak takes orders, delivery and damaged parcels. Hishab takes payments, invoices and refunds.">
 
 Start with a single bot that does everything. When it gets busy, make a group: the first bot greets people and passes each question to the one that knows it best.
 

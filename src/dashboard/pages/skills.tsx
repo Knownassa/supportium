@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { OWN, type OwnSkill } from '../../core/own.ts';
 import { STARTERS } from '../../core/starters.ts';
+import { hasSkill, MAIN } from '../../core/crew.ts';
 import type { FormField, Skill, WalkStep } from '../../core/types.ts';
-import { broken, owns, useDesk } from '../client.ts';
-import { Area, Button, Delete, Empty, Icon, Switch, Text, Top, useDraft, useGlide } from '../ui.tsx';
+import { broken, count, mainOf, owns, useDesk } from '../client.ts';
+import { Area, Button, Delete, Empty, Face, Icon, Switch, Text, Top, useDraft, useGlide } from '../ui.tsx';
 
 const BLANK: Skill = { id: 'new', name: '', when: '', steps: '', walkthrough: [], form: [], action: null, on: true, createdAt: '', updatedAt: '' };
 const can = (k: Skill) => [k.walkthrough.length && 'shows the way', k.form.length && 'collects details', k.action && 'does it for real'].filter(Boolean).join(', ') || 'explains';
@@ -14,14 +15,13 @@ const ICON: Record<OwnSkill['key'], string> = { tour: 'eye', form: 'form', expla
 const Own = ({ o }: { o: OwnSkill }) => {
   const { state: s, act, call, go, tryBot } = useDesk();
   const on = owns(s, o.key);
-  const door = s.groups[0]?.id ?? s.bots.find((b) => b.guide)?.id;
   return (
     <section className="editor">
       <div className="bar"><Button className="narrow" icon="back" look="quiet" aria-label="Back to all skills" onClick={() => go('skills')} /><h2>{o.name}</h2></div>
       <div className="form builtin">
         <dl><div><dt>When</dt><dd>{o.when}</dd></div><div><dt>What happens</dt><dd>{o.what}</dd></div></dl>
         <Switch label={o.for === 'visitors' ? 'Bots can use this' : 'Use this'} hint={o.guide && o.for === 'visitors' ? 'Only bots that may show visitors around use it.' : undefined} on={on} set={(v) => void act(() => call('PUT', `own/${o.key}`, { on: v }), v ? 'Switched on' : 'Switched off')} />
-        {o.key === 'tour' && on && door && <div><Button icon="eye" onClick={() => tryBot(door, 'Show me around this page')}>Try it on this dashboard</Button></div>}
+        {o.key === 'tour' && on && <div><Button icon="eye" onClick={() => tryBot(MAIN, 'Show me around this page')}>Try it on this dashboard</Button></div>}
       </div>
     </section>
   );
@@ -70,7 +70,8 @@ export const Skills = () => {
   const { state: s, go, id, act, call } = useDesk();
   const list = useGlide<HTMLElement>(id);
   const [from, setFrom] = useState(120);
-  const picked = id === 'new' ? BLANK : s.skills.find((k) => k.id === id);
+  // new-bot_x is a new skill for one bot.
+  const picked = id === 'new' || id?.startsWith('new-') ? BLANK : s.skills.find((k) => k.id === id);
   const own = OWN.find((o) => `own-${o.key}` === id);
   const lost = new Set(broken(s).map((l) => l.skill.id));
   const upload = async (f?: File) => {
@@ -87,7 +88,7 @@ export const Skills = () => {
           <label className="btn plain">Import<input type="file" id="skillfile" accept=".md,text/markdown" hidden onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} /></label></div>
         <h2 className="group">Yours</h2>
         {s.skills.map((k) => (
-          <button key={k.id} type="button" className={`artrow ${k.on ? '' : 'off'}`} aria-current={k.id === id} onClick={() => go('skills', k.id)}><span><b>{k.name}</b><i>{lost.has(k.id) ? <em>A stop is missing</em> : k.on ? can(k) : 'Off'}</i></span></button>
+          <button key={k.id} type="button" className={`artrow ${k.on ? '' : 'off'}`} aria-current={k.id === id} onClick={() => go('skills', k.id)}><span><b>{k.name}</b><i>{lost.has(k.id) ? <em>A stop is missing</em> : k.on ? can(k) : 'Off'}</i></span><Having id={k.id} /></button>
         ))}
         {!s.skills.length && <p className="calm">None yet. Start with a job your visitors ask about often.</p>}
         <h2 className="group">Built in, for every bot</h2>
@@ -96,7 +97,7 @@ export const Skills = () => {
           return <button key={o.key} type="button" className={`artrow ${on ? '' : 'off'}`} aria-current={own === o} onClick={() => go('skills', `own-${o.key}`)}><span className="mark"><Icon name={ICON[o.key]} size={19} /></span><span><b>{o.name}</b><i>{on ? (o.for === 'visitors' ? 'For visitors' : 'For you') : 'Off'}</i></span></button>;
         })}
       </section>
-      {picked ? <Editor key={picked.id} saved={picked} /> : own ? <Own key={own.key} o={own} /> : <section className="editor"><Empty title="Teach your bots how you do things" color="#ff8a5c">A skill is a job written down once: when to use it and what to do. It can also walk visitors through the page, collect details, or call another system. The built in ones work from the first day.</Empty></section>}
+      {picked ? <Editor key={id} saved={picked} only={id?.startsWith('new-') ? id.slice(4) : ''} /> : own ? <Own key={own.key} o={own} /> : <section className="editor"><Empty title="Teach your bots how you do things" color="#ff8a5c">A skill is a job written down once: when to use it and what to do. It can also walk visitors through the page, collect details, or call another system. The built in ones work from the first day.</Empty></section>}
     </div>
   );
 };
@@ -111,21 +112,49 @@ const Rows = <T,>({ rows, set, blank, add, children }: { rows: T[]; set: (r: T[]
   </div>
 );
 
-const Editor = ({ saved }: { saved: Skill }) => {
+/** Whose skill it is, in a list: nothing when every bot has it. */
+const Having = ({ id }: { id: string }) => {
+  const { state: s } = useDesk();
+  const mine = s.bots.filter((b) => hasSkill(b, id));
+  if (mine.length === s.bots.length) return null;
+  return <span className="having" title={mine.length ? mine.map((b) => b.name).join(', ') : 'No bot has it'}>{mine.slice(0, 3).map((b) => <Face key={b.id} color={b.color} size={24} />)}{mine.length > 3 && <b>+{mine.length - 3}</b>}{!mine.length && <em>No bot</em>}</span>;
+};
+
+/** The bots that may use a skill. */
+const Who = ({ who, set }: { who: string[]; set: (ids: string[]) => void }) => {
+  const { state: s } = useDesk();
+  const every = who.length === s.bots.length;
+  return (
+    <fieldset className="part"><legend><Icon name="bots" />Which bots have it</legend>
+      <p className="hint">{every ? 'Every bot.' : who.length ? `${count(who.length, 'bot')} of ${s.bots.length}.` : 'None yet, so nobody uses it.'} {s.bots.length > 1 && `When a question needs it, ${mainOf(s)?.name} passes the chat to a bot that has it.`}</p>
+      <div className="whohas">{s.bots.map((b) => { const on = who.includes(b.id); return <button key={b.id} type="button" role="checkbox" aria-checked={on} onClick={() => set(on ? who.filter((x) => x !== b.id) : [...who, b.id])}><Face color={b.color} size={34} /><span>{b.name}</span><i>{on && <Icon name="check" size={15} />}</i></button>; })}</div>
+    </fieldset>
+  );
+};
+
+const Editor = ({ saved, only }: { saved: Skill; /** A new skill for this bot alone. */ only?: string }) => {
   const { state, call, act, go } = useDesk();
   const { draft: d, set, setDraft, changed } = useDraft(saved, saved.id + saved.updatedAt);
   const lost = broken(state).filter((l) => l.skill.id === saved.id);
   const [file, setFile] = useState('');
   const isNew = saved.id === 'new';
+  const had = only ? [only] : state.bots.filter((b) => (isNew ? !b.picks && !b.skillIds.length : hasSkill(b, saved.id))).map((b) => b.id);
+  const [who, setWho] = useState(had);
+  useEffect(() => setWho(had), [had.join()]);
+  const moved = [...who].sort().join() !== [...had].sort().join();
   const save = async () => {
-    const k = await act(() => call(isNew ? 'POST' : 'PUT', isNew ? 'skills' : `skills/${saved.id}`, d), 'Saved');
+    const k = await act(async () => {
+      const kept: Skill = changed || isNew ? await call(isNew ? 'POST' : 'PUT', isNew ? 'skills' : `skills/${saved.id}`, d) : saved;
+      if (moved || only) await call('PUT', `skills/${kept.id}/bots`, { botIds: who });
+      return kept;
+    }, 'Saved');
     if (k && isNew) go('skills', k.id);
   };
   return (
     <section className="editor">
       <div className="bar"><Button className="narrow" icon="back" look="quiet" aria-label="Back to all skills" onClick={() => go('skills')} /><h2>{isNew ? 'New skill' : saved.name}</h2>
         {!isNew && <Button onClick={async () => setFile(file ? '' : (await call('GET', `skills/${saved.id}/file`)).file)}>{file ? 'Hide file' : 'As a file'}</Button>}
-        <Button look="main" disabled={!changed || !d.name.trim() || !d.when.trim()} onClick={save}>Save</Button></div>
+        <Button look="main" disabled={!(changed || moved) || !d.name.trim() || !d.when.trim()} onClick={save}>Save</Button></div>
       <div className="form">
         {file && <section className="install"><h3>SKILL.md</h3><p className="hint">Copy this into a file to share the skill or move it to another Supportium.</p><pre tabIndex={0}>{file}</pre></section>}
         {isNew && <fieldset className="choice"><legend>Start from</legend><p className="hint">Pick one and change the words, or write your own below.</p>
@@ -133,6 +162,7 @@ const Editor = ({ saved }: { saved: Skill }) => {
         <Text label="Name" value={d.name} set={set('name')} max={60} />
         <Text label="When to use it" hint="Describe the situation in the words visitors use." value={d.when} set={set('when')} rows={2} max={300} />
         <Text label="What to do" hint="Write it the way you would brief a new teammate." value={d.steps} set={set('steps')} rows={5} max={8000} />
+        <Who who={who} set={setWho} />
         <fieldset className="part"><legend><Icon name="point" />Show the way</legend>
           <p className="hint">The bot’s cursor visits each thing and leaves your comment beside it. Name the thing by its visible label, or give a CSS selector.</p>
           {lost.map((l) => <p key={l.target} className="warn">{l.times} times, visitors could not find “{l.target}”{l.page && ` on ${l.page}`}. Give it the name it has now, or record the path again.</p>)}

@@ -641,14 +641,14 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     const lastBot = all.findLastIndex((m) => m.from !== 'note');
     all.forEach((m, i) => {
       const isNew = i >= shown ? ' new' : '';
-      if (m.from === 'note') return void rows.push(h('div', { class: `line${m.personId ? ' came' : ''}${isNew}` }, m.personId && known(m.personId) && human(known(m.personId)), m.text));
+      if (m.from === 'note') return void rows.push(h('div', { class: `line${m.personId ? ' came' : ''}${isNew}` }, m.personId && known(m.personId) && human(known(m.personId)), h('span', {}, m.text, known(m.personId)?.position && h('small', {}, known(m.personId)!.position!))));
       const mine = m.from === 'visitor';
       const was = all[i - 1];
       const first = !was || was.from !== m.from || was.botId !== m.botId || was.personId !== m.personId;
       rows.push(
         h('div', { class: `m${mine ? ' mine' : ''}${m.from === 'person' ? ' human' : ''}${isNew}` },
           m.from === 'bot' && first && h('div', { class: 'from' }, pic(m.botId), bot(m.botId).name),
-          m.from === 'person' && first && h('div', { class: 'from' }, human(known(m.personId)), known(m.personId)?.name ?? w.withPerson),
+          m.from === 'person' && first && h('div', { class: 'from' }, human(known(m.personId)), h('span', {}, known(m.personId)?.name ?? w.withPerson, known(m.personId)?.position && h('small', {}, known(m.personId)!.position!))),
           h('div', { class: 'b' }, m.pin && h('span', { class: 'pin' }, svg(ICONS.point), m.pin.label), m.text && richText(m.text), ...(m.files ?? []).map(viewer.show))),
       );
       if (m.from !== 'bot') return;
@@ -671,8 +671,8 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     shown = all.length;
     reach.hidden = sending || talk?.status === 'person' || talk?.status === 'waiting' || !!talk?.messages.some((m) => m.ticket === 'asking');
     stub.hidden = !talk?.ticket || talk.status === 'bot';
-    if (talk?.ticket) stub.replaceChildren(h('b', {}, `#${talk.ticket.number}`), h('span', {}, talk.ticket.about || w.ticket), h('i', { class: talk.status }, talk.status === 'person' ? (here ? w.withWho(here.name.split(' ')[0]) : w.withPerson) : talk.status === 'solved' ? w.isSolved : w.waitingShort));
-    status.textContent = talk?.status === 'person' ? (here ? door.company || w.online : w.withPerson) : talk?.status === 'waiting' ? w.waiting : door.company && door.company !== door.name ? door.company : w.online;
+    if (talk?.ticket) stub.replaceChildren(h('b', {}, `#${talk.ticket.number}`), h('span', {}, talk.ticket.about || w.ticket, talk.ticket.until && h('small', {}, w.until(new Date(talk.ticket.until)))), h('i', { class: talk.status }, talk.status === 'person' ? (here ? w.withWho(here.name.split(' ')[0]) : w.withPerson) : talk.status === 'solved' ? w.isSolved : w.waitingShort));
+    status.textContent = talk?.status === 'person' ? (here ? [here.position, door.company].filter(Boolean).join(', ') || w.online : w.withPerson) : talk?.status === 'waiting' ? w.waiting : door.company && door.company !== door.name ? door.company : w.online;
     held.hidden = !pin;
     if (pin) held.replaceChildren(svg(ICONS.point), h('b', {}, pin.label), ...(door.explain ? [h('button', { class: 'chip', type: 'button', onclick: () => void send(w.whatIs) }, w.whatIs)] : []), h('button', { class: 'tool', type: 'button', 'aria-label': w.close, onclick: () => { pin = null; draw(); } }, svg(ICONS.close)));
     ready();

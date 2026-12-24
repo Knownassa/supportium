@@ -12,9 +12,15 @@ export interface Row {
   personId: string;
   /** The team whose ticket this is. */
   teamId: string;
+  /** When the ticket closes by itself. Empty when it does not. */
+  until: string;
+  /** The ticket ran out without a message. */
+  expired: boolean;
 }
 export interface State {
   settings: Settings;
+  /** The bot that opens every chat. */
+  mainId: string;
   bots: Bot[];
   groups: Group[];
   skills: Skill[];
@@ -81,6 +87,16 @@ export interface Desk {
 }
 export const DeskContext = createContext<Desk>(null as unknown as Desk);
 export const useDesk = () => useContext(DeskContext);
+
+/** The bot that opens every chat. */
+export const mainOf = (s: State) => s.bots.find((b) => b.id === s.mainId) ?? s.bots[0];
+/** Groups from before 1.6 that a script may still open. The ones the main bot leads are the whole team now. */
+export const oldGroups = (s: State) => s.groups.filter((g) => g.leadId !== s.mainId);
+/** How long until then, such as 3 days. */
+export const left = (iso: string) => {
+  const h = Math.max(0, Date.parse(iso) - Date.now()) / 3600e3;
+  return h < 1 ? 'an hour' : h < 24 ? count(Math.round(h), 'hour') : count(Math.round(h / 24), 'day');
+};
 
 /** The guide for owners, on the website. */
 export const DOCS = `${HOME}/docs/`;

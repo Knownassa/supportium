@@ -44,7 +44,7 @@ const setup = (model: Model | null = null, extra: Partial<Parameters<typeof crea
   const store = new MemoryStore();
   seed(store, new Date().toISOString());
   const app = createApp({ store, model: () => model, ...extra });
-  const visit = async (door = 'grp_front') => {
+  const visit = async (door = 'main') => {
     const r = (await app.handle({ method: 'POST', path: '/api/chat', body: { door }, owner: false })).body as any;
     const post = async (what: string, body: unknown) => {
       const res = await app.handle({ method: 'POST', path: `/api/chat/${r.conversation.id}/${what}`, body, owner: false, token: r.token });
@@ -84,7 +84,7 @@ test('without a model: a group passes the question on and runs a walkthrough', a
   const { visit } = setup();
   const v = await visit();
   const c = await v.ask('I want to change my delivery address');
-  assert.match(c.messages.find((m) => m.from === 'note')!.text, /Nila passed this to Dak/);
+  assert.match(c.messages.find((m) => m.from === 'note')!.text, /Supportium passed this to Dak/);
   assert.equal(c.messages.at(-1)!.guide?.steps.length, 3);
 });
 
@@ -177,7 +177,7 @@ test('one call is enough to answer and start the cursor', async () => {
     ['guide', { goal: 'Find it', steps: [{ target: 'e2', say: 'Press here.' }], reply: 'Right here.', question: 'Where is the gift receipt?', draft_title: 'Gift receipts', draft_body: 'Press Gift receipt.' }],
   ]);
   const { visit, store } = setup(model);
-  const m = (await (await visit('bot_nila')).ask('gift receipt??')).messages.at(-1)!;
+  const m = (await (await visit('bot_main')).ask('gift receipt??')).messages.at(-1)!;
   assert.equal(seen.length, 1);
   assert.deepEqual([m.text, m.guide?.start, m.guide?.steps.length], ['Right here.', true, 1]);
   assert.equal(store.list('suggestions')[0].title, 'Gift receipts');
@@ -189,7 +189,7 @@ test('a plain text reply is sorted by what it rested on', async () => {
     [['text', { text: 'Clear the browser cache, then reload.' }]],
   );
   const { visit, store } = setup(model);
-  const v = await visit('bot_nila');
+  const v = await visit('bot_main');
   assert.equal((await v.ask('How long does delivery take?')).messages.at(-1)!.sources?.length, 1);
   await v.ask('the site looks broken');
   assert.equal(store.list('suggestions')[0].basis, 'general');
@@ -206,7 +206,7 @@ test('a skill that does something waits for the visitor’s yes', async () => {
     name: 'Cancel an order', when: 'Someone wants to cancel', steps: 'Cancel it.',
     action: { method: 'POST', url: 'https://shop.example/cancel', params: [{ name: 'order', about: 'Order number' }], confirm: true },
   });
-  const v = await visit('bot_nila');
+  const v = await visit('bot_main');
   const c = await v.ask('cancel N-7');
   assert.equal(ran.length, 0);
   const done = await v.post('confirm', { messageId: c.messages.at(-1)!.id, yes: true });
@@ -232,7 +232,7 @@ test('visitors cannot reach other chats, the owner side or bot instructions', as
   const v = await visit();
   assert.equal((await app.handle({ method: 'GET', path: `/api/chat/${v.id}`, owner: false, token: 'wrong' })).status, 404);
   assert.equal((await app.handle({ method: 'GET', path: '/api/owner/state', owner: false })).status, 401);
-  const door = JSON.stringify((await app.handle({ method: 'GET', path: '/api/door/grp_front', owner: false })).body);
+  const door = JSON.stringify((await app.handle({ method: 'GET', path: '/api/door/main', owner: false })).body);
   assert.doesNotMatch(door, /instructions|Never promise/);
 });
 
@@ -301,7 +301,7 @@ test('a new Supportium starts with one bot and the first steps, and remembers ho
 test('the owner sees which website opened the chat, and a website counts with and without www', async () => {
   let clock = Date.parse('2026-12-24T10:00:00Z');
   const { app } = setup(null, { now: () => new Date(clock).toISOString() });
-  const open = (origin?: string) => app.handle({ method: 'GET', path: '/api/door/grp_front', owner: false, origin });
+  const open = (origin?: string) => app.handle({ method: 'GET', path: '/api/door/main', owner: false, origin });
   await open();
   assert.equal(app.settings().seen, undefined, 'the dashboard itself does not count');
   await open('https://nouka.example');

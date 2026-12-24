@@ -1,4 +1,4 @@
-// <script src="https://your-supportium/widget.js" data-bot="grp_front" defer></script>
+// <script src="https://your-supportium/widget.js" defer></script>
 import { mountChat, type Chat, type Transport } from './chat.ts';
 import { getFile, putFile } from './post.ts';
 
@@ -25,8 +25,8 @@ const transport: Transport = {
 };
 
 const start = async () => {
-  const door = tag?.dataset.bot;
-  if (!door) return console.warn('Supportium: add data-bot to the script tag.');
+  // One script for every page. Older ones name a bot in data-bot, and still work.
+  const door = tag?.dataset.bot || 'main';
   try {
     const chat = await mountChat({ door, transport });
     (window as unknown as { Supportium: Chat }).Supportium = chat;

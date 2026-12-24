@@ -10,7 +10,7 @@ export type Beyond = 'never' | 'careful';
 export interface Bot {
   id: Id;
   name: string;
-  /** One line: what this bot is for. Groups route by it. */
+  /** One line: what this bot is for. The main bot goes by it when it brings one in. */
   role: string;
   instructions: string;
   color: string;
@@ -19,8 +19,12 @@ export interface Bot {
   beyond: Beyond;
   /** May point at things on the page with the second cursor. */
   guide: boolean;
-  /** Skill ids this bot can use. Empty means every skill. */
+  /** Skill ids this bot can use. Empty means every skill, unless the owner picks them one by one. */
   skillIds: Id[];
+  /** Only the skills in skillIds, even when that is none. */
+  picks?: boolean;
+  /** The main bot does not bring this one in. */
+  off?: boolean;
   /** A model of its own. Without one it uses the same as the others. */
   model?: ModelPick | null;
   /** The people who get its tickets. Empty means everyone. */
@@ -58,6 +62,7 @@ export interface Models {
   desk: ModelPick | null;
 }
 
+/** Bots that worked together before 1.6. Now one main bot brings in the others, and a script that names a group still works. */
 export interface Group {
   id: Id;
   name: string;
@@ -68,6 +73,20 @@ export interface Group {
   memberIds: Id[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** A bot the main bot wrote for the owner, waiting for their word. */
+export interface Idea {
+  /** The bot it changes. Without one, it is a new bot. */
+  botId?: Id;
+  name: string;
+  role: string;
+  instructions: string;
+  welcome: string;
+  color: string;
+  /** null leaves the skills as they are. */
+  skillIds: Id[] | null;
+  state: 'asking' | 'yes' | 'no';
 }
 
 export interface WalkStep {
@@ -184,6 +203,8 @@ export interface Person {
   id: Id;
   /** What visitors see. */
   name: string;
+  /** Their job, such as Customer care. Visitors see it under the name. */
+  position?: string;
   role: 'owner' | 'agent' | 'slack';
   color: string;
   /** A small picture as a data: address. Empty shows the first letters of the name. */
@@ -225,6 +246,8 @@ export interface Message {
   botId?: Id;
   /** Who wrote it, or who a note is about. */
   personId?: Id;
+  /** The main bot proposes a bot to the owner. */
+  idea?: Idea;
   /** The bot asks the visitor to fill in a ticket here. */
   ticket?: 'asking' | 'sent';
   text: string;
@@ -249,7 +272,7 @@ export interface Message {
 
 export interface Conversation {
   id: Id;
-  /** The bot or group the visitor opened. */
+  /** What the visitor opened: main, or a bot or group that an older script names. */
   door: Id;
   /** The bot answering now. */
   botId: Id;
@@ -260,6 +283,8 @@ export interface Conversation {
   messages: Message[];
   /** Made when the visitor asks for a person. It stays the same when they ask again. */
   ticket?: Ticket;
+  /** When its ticket ran out without a message. It opens again when the visitor writes. */
+  expired?: string;
   /** Who is, or was last, in charge of this chat. */
   personId?: Id;
   /** The team whose ticket this is. */
@@ -355,6 +380,10 @@ export interface Settings {
   asks?: boolean;
   /** The number of the newest ticket. */
   tickets?: number;
+  /** A ticket closes after this many days without a message. 0 or nothing keeps it open. */
+  ticketDays?: number;
+  /** The bot that opens every chat. */
+  mainId?: Id;
   /** Tickets go to this Slack channel, and replies there go to the visitor. The keys are kept encrypted. */
   slack?: { channel: string; name: string; team: string; /** Only people on the team can answer from there. */ only?: boolean };
   /** The owner's own mail service. The password is kept encrypted. */
@@ -462,7 +491,7 @@ export interface Help {
   /** Before 1.6 the look was kept here. Now it is in Brand. */
   color?: string;
   logo?: string;
-  /** The bot or group whose chat is on these pages. Empty for none. */
+  /** main when the chat is on these pages. Empty for none. */
   door: Id;
   /** Where this Supportium is reached, for links to articles. */
   base: string;

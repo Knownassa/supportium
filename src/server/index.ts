@@ -206,6 +206,7 @@ setInterval(() => {
   workspace.app.tidy();
   void workspace.app.refresh();
 }, 6 * 3600e3).unref();
+setInterval(() => workspace.app.expire(), 10 * 60e3).unref();
 for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.on(signal, () => {
     server.close();
