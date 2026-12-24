@@ -129,7 +129,7 @@ const Teach = ({ next, back }: StepProps) => {
       next={async () => { if (!written || (await add())) next(); }} beside={<Preview company={s.settings.company} bot={bot} asked={f.title || all[0]?.title} answer={(f.title || f.body ? f.body : all[0]?.body)?.slice(0, 150)} />}>
       <Text label="A question your visitors ask" value={f.title} set={(title) => setF({ ...f, title })} max={160} placeholder="How long does delivery take?" />
       <Text label="Your answer" value={f.body} set={(body) => setF({ ...f, body })} rows={3} />
-      <div className="row"><Button icon="plus" disabled={!written} onClick={() => void add()}>Add and write another</Button><Files /></div>
+      <div className="row"><Button icon="plus" disabled={!written} onClick={() => void add()}>Add and write another</Button><Files label="Add text files" /></div>
       {base ? <form className="pull" onSubmit={(e) => { e.preventDefault(); void read(); }}><Text label="Or read a page you already have" hint="Your questions page or your delivery terms, for example." type="url" value={link} set={setLink} placeholder="https://" /><Button type="submit" disabled={!link || busy}>{busy ? 'Reading' : 'Read it'}</Button></form>
         : <p className="hint">On your own server it can also read pages from your website.</p>}
       {!!all.length && <ul className="known">{all.slice(0, 6).map((a) => <li key={a.id}><Icon name="check" size={18} />{a.title}</li>)}{all.length > 6 && <li>and {all.length - 6} more</li>}</ul>}
@@ -140,7 +140,7 @@ const Teach = ({ next, back }: StepProps) => {
 const Brain = ({ next, back }: StepProps) => {
   const { state: s } = useDesk();
   return (
-    <Step form={false} title="Give it an AI model" about="This is where it learns to understand any wording and to solve new problems. It works without one too, so you can come back to this." press={s.settings.models.main ? 'Next' : 'Go on without AI'} next={next} back={back}>
+    <Step form={false} title="Give it an AI model" about="With one, it understands any wording and solves new problems. It works without one too, so you can come back to this." press={s.settings.models.main ? 'Next' : 'Go on without AI'} next={next} back={back}>
       <ModelsPart limit={null} />
     </Step>
   );

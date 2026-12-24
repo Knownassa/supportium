@@ -7,7 +7,7 @@ const BLANK = { id: 'new', title: '', body: '', url: '', live: true, source: 'wr
 const SOURCE = { written: 'Written by you', imported: 'Imported', learned: 'Learned from a chat' };
 
 /** Text files become articles, each named by its first heading. */
-export const Files = () => {
+export const Files = ({ label = 'Files' }: { label?: string }) => {
   const { call, act } = useDesk();
   const upload = async (files: File[]) => {
     for (const f of files.slice(0, 30)) {
@@ -16,7 +16,7 @@ export const Files = () => {
       await act(() => call('POST', 'articles', { title: (head?.[1] ?? f.name.replace(/\.\w+$/, '')).slice(0, 160), body: head ? text.replace(head[0], '').trim() : text, source: 'imported' }), `${f.name} added`);
     }
   };
-  return <label className="btn plain">Files<input type="file" id="files" accept=".md,.txt,text/plain,text/markdown" multiple hidden onChange={(e) => { void upload([...(e.target.files ?? [])]); e.target.value = ''; }} /></label>;
+  return <label className="btn plain">{label}<input type="file" id="files" accept=".md,.txt,text/plain,text/markdown" multiple hidden onChange={(e) => { void upload([...(e.target.files ?? [])]); e.target.value = ''; }} /></label>;
 };
 
 export const Knowledge = () => {
