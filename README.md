@@ -1,26 +1,44 @@
-# Supportium
+<p align="center">
+  <a href="https://supportium.vercel.app"><img src="docs/pictures/cover.svg" width="100%" alt="Supportium: support that points at the answer. Open source, for any website."></a>
+</p>
 
-Open source support bots for your website. A Supportium bot answers from your knowledge base, shows visitors around the page with a second cursor, and tells you what to write down next.
+<p align="center">
+  <a href="https://supportium.vercel.app"><img src="docs/pictures/see.svg" height="52" alt="See it working"></a>
+  &nbsp;
+  <a href="#run-it"><img src="docs/pictures/run.svg" height="52" alt="Run it yourself"></a>
+</p>
 
-**[See it working](https://supportium.vercel.app)**: a live bot, an example shop and a dashboard with sample data.
+Supportium puts a support bot on your website. It answers from your knowledge base, moves a cursor of its own to the button a visitor is looking for, and tells you what to write down next.
 
-![A bot's cursor pointing at the Gift receipt button in an example shop, with a comment beside it](docs/pictures/guide.png)
+One small Node.js app, one database file, one line on your website. It works without an AI key, and gets better with one.
 
-This is version 0.1, the first working version. [What works and what is planned](docs/plan.md).
+<br>
 
-## What it does
+<img src="docs/pictures/how.svg" width="100%" alt="Three steps. It reads your articles first: how long is delivery? Prints leave our lab in 2 working days. It points at the right button: a cursor on Gift receipt. It learns what you left out: a solved question becomes an article you can add.">
 
-- **One bot or a group.** A single bot can do everything. In a group, the lead greets the visitor and passes each question to the bot that knows it best.
-- **Your knowledge base, always first.** Every question is looked up in your articles before a bot answers, and the answer names the article it came from. Write articles, import a web page, or add text files.
-- **Skills.** A skill is a job written down once: when to use it and what to do. It can walk a visitor through the page, collect details in a short form, or call an address of yours. Skills import and export as `SKILL.md` files.
-- **A guide on the page.** The bot's own cursor moves to the right button and leaves a comment beside it. It points, and the visitor does the pressing.
-- **A dashboard like a chat app.** Your bots, groups and visitors are listed like people you message. Open a bot to see what it needs from you, ask it what a visitor would, or teach it something new.
-- **Learning you approve.** When a bot solves something your knowledge base lacks, or has no answer, a draft article waits for you. Approve it and every bot uses it from the next question.
-- **People.** A visitor can ask for a person at any time. You reply from **Visitors**.
+## What you get
 
-![The dashboard: bots and groups listed like chats, with what needs an answer in the middle](docs/pictures/dashboard.png)
+**Answers people can check.** Every question goes to your articles first, and the reply names the one it came from. Write articles, import a web page, or add text files.
 
-Supportium works without an AI model: it then quotes your articles, runs your skills and points at the page. Connect a model and it understands any wording and solves new problems.
+**A guide on the page.** The bot's cursor moves to the right button and leaves a comment beside it. It points, and the visitor does the pressing.
+
+**Learning you approve.** When a bot solves something your articles lack, or has no answer, a draft waits for you. Approve it, and every bot uses it from the next question.
+
+**Skills.** A skill is a job written down once. It can walk a visitor through the page, collect details in a short form, or call an address of yours. Skills are plain `SKILL.md` files, so you can share them.
+
+**A person when it matters.** A visitor can ask for one at any time, and you reply from the dashboard.
+
+## One bot, or a team
+
+<img src="docs/pictures/team.svg" width="100%" alt="A group of three bots. Nila greets people and answers first. Dak takes orders, delivery and damaged parcels. Hishab takes payments, invoices and refunds.">
+
+Start with a single bot that does everything. When it gets busy, make a group: the first bot greets people and passes each question to the one that knows it best.
+
+## A dashboard like a chat app
+
+<a href="https://supportium.vercel.app/#dashboard"><img src="docs/pictures/dashboard.png" width="100%" alt="The dashboard: bots and groups listed like chats, with what needs an answer in the middle"></a>
+
+Your bots, groups and visitors are listed like people you message. Open a bot to see what it needs from you, ask it what a visitor would, or teach it something new. [Try it with sample data](https://supportium.vercel.app/#dashboard).
 
 ## Run it
 
@@ -36,13 +54,7 @@ npm start
 
 Open <http://localhost:4100>. The terminal prints a setup code, which you enter once to create the owner's password.
 
-Or with Docker:
-
-```sh
-docker compose up --build
-```
-
-An example shop with the chat on it is at <http://localhost:4100/example.html> while `npm run dev` is running.
+Prefer Docker? Run `docker compose up --build`.
 
 ## Put it on your website
 
@@ -54,15 +66,25 @@ An example shop with the chat on it is at <http://localhost:4100/example.html> w
 <script src="https://support.example.com/widget.js" data-bot="bot_..." defer></script>
 ```
 
-[More on adding it, and on what the guide can see](docs/website.md).
+[What the guide can see, and how to keep parts of a page private](docs/website.md)
 
 ## Connect an AI model
 
-In **Settings**, choose a provider and paste your key. It is encrypted before it is stored and is never shown again. Supportium speaks to Anthropic, and to any provider with an OpenAI-style address, such as OpenAI, OpenRouter, Gemini, Groq, or Ollama on your own computer.
+Without a model, bots quote your articles, run your skills and point at the page. With one, they understand any wording and solve new problems.
 
-The provider charges you for what your bots use. Settings has a daily limit on AI replies. After it is reached, bots keep working from your articles and skills.
+In **Settings**, choose a provider and paste your key. It is encrypted before it is stored and never shown again. Supportium speaks to Anthropic, and to any provider with an OpenAI-style address, such as OpenAI, OpenRouter, Gemini, Groq, or Ollama on your own computer. A daily limit on AI replies keeps the bill in check.
 
-## Where things are
+## Work on it
+
+```sh
+npm run dev         # server and dashboard with live reload, on port 4101
+npm test            # the core and the server
+npm run test:page   # the website, the chat, the guide and the dashboard in a simulated page
+npm run build:site  # the website as one file, dist-site/index.html, for any static host
+```
+
+<details>
+<summary><b>Where things are</b></summary>
 
 | Folder | What is in it |
 | --- | --- |
@@ -72,16 +94,11 @@ The provider charges you for what your bots use. Settings has a daily limit on A
 | `src/dashboard` | The owner's dashboard, in React |
 | `src/site` | The website: landing page, example shop and a dashboard with sample data |
 
-```sh
-npm run dev         # server and dashboard with live reload, on port 4101
-npm test            # the core and the server
-npm run test:page   # the website, the chat, the guide and the dashboard in a simulated page
-npm run build:site  # the website as one file, dist-site/index.html, for any static host
-```
+While `npm run dev` is running, an example shop with the chat on it is at <http://localhost:4101/example.html>. The website's words are in `src/site/landing.ts`.
 
-The website's words are in `src/site/landing.ts`. `REPO` there is the link to the code.
+</details>
 
-## Safety
+This is version 0.1, the first working version. See [what works and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
 
 Read [SECURITY.md](SECURITY.md) before you put Supportium on a public address.
 
