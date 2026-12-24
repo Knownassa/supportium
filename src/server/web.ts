@@ -90,7 +90,8 @@ export const readPage = async (address: string) => {
 };
 
 const MOST_PAGES = 60;
-const HELPFUL = /help|faq|support|question|ship|deliver|return|refund|warrant|contact|about|pric|payment|how|guide|terms|policy|privacy|size|service/i;
+/** Words that a helpful page has in its address, at the start of a part of it. */
+const HELPFUL = /[/_-](help|faqs?|support|question|ship|deliver|return|refund|warrant|contact|about|pric|payment|how-|guide|terms|polic|privacy|size|service)/i;
 const NOT_PAGES = /\.(?!html?$|php$|aspx?$)[a-z0-9]{2,5}$|\/(cart|basket|checkout|login|log-in|sign-?in|sign-?up|register|account|wp-admin|wp-json|feed|tag|tags|author|search)(\/|$)/i;
 
 /** The pages of a website: from its own list if it has one, and from its links if not. */
@@ -138,7 +139,18 @@ export const findPages = async (address: string, get: (url: string, accept?: str
   // The same page often answers with and without a slash at the end.
   const once = new Map<string, string>();
   for (const u of found) if (!once.has(u.replace(/\/$/, ''))) once.set(u.replace(/\/$/, ''), u);
-  return [...once.values()].sort((a, b) => Number(HELPFUL.test(new URL(b).pathname)) - Number(HELPFUL.test(new URL(a).pathname)) || depth(a) - depth(b)).slice(0, MOST_PAGES);
+  // The home page first, then its own language, then what helps a visitor, then the short addresses.
+  const tongue = /<html[^>]*\slang\s*=\s*["']?([a-z]{2})/i.exec(home.raw)?.[1].toLowerCase();
+  const foreign = (u: string) => {
+    const l = /^\/([a-z]{2})(?:[-_][a-z]{2,4})?(?=\/|$)/i.exec(new URL(u).pathname)?.[1].toLowerCase();
+    return !!tongue && !!l && l !== tongue;
+  };
+  const start = new URL(home.url).pathname.replace(/\/$/, '');
+  const rank = (u: string) => {
+    const { pathname } = new URL(u);
+    return pathname.replace(/\/$/, '') === start ? -1 : (foreign(u) ? 1000 : 0) + (HELPFUL.test(pathname) ? 0 : 100) + depth(u);
+  };
+  return [...once.values()].sort((a, b) => rank(a) - rank(b)).slice(0, MOST_PAGES);
 };
 
 /** Runs the request behind a skill. The owner chose the address; visitors only fill in the blanks. */

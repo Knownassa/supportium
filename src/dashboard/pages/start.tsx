@@ -117,9 +117,10 @@ const Teach = ({ next, back }: StepProps) => {
   };
   const all = [...s.articles].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const bot = s.bots.find((b) => b.id === 'bot_first') ?? s.bots[0];
+  const shown = all.find((a) => !a.read) ?? all.at(-1);
   return (
     <Step form={false} title={`What should ${bot.name} know?`} about="Give it your website, and it knows what your pages say. Add the answers that are not on there yet." press={written ? 'Add it and go on' : all.length ? 'Next' : 'Go on without'} back={back}
-      next={async () => { if (!written || (await add())) next(); }} beside={<Preview company={s.settings.company} bot={bot} asked={f.title || all[0]?.title} answer={(f.title || f.body ? f.body : all[0]?.body)?.slice(0, 150)} />}>
+      next={async () => { if (!written || (await add())) next(); }} beside={<Preview company={s.settings.company} bot={bot} asked={f.title || shown?.title} answer={(f.title || f.body ? f.body : shown?.body)?.slice(0, 150)} />}>
       <ReadSite start={s.settings.origins[0]} />
       <p className="or"><span>or write it yourself</span></p>
       <Text label="A question your visitors ask" value={f.title} set={(title) => setF({ ...f, title })} max={160} placeholder="How long does delivery take?" />

@@ -142,9 +142,9 @@ test('the pages of a website are found, and the ones it keeps to itself are left
   // No list of its own: the links are enough.
   const plain = await findPages('https://small.example/', async (url) => {
     if (url !== 'https://small.example/') throw new Error('404');
-    return { url, type: 'text/html', raw: '<a href="/faq">Questions</a>' };
+    return { url, type: 'text/html', raw: '<html lang="en-GB"><a href="/fr/faq">Questions</a><a href="/howler">Howler</a><a href="/faq">Questions</a>' };
   });
-  assert.deepEqual(plain, ['https://small.example/faq', 'https://small.example/']);
+  assert.deepEqual(plain, ['https://small.example/', 'https://small.example/faq', 'https://small.example/howler', 'https://small.example/fr/faq']);
   await assert.rejects(findPages('http://127.0.0.1/'));
   assert.equal((await send('POST', '/api/owner/articles/pages', { url: `http://localhost:${port}/` })).status, 400);
 });
