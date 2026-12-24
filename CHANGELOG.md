@@ -8,6 +8,7 @@
 - **It stays up to date:** pages that were read are looked at again once a week. When you change the words of an article yourself, yours stay
 - Pages that a website keeps from robots, carts and login pages are left out
 - Reading the same page twice no longer makes a second article
+- The guide's comment no longer covers the name beside the cursor near the bottom of a page
 
 ### On the website
 

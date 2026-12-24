@@ -185,7 +185,7 @@ export class Guide {
     this.place(r);
   };
 
-  /** Puts the comment where it covers neither the target nor the edge of the screen. */
+  /** Puts the comment where it covers neither the target nor the bot's name, inside the screen. */
   private place(r: DOMRect | null) {
     // Without the scroll bar, which would cover the end of the comment.
     const wide = document.documentElement.clientWidth || innerWidth;
@@ -200,9 +200,11 @@ export class Guide {
         { x: r.right + 34, y: r.top + r.height / 2 - 10 },
         { x: r.left - w - 20, y: r.top + r.height / 2 - 10 },
       ];
-      const clear = spots
+      const inside = spots
         .map((s) => ({ x: Math.min(Math.max(12, s.x), wide - w - 12), y: Math.min(Math.max(12, s.y), innerHeight - hgt - 12) }))
-        .find((s) => s.x + w < r.left - 4 || s.x > r.right + 4 || s.y + hgt < r.top - 4 || s.y > r.bottom + 4);
+        .filter((s) => s.x + w < r.left - 4 || s.x > r.right + 4 || s.y + hgt < r.top - 4 || s.y > r.bottom + 4);
+      const name = { left: this.at.x, right: this.at.x + this.cursor.offsetWidth, top: this.at.y, bottom: this.at.y + this.cursor.offsetHeight };
+      const clear = inside.find((s) => s.x + w < name.left || s.x > name.right || s.y + hgt < name.top || s.y > name.bottom - 4) ?? inside[0];
       if (clear) ({ x, y } = clear);
     }
     this.note.style.transform = `translate(${x}px, ${y}px)`;

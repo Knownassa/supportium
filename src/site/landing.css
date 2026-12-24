@@ -140,7 +140,7 @@ html[data-view=home]{scroll-behavior:smooth;scroll-padding-top:84px;background:#
 .run li{display:grid;grid-template-columns:clamp(60px,9vw,150px) minmax(0,1fr) minmax(0,1.1fr);gap:8px 3vw;align-items:start;padding:34px 0;border-top:2px solid #1c434d;counter-increment:n}
 .run li::before{content:counter(n);grid-area:1/1/3/2;color:var(--lime);font-size:clamp(48px,6.4vw,104px);line-height:.86;font-weight:760;letter-spacing:-.05em}
 .run h3{grid-area:1/2}.run li p{grid-area:2/2;color:#c4d8da;max-width:30em}.code{position:relative;grid-area:1/3/3/3;border-radius:22px 22px 7px 22px;background:#0f2d33}
-.code pre{padding:20px 84px 20px 22px!important;overflow-x:auto;font:400 14.5px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.code pre{padding:20px 84px 20px 22px!important;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#2d6e7e transparent;font:400 13.5px/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .code button{position:absolute;top:10px;right:10px;min-height:40px;padding:0 14px;border:0;border-radius:14px;background:#1f4f5a;font-size:14px;font-weight:650}#landing .code button:hover{background:#2d6e7e}
 .faq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:30px 5vw;padding-top:0}
 .faq details{border-top:2px solid #1c434d}.faq details:last-child{border-bottom:2px solid #1c434d}
