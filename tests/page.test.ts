@@ -81,7 +81,7 @@ test('the landing page has a bot of its own, and it shows people around', async 
   assert.match(text(d.querySelector('h1')), /points at the answer/);
   await press(() => d.querySelector('.hero')!, 'Show me around');
   await comment('Start here');
-  for (const words of ['work as a team', 'whole example shop', 'run your own']) {
+  for (const words of ['work as a team', 'whole example shop', 'run it yourself']) {
     await press(() => chat().querySelector('.note')!, 'Next');
     await comment(words);
   }

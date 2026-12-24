@@ -9,7 +9,7 @@ const SOURCES: [Basis | 'person', string][] = [
 
 /** Everything that needs the owner, told by the bots themselves. */
 export const Home = () => {
-  const { state: s, go } = useDesk();
+  const { state: s, go, notice } = useDesk();
   const waiting = s.conversations.filter((c) => c.status === 'waiting');
   const drafts = [...s.suggestions].sort((a, b) => b.confirmed - a.confirmed || b.asked - a.asked);
   const need = waiting.length + drafts.length;
@@ -20,6 +20,7 @@ export const Home = () => {
         <h2>{need ? `${count(need, 'thing')} ${need === 1 ? 'needs' : 'need'} you` : 'Nothing needs you right now'}</h2>
         {!need && <p>When a visitor asks for a person, or a bot solves something your knowledge base does not cover, it tells you here.</p>}
       </div>
+      {notice && <Said>{notice}</Said>}
       {waiting.map((c) => <Waiting key={c.id} c={c} />)}
       {drafts.map((d) => <Draft key={d.id} s={d} />)}
       {s.articles.length < 3 && <Said><p>Three short articles cover most questions. Want to write the first one?</p><div className="row"><Button look="main" onClick={() => go('knowledge', 'new')}>Write an article</Button></div></Said>}

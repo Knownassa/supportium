@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DeskContext, ago, count, type Call, type Desk, type Look, type PageName, type State } from './client.ts';
 import type { Bot } from '../core/types.ts';
 import { Button, Face, Faces, Icon } from './ui.tsx';
@@ -19,6 +19,8 @@ export interface DashboardProps {
   /** Keep the page in the address bar. Off inside the demo. */
   hash?: boolean;
   signOut?: () => void;
+  /** Shown above everything else on the first page. */
+  notice?: ReactNode;
   /** Changes when something outside the dashboard changed the data. */
   tick?: number;
   start?: PageName;
@@ -39,7 +41,7 @@ const fromHash = (): [PageName, string?] => {
   return p in VIEWS ? [p as PageName, id] : ['home'];
 };
 
-export const Dashboard = ({ call, transport, base, hash, signOut, tick, start = 'home' }: DashboardProps) => {
+export const Dashboard = ({ call, transport, base, hash, signOut, notice, tick, start = 'home' }: DashboardProps) => {
   const [state, setState] = useState<State | null>(null);
   const [[page, id], setPlace] = useState<[PageName, string?]>(() => (hash ? fromHash() : [start]));
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -94,7 +96,7 @@ export const Dashboard = ({ call, transport, base, hash, signOut, tick, start = 
   }, [trying, transport, load]);
 
   const desk = useMemo<Desk | null>(() => state && ({
-    state, call, go, id, base, transport, signOut, panel, setPanel, look,
+    state, call, go, id, base, transport, signOut, notice, panel, setPanel, look,
     leave: () => { setInside(false); if (hash) history.replaceState(null, '', location.pathname); },
     setLook: (v) => {
       chooseLook(v);
@@ -112,7 +114,7 @@ export const Dashboard = ({ call, transport, base, hash, signOut, tick, start = 
         return null;
       }
     },
-  }), [state, call, go, id, base, transport, signOut, load, panel, look, hash]);
+  }), [state, call, go, id, base, transport, signOut, notice, load, panel, look, hash]);
 
   if (!desk || !state) return <div className="boot">{toast ? toast.text : <Face color="#c6de41" size={72} />}</div>;
   const View = VIEWS[page];

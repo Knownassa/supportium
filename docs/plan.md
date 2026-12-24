@@ -14,6 +14,7 @@ The goal is a support bot that is simple to start and strong enough to keep: one
 - Anthropic and OpenAI-style providers, a daily limit, and a mode without any model
 - Chat labels in English and Bangla
 - A website of its own: a landing page with a live bot, an example shop and a dashboard with sample data
+- Works from a folder of an address, such as `https://example.com/support/`, for the chat on other websites
 
 ## Not tested yet
 

@@ -2,7 +2,8 @@
 import { mountChat, type Chat, type Transport } from './chat.ts';
 
 const tag = document.currentScript as HTMLScriptElement | null;
-const base = tag ? new URL(tag.src).origin : location.origin;
+// Supportium may live in a folder of its address, so the folder counts too.
+const base = new URL('.', tag?.src || location.origin).href.replace(/\/$/, '');
 
 const ask = async (method: string, path: string, token?: string, body?: unknown) => {
   const res = await fetch(base + path, {

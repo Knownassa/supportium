@@ -8,6 +8,8 @@ import { MemoryStore } from '../core/store.ts';
 
 /** Where the code lives. The page and its bot link to it. */
 export const REPO = 'https://github.com/Knownassa/supportium';
+/** Where people sign up for the hosted Supportium. While it is empty, the page says it opens soon. */
+export const HOSTED = '';
 
 const LIME = '#c6de41';
 const BLUE = '#3fb6c9';
@@ -49,17 +51,18 @@ const run = [
 
 const questions = [
   ['Do I need an AI key?', 'No. Without one, Supportium quotes your articles, runs your skills and points at things on the page. With one, it understands any wording and solves new problems. You choose the provider, and your key is encrypted before it is stored.'],
-  ['What does it cost?', 'Supportium is free. You pay for the server you run it on, and your AI provider if you connect one. A daily limit in the settings keeps that bill in check.'],
+  ['What does it cost?', `Supportium is free when you run it yourself. You pay for your server, and your AI provider if you connect one. ${HOSTED ? 'The hosted one is paid.' : 'A paid, hosted one opens soon.'} A daily limit in the settings keeps the AI bill in check.`],
   ['What can it see on my page?', 'The page’s title, its headings and the names of buttons, links and fields. It never sees what someone typed into your page, and you can mark any part of a page as private.'],
   ['Can it do things for my visitor?', 'It never presses anything on the page. A skill can call one address of yours, such as an order lookup, and can ask the visitor to confirm first.'],
-  ['Where are the chats kept?', 'On your server. If you connect an AI provider, each question goes to that provider with the matching articles and the names on the page.'],
+  ['Where are the chats kept?', 'On your own server when you run Supportium yourself, and on ours when we host it. If you connect an AI provider, each question goes to that provider with the matching articles and the names on the page.'],
+  ['Is the hosted one different?', 'The bots, skills, guide and dashboard are the same. With the hosted one you sign up instead of setting up a server, and we keep it running.'],
   ['How finished is it?', 'This is version 0.1, the first working version. It has not run on a busy website yet, so try it on a small one first.'],
 ];
 
 const hero = `
 <header class="nav">
   <a class="brand" href="#">${face(LIME)}Supportium</a>
-  <nav aria-label="On this page"><a href="#how">How it works</a><a href="#team">Teams</a><a href="#skills">Skills</a><a href="#run">Run it</a></nav>
+  <nav aria-label="On this page"><a href="#how">How it works</a><a href="#team">Teams</a><a href="#skills">Skills</a><a href="#get">Get it</a></nav>
   <a class="l-key small" href="#dashboard">Open the dashboard</a>
 </header>
 <section class="hero">
@@ -123,6 +126,21 @@ const doors = `
     <div class="l-rows" aria-hidden="true">${row(LIME, 'Supportium', '2 things need you', '2')}${row(BLUE, 'Dak', 'Orders, delivery, damaged parcels')}${row(CORAL, 'Hishab', 'Payments, invoices, refunds')}</div><span class="go">Open the dashboard</span></a>
 </section>`;
 
+const mark = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const points = (list: string[]) => `<ul>${list.map((t) => `<li>${mark}${t}</li>`).join('')}</ul>`;
+const get = `
+<section class="get" id="get">
+  <h2>Run it yourself, or let us run it</h2>
+  <div class="ways">
+    <article class="free"><h3>Self-hosted</h3><p class="cost">Free</p><p>The whole of Supportium on your own server, open source under Apache 2.0.</p>
+      ${points(['Every feature on this page', 'Your chats stay on your server', 'Change the code as you like'])}
+      <div class="l-acts"><a class="l-key" href="${REPO}">Get the code</a><a class="ghost" href="#run">See the three steps</a></div></article>
+    <article class="host"><h3>Hosted</h3><p class="cost">${HOSTED ? 'Paid' : 'Opening soon'}</p><p>The same Supportium with no server to look after. Sign up, write your articles and paste one line.</p>
+      ${points(['Ready when you sign up', 'We keep it running and up to date', 'A workspace of your own'])}
+      <div class="l-acts">${HOSTED ? `<a class="l-key" href="${HOSTED}">Create your workspace</a>` : '<p class="soon">Sign-up isn’t open yet. You can start with the free one today.</p>'}</div></article>
+  </div>
+</section>`;
+
 const setup = `
 <section class="run" id="run">
   <div class="l-lead"><h2>Run it on your own server</h2>
@@ -131,6 +149,6 @@ const setup = `
 </section>
 <section class="faq"><h2>Good to know</h2><div>${questions.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>
 <footer>${face(LIME)}<p>Ask the bot in the corner.<br>It knows this page.</p>
-  <nav aria-label="More"><a href="#shop">Example shop</a><a href="#dashboard">Dashboard</a><a href="#run">Run it yourself</a>${REPO ? `<a href="${REPO}">GitHub</a>` : ''}</nav><small>Supportium 0.1, Apache 2.0</small></footer>`;
+  <nav aria-label="More"><a href="#shop">Example shop</a><a href="#dashboard">Dashboard</a><a href="#get">Free or hosted</a>${REPO ? `<a href="${REPO}">GitHub</a>` : ''}</nav><small>Supportium 0.1, Apache 2.0</small></footer>`;
 
-export const landing = `${hero}<main>${how}${teams}${skills}${doors}${setup}</main>`.replace(/>\n\s*</g, '><');
+export const landing = `${hero}<main>${how}${teams}${skills}${doors}${get}${setup}</main>`.replace(/>\n\s*</g, '><');

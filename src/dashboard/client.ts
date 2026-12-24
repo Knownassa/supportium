@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import type { Article, Bot, Group, Settings, Skill, Suggestion, Basis, Conversation } from '../core/types.ts';
 import type { Transport } from '../widget/chat.ts';
 
@@ -40,6 +40,8 @@ export interface Desk {
   /** Address of this install, for the script tag. Empty in the demo. */
   base: string;
   signOut?: () => void;
+  /** Something the host wants the owner to see first. */
+  notice?: ReactNode;
 }
 export const DeskContext = createContext<Desk>(null as unknown as Desk);
 export const useDesk = () => useContext(DeskContext);

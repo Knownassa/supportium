@@ -3,21 +3,8 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/plus-jakarta-sans/index.css';
 import './styles.css';
 import { Dashboard } from './app.tsx';
+import { ask } from './ask.ts';
 import { Button, Face, Switch } from './ui.tsx';
-
-const ask = async (method: string, path: string, body?: unknown, token?: string) => {
-  const res = await fetch(path, {
-    method,
-    headers: { ...(method !== 'GET' && { 'content-type': 'application/json' }), ...(token && { 'x-supportium-chat': token }) },
-    ...(method !== 'GET' && { body: JSON.stringify(body ?? {}) }),
-  }).catch(() => {
-    throw new Error('Supportium cannot be reached. Is it still running?');
-  });
-  const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && path.startsWith('/api/owner')) dispatchEvent(new Event('signed-out'));
-  if (!res.ok) throw Object.assign(new Error(data.error ?? 'Something went wrong.'), { status: res.status });
-  return data;
-};
 
 const Gate = ({ first, done }: { first: boolean; done: () => void }) => {
   const code = new URLSearchParams(location.search).get('setup') ?? '';
