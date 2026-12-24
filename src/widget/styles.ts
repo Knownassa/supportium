@@ -46,7 +46,7 @@ button{cursor:pointer;border:0;background:none;padding:0;-webkit-tap-highlight-c
 form.ask{display:grid;gap:10px;margin-left:40px;padding:14px;border:1.5px solid var(--line);border-radius:16px}
 form.ask label{display:grid;gap:4px;font-size:14px;font-weight:600}
 form.ask input,form.ask textarea{width:100%;padding:9px 11px;border-radius:10px;border:1.5px solid var(--line);background:var(--field);font-size:16px;font-weight:400}
-form.ask textarea{min-height:70px;resize:vertical}
+form.ask .chip.main{min-height:44px;text-align:center}form.ask textarea{min-height:70px;resize:vertical}
 .err{color:#c23616;font-size:14px;align-self:center;text-align:center}.dark .err{color:#ff9d85}
 .think{display:flex;align-items:center;gap:8px;color:var(--soft);font-size:14px}.think .pic{width:32px;height:32px}.think .eyes{animation:look 1.5s infinite ease-in-out}
 @keyframes look{0%,100%{transform:translate(-1.6px,0)}50%{transform:translate(2.6px,-1px)}}

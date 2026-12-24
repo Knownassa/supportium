@@ -33,7 +33,7 @@ export const openExample = async (model: () => Model | null) => {
   await e.post('ticket', { name: 'Mitu Rahman', email: 'mitu@example.com', about: 'Can you wrap a print as a gift?' });
   await tab.call('POST', `/api/owner/conversations/${e.id}/reply`, { text: 'Yes, in recycled paper with a card. Shall I add it to your order?' }, undefined, tanim.id);
   await e.post('message', { text: 'Yes please, for N-1042.' });
-  const f = await visit('Which paper is best for old photos?');
+  const f = await visit('I ordered the wrong paper');
   await f.post('person', {});
   await f.post('ticket', { name: 'Arif Hossain', email: 'arif@example.com', about: 'I ordered glossy by mistake. Can you still print it on matte?' });
   live = true;

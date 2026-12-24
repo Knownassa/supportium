@@ -113,7 +113,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     door.guide && h('button', { class: 'tool', type: 'button', title: w.point, 'aria-label': w.point, onclick: () => aim() }, svg(ICONS.point)), box, go);
   const head = h('div', { class: 'headpic' }, svg(faceSvg(lead.color), 'pic'));
   const title = h('b', {}, door.name);
-  const reach = h('button', { class: 'tool', type: 'button', title: w.person, 'aria-label': w.person, hidden: true, onclick: () => void call('person', {}) }, svg(ICONS.person));
+  const reach = h('button', { class: 'tool', type: 'button', title: w.person, 'aria-label': w.person, onclick: () => void call('person', {}) }, svg(ICONS.person));
   const stub = h('div', { class: 'stub', hidden: true });
   const panel = h('section', { class: 'panel', role: 'dialog', 'aria-label': door.name, hidden: true },
     h('header', { class: 'top' }, head,
@@ -518,9 +518,9 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     log.replaceChildren(...rows);
     if (near || all.length !== shown || sending) log.scrollTop = log.scrollHeight;
     shown = all.length;
-    reach.hidden = !talk?.messages.length || sending || talk.status === 'person' || talk.status === 'waiting' || talk.messages.some((m) => m.ticket === 'asking');
+    reach.hidden = sending || talk?.status === 'person' || talk?.status === 'waiting' || !!talk?.messages.some((m) => m.ticket === 'asking');
     stub.hidden = !talk?.ticket || talk.status === 'bot';
-    if (talk?.ticket) stub.replaceChildren(h('b', {}, `#${talk.ticket.number}`), h('span', {}, talk.ticket.about || w.ticket), h('i', { class: talk.status }, talk.status === 'person' ? (here ? w.withWho(here.name) : w.withPerson) : talk.status === 'solved' ? w.isSolved : w.waitingShort));
+    if (talk?.ticket) stub.replaceChildren(h('b', {}, `#${talk.ticket.number}`), h('span', {}, talk.ticket.about || w.ticket), h('i', { class: talk.status }, talk.status === 'person' ? (here ? w.withWho(here.name.split(' ')[0]) : w.withPerson) : talk.status === 'solved' ? w.isSolved : w.waitingShort));
     status.textContent = talk?.status === 'person' ? (here ? door.company || w.online : w.withPerson) : talk?.status === 'waiting' ? w.waiting : door.company && door.company !== door.name ? door.company : w.online;
     held.hidden = !pin;
     if (pin) held.replaceChildren(svg(ICONS.point), h('b', {}, pin.label), ...(door.explain ? [h('button', { class: 'chip', type: 'button', onclick: () => void send(w.whatIs) }, w.whatIs)] : []), h('button', { class: 'tool', type: 'button', 'aria-label': w.close, onclick: () => { pin = null; draw(); } }, svg(ICONS.close)));

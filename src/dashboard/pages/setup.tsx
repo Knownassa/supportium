@@ -60,6 +60,7 @@ const Everything = () => {
   return (
     <div className="page setup">
       <div className="head"><Top title="Settings" /><Button look="main" disabled={!dirty} onClick={save}>Save</Button></div>
+      <div className="jump" role="group" aria-label="Go to">{['Your business', 'How visitors see you', 'Your team', 'Answer from Slack', 'AI model', 'Old chats'].map((t) => <button key={t} type="button" onClick={(e) => [...e.currentTarget.closest('.setup')!.querySelectorAll('h2')].find((h) => h.textContent === t)?.parentElement!.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}>{t}</button>)}</div>
       <section className="form">
         <h2>Your business</h2>
         <Text label="Name" value={d.company} set={set('company')} max={80} />
@@ -67,11 +68,6 @@ const Everything = () => {
         <Text label="Websites that can show the chat" hint="One on each line, such as https://nouka.example. Other sites are turned away." value={d.origins.join('\n')} set={(v) => set('origins')(v.split('\n'))} rows={2} />
         <Choice label="Chat colours" value={d.theme} set={set('theme')} options={[['auto', 'Follow the visitor'], ['light', 'Light'], ['dark', 'Dark']]} />
       </section>
-      <section className="form">
-        <h2>This dashboard</h2>
-        <Choice label="Look" hint="Only on this device." value={look} set={setLook} options={[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Match my device']]} />
-      </section>
-      <ModelsPart limit={<Field label="Most AI replies in a day" hint="After this, bots go on without the model until midnight UTC, so a busy day cannot run up your bill. Your own subscription is not counted.">{(id) => <input id={id} type="number" min={0} className="short" value={d.dailyLimit} onChange={(e) => set('dailyLimit')(Number(e.target.value))} />}</Field>} />
       <MePart />
       <TeamPart />
       <section className="form">
@@ -83,6 +79,11 @@ const Everything = () => {
         </>}
       </section>
       <SlackPart />
+      <ModelsPart limit={<Field label="Most AI replies in a day" hint="After this, bots go on without the model until midnight UTC, so a busy day cannot run up your bill. Your own subscription is not counted.">{(id) => <input id={id} type="number" min={0} className="short" value={d.dailyLimit} onChange={(e) => set('dailyLimit')(Number(e.target.value))} />}</Field>} />
+      <section className="form">
+        <h2>This dashboard</h2>
+        <Choice label="Look" hint="Only on this device." value={look} set={setLook} options={[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Match my device']]} />
+      </section>
       <section className="form">
         <h2>Old chats</h2>
         <Choice label="Delete a chat" hint="Counted from its last message. A visitor who is waiting is never deleted, and your articles stay." value={String(d.keepDays ?? 0)} set={(v) => set('keepDays')(Number(v))} options={[['0', 'Never'], ['30', 'After 30 days'], ['90', 'After 90 days'], ['365', 'After a year']]} />

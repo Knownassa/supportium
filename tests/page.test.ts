@@ -298,7 +298,7 @@ test('a visitor makes a ticket, the owner joins, and the logo of the chat turns 
   await until('the owner in charge', () => /With you/.test(text(desk().querySelector('.talk > header'))));
   await visit('shop');
   await until('the person in the logo', () => /Rupa Akter/.test(text(chat().querySelector('.top .who b'))) && chat().querySelector('.top .human') && !chat().querySelector('.top .face') && chat().querySelector('.launch .human'));
-  assert.match(stub(), /With Rupa Akter$/);
+  assert.match(stub(), /With Rupa$/);
   assert.match(text(chat().querySelector('.line.came')), /Rupa Akter joined/);
   assert.deepEqual(errors, []);
 });

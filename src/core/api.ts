@@ -650,7 +650,9 @@ export const createApp = (host: Host) => {
   };
 
   const row = (c: Conversation) => {
-    const last = c.messages.findLast((m) => m.from !== 'note' && m.text);
+    const last = c.messages.findLast((m) => m.from !== 'note' && m.text && !m.ticket);
+    // Someone who waits is listed by what they need, until they write more.
+    const words = (c.status === 'waiting' && last?.from !== 'visitor' && c.ticket?.about) || last?.text;
     return {
       id: c.id,
       visitor: c.visitor,
@@ -659,7 +661,7 @@ export const createApp = (host: Host) => {
       door: c.door,
       page: c.page,
       updatedAt: c.updatedAt,
-      last: last ? clip(last.text.replace(/\*\*/g, ''), 90) : '',
+      last: words ? clip(words.replace(/\*\*/g, ''), 90) : '',
       lastFrom: last?.from ?? 'visitor',
       ticket: c.ticket?.number ?? 0,
       personId: c.personId ?? '',
@@ -668,7 +670,7 @@ export const createApp = (host: Host) => {
   const rows = () =>
     store
       .list('conversations')
-      .filter((c) => c.messages.length && !c.own)
+      .filter((c) => !c.own && (c.ticket || c.messages.some((m) => m.from === 'visitor')))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .slice(0, 200)
       .map(row);
