@@ -11,7 +11,9 @@ import { DEFAULT_SETTINGS } from '../core/api.ts';
 import { helpScript, helpStyle } from '../core/help.ts';
 import type { Model } from '../core/model.ts';
 import { blank } from '../core/seed.ts';
+import type { Person } from '../core/types.ts';
 import { Dashboard } from '../dashboard/app.tsx';
+import { Avatar } from '../dashboard/ui.tsx';
 import { Gate } from '../dashboard/gate.tsx';
 import { mountChat, type Chat } from '../widget/chat.ts';
 import { openExample } from './example-data.ts';
@@ -117,7 +119,12 @@ const Stage = ({ again }: { again: () => void }) => {
   // On a real website the dashboard opens it in a new tab. Here the shop is next door.
   const record = useCallback((code: string) => { location.hash = 'shop'; void chat.current?.record(code); }, []);
   const openHelp = useCallback((path = '') => { location.hash = `help${path && `/${path}`}`; }, []);
-  const owner = useMemo(() => tab && ((method: string, path: string, body?: unknown) => tab.call(method, `/api/owner/${path}`, body, undefined, true).then((r) => { if (method === 'PUT' && path === 'brand') chat.current?.dye(r.color); return r; })), [tab]);
+  // The demo shows what each person of the shop sees. On a real server they log in.
+  const [as, setAs] = useState('');
+  const [crew, setCrew] = useState<Person[]>([]);
+  useEffect(() => { void tab?.call('GET', '/api/owner/state', undefined, undefined, true).then((s) => setCrew(s.people.filter((p: Person) => p.role !== 'slack'))); }, [tab, tick]);
+  const users = crew.map((p) => ({ id: p.id, name: p.name, about: p.position || (p.role === 'owner' ? 'Owner' : 'Answers visitors'), picture: <Avatar p={p} size={34} />, here: p.id === (as || 'per_owner'), open: () => setAs(p.role === 'owner' ? '' : p.id) }));
+  const owner = useMemo(() => tab && ((method: string, path: string, body?: unknown) => tab.call(method, `/api/owner/${path}`, body, undefined, as || true).then((r) => { if (method === 'PUT' && path === 'brand') chat.current?.dye(r.color); return r; })), [tab, as]);
   return (
     <div className="stage">
       <div className="strip">
@@ -131,7 +138,7 @@ const Stage = ({ again }: { again: () => void }) => {
         <button type="button" onClick={again}>Start over</button>
       </div>
       <div className="side" hidden={at !== 'shop'} ref={shop} />
-      <div className="side" hidden={at !== 'demo'}>{tab && owner && <Dashboard call={owner} transport={tab.transport} base="" tick={tick} record={record} openHelp={openHelp} />}</div>
+      <div className="side" hidden={at !== 'demo'}>{tab && owner && <Dashboard key={as} users={users} call={owner} transport={tab.transport} base="" tick={tick} record={record} openHelp={openHelp} />}</div>
       <div className="side" hidden={at !== 'help'}>{tab && <HelpCenter tab={tab} />}</div>
       <div className="side" hidden={at !== 'start'}><Fresh /></div>
     </div>

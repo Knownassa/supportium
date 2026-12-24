@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Found } from '../../core/assist.ts';
 import type { Brief } from '../../core/brief.ts';
 import { allTokens } from '../../core/analytics.ts';
-import type { Conversation } from '../../core/types.ts';
+import type { Consent, Conversation } from '../../core/types.ts';
+import { ConsentList } from './consents.tsx';
 import { ago, left, useDesk } from '../client.ts';
 import { Bubble, JotCard, Room, Said } from '../feed.tsx';
 import type { Item } from '../palette.tsx';
@@ -11,7 +12,7 @@ import { Avatar, Button, Delete, Empty, Face, Field } from '../ui.tsx';
 import { Composer } from '../composer.tsx';
 import { FilesContext } from '../files.tsx';
 
-type Chat = Conversation & { notes: Brief | null };
+type Chat = Conversation & { notes: Brief | null; consents: Consent[] };
 /** Chats where a note is half written. It must not come back as a reply. */
 const noting = new Set<string>();
 
@@ -89,6 +90,7 @@ export const Inbox = () => {
       does('articles', 'knowledge', 'Answer from an article', 'Look in your knowledge base', (w) => w.open('articles'), 'knowledge link help search'),
       does('write', 'spark', 'Help with writing', 'A first draft, fewer mistakes, another language', (w) => w.open('write'), 'ai draft translate fix'),
     ]),
+    ...(open && !aside ? [does('see', 'screen', 'Ask to see their screen', 'They see the picture first, and say yes or no', () => void change('see', 'Asked. You see it here once they agree'), 'screenshot picture share page look privacy')] : []),
     ...(open ? [does('solve', 'check', 'Mark as solved', 'Ctrl and Enter sends your reply and does this too', () => solve(), 'close done finish')] : []),
     ...(open && !(joined && mine) ? [does('join', 'people', joined ? 'Take over' : 'Join the chat', 'The visitor sees you there', () => void change('join'))] : []),
     ...(live ? [does('bot', 'bots', `Give back to ${bot?.name}`, 'It answers again', () => void change('bot', `${bot?.name} is back`), 'return')] : []),
@@ -111,6 +113,7 @@ export const Inbox = () => {
         {!!s.teams.length && chat.status !== 'solved' && t && <Field label="Move to another team" hint="They are told at once. Whoever answered steps back.">{(x) => <select id={x} value={team?.id ?? ''} onChange={(e) => change('team', `${s.teams.find((g) => g.id === e.target.value)?.name} has it now`, { teamId: e.target.value })}>{!team && <option value="">Everyone</option>}{s.teams.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>}</Field>}
         {live && <Button onClick={() => change('bot', `${bot?.name} is back`)}>Give back to {bot?.name}</Button>}
         {chat.messages.some((m) => m.from === 'person') && chat.status !== 'solved' && <p className="hint">Marking it as solved also turns the reply into a draft for the knowledge base.</p>}
+        {!!chat.consents?.length && <section><h3>What they agreed to share</h3><ConsentList all={chat.consents} /></section>}
         {!agent && <Delete what="chat" run={() => act(() => call('DELETE', `conversations/${id}`), 'Deleted').then(() => go('home'))} />}
       </div>}
       foot={<Composer key={id} keep={id} label={aside ? 'Note for your team, or @name' : `Reply to ${chat.visitor}, or type /`} aside={aside} commands={commands} names={aside ? names : undefined} panels={aside ? panels.slice(3) : panels} most={4000} then={solve}

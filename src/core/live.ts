@@ -429,9 +429,9 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
     say(c, { from: 'note', personId: who.id, text: speak(c).joined(who.name) });
     return true;
   };
-  const answer = (c: Conversation, who: Person, words: string, inSlack = false, files: Attached[] = []) => {
+  const answer = (c: Conversation, who: Person, words: string, inSlack = false, files: Attached[] = [], more: Partial<Message> = {}) => {
     join(c, who);
-    say(c, { from: 'person', personId: who.id, text: words, ...(files.length && { files }) });
+    say(c, { from: 'person', personId: who.id, text: words, ...(files.length && { files }), ...more });
     writing.delete(c.id);
     save(c);
     mail.replied(c.id);

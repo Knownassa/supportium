@@ -90,8 +90,8 @@ const placeOf = (el: Element) => {
   return [y < 0.33 ? 'top' : y > 0.67 ? 'bottom' : 'middle', x < 0.33 ? 'left' : x > 0.67 ? 'right' : 'center'].join(' ');
 };
 
-/** eyes adds a picture of what is on the screen. */
-export const readPage = (scope: Element, eyes = false): PageMap => {
+/** view adds a picture of what is on the screen: marked with the refs that a bot points at, or plain. */
+export const readPage = (scope: Element, view?: 'marked' | 'plain'): PageMap => {
   const seen = new Set<string>();
   const middle = innerHeight / 2;
   const items = pressable(scope)
@@ -100,7 +100,7 @@ export const readPage = (scope: Element, eyes = false): PageMap => {
     // On a long page, what is near and what needs attention comes first.
     .sort((a, b) => Number(!(a.problem || a.says)) - Number(!(b.problem || b.says)) || a.far - b.far)
     .slice(0, 80);
-  const picture = eyes ? paint(scope, items.map(({ el }) => ({ el, ref: refOf(el) }))) : undefined;
+  const picture = view ? paint(scope, view === 'marked' ? items.map(({ el }) => ({ el, ref: refOf(el) })) : []) : undefined;
   return {
     ...(picture && { picture }),
     title: tidy(document.title),

@@ -6,6 +6,7 @@ import { behind, hasSkill, MAIN, mainBot, team } from './crew.ts';
 import { addReply, addToChat, addTokens, analyse, keepCount, priceFor, type Call as Counted, type Listed } from './analytics.ts';
 import { createAttach, gist, inWords, saidIn, scans, takes } from './attach.ts';
 import { brandOf, chatColor } from './brand.ts';
+import { createConsent } from './consent.ts';
 import { called, createAssist } from './assist.ts';
 import { briefOf } from './brief.ts';
 import { list, markOf, obj, Refuse, text } from './check.ts';
@@ -190,13 +191,13 @@ const cleanPin = (v: unknown): Pin | undefined => {
   return pin.label ? { ...pin, ...(p.says && { says: short(p.says, 240) }) } : undefined;
 };
 
-/** eyes: the owner lets bots see the page. Without that, a picture is dropped before anyone sees it. */
-const cleanPage = (v: unknown, eyes = false): PageMap | null => {
+/** yes: the visitor said yes to this picture. Without that, it is dropped before anyone sees it. */
+const cleanPage = (v: unknown, yes = false): PageMap | null => {
   const p = obj(v);
   if (!Array.isArray(p.items)) return null;
   const picture = String(p.picture ?? '');
   return {
-    ...(eyes && picture.length < 420_000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(picture) && { picture }),
+    ...(yes && picture.length < 420_000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(picture) && { picture }),
     title: short(p.title, 120),
     path: short(p.path, 200),
     headings: list(p.headings, 12, (h) => short(h, 80)).filter(Boolean),
@@ -262,7 +263,6 @@ export const createApp = (host: Host) => {
       guide: bots.some((b) => b.guide),
       explain: has(s, 'explain'),
       stuck: has(s, 'stuck') && bot.guide,
-      eyes: s.eyes === true && candidates(s, bot, false).length > 0,
       shrink: s.shrink !== false,
       takes: host.files ? takes(s, scans(host, s)) : { pictures: false, voice: false, documents: false },
       lead: bot.id,
@@ -274,6 +274,7 @@ export const createApp = (host: Host) => {
     status: c.status,
     botId: c.botId,
     messages: c.messages.map(({ suggestionId: _s, basis, ai: _a, ...m }) => ({ ...m, unsure: basis === 'none' })),
+    ...(c.look === 'always' && { always: true }),
     ...live.seen(c),
   });
 
@@ -287,6 +288,7 @@ export const createApp = (host: Host) => {
   const save = (c: Conversation) => store.put('conversations', { ...c, updatedAt: now() });
 
   const attach = createAttach({ host, now, settings });
+  const consent = createConsent({ host, now, attach });
   const live = createLive({ host, now, settings, say, save, speak });
 
   const act = async (skill: Skill, input: Record<string, string>) => {
@@ -332,6 +334,7 @@ export const createApp = (host: Host) => {
       ...(sources.length && { sources }),
       ...(o.guide && { guide: { ...o.guide, state: 'offered' as const } }),
       ...(o.idea && { idea: o.idea }),
+      ...(o.look && { look: { state: 'asking' as const, by: 'bot' as const } }),
       ...(form && { form: { skillId: form.id, name: form.name, fields: form.form, sent: false } }),
       ...(confirm && { confirm: { skillId: confirm.id, name: confirm.name, input: o.confirm!.input, state: 'asking' as const } }),
     });
@@ -480,10 +483,14 @@ export const createApp = (host: Host) => {
       if (c.messages.length > 400) throw new Refuse(429, 'This chat is very long. Please start a new one.');
       const words = text(body.text, 2000, 'Your message', !(Array.isArray(body.files) && body.files.length));
       const files = attach.attach(c, body.files, 'visitor');
-      const page = cleanPage(body.page, settings().eyes);
+      const page = cleanPage(body.page);
       const pin = cleanPin(body.pin);
+      // They went on without answering, so the bot's question about their screen is gone.
+      for (const x of c.messages) if (x.look?.state === 'asking' && x.look.by === 'bot') delete x.look;
       const before = structuredClone(c);
       const m = say(c, { from: 'visitor', text: words, ...(files.length && { files }), ...(pin && { pin }) });
+      // A screenshot they took and sent themselves is on the record too.
+      for (const f of files) if (f.kind === 'picture' && f.name === 'screenshot.jpg') consent.write(c, { what: 'screenshot', answer: 'yes', by: '', fileId: f.id });
       const said = saidIn(m);
       if (page?.path) c.page = page.path;
       const again = live.reopen(c);
@@ -498,6 +505,31 @@ export const createApp = (host: Host) => {
       return;
     }
     if (what === 'drop') return attach.drop(c, String(body.id ?? ''), 'visitor');
+    if (what === 'look') {
+      if (body.stop === true) {
+        if (consent.stop(c)) say(c, { from: 'note', text: speak(c).askAgain });
+        save(c);
+        return;
+      }
+      const page = cleanPage(body.page, body.yes === true);
+      const said = await consent.answer(c, body, page);
+      if (!said) throw new Refuse(404, 'That question is not here any more.');
+      // Someone whose browser cannot draw it is not asked over and over.
+      if (said.yes && !page?.picture) c.look = 'no';
+      const before = structuredClone(c);
+      if (said.file) say(c, { from: 'visitor', text: '', files: [said.file], shared: true });
+      else say(c, { from: 'note', text: said.yes ? speak(c).shared : speak(c).noShare });
+      if (page?.path) c.page = page.path;
+      save(c);
+      live.tell(c, said.yes ? 'I shared a picture of my screen. Open the chat to see it.' : 'I do not want to share my screen.');
+      if (c.status === 'person' || said.to.look!.by === 'person') return;
+      const asked = before.messages.findLast((m) => m.from === 'visitor' && m.text)?.text ?? '';
+      const began = c.messages.length;
+      const words = !said.yes ? 'did not want to share their screen. Help them without it, and do not ask again.' : page?.picture ? 'agreed to share a picture of their screen. Call look_at_page to see it, then answer what they asked.' : 'agreed to share their screen, but their browser could not draw it. Help them without it.';
+      const done = await turn(before, `[The visitor ${words}]`, page);
+      finish(c, began, (fresh) => (done.ai ? settle(fresh, done, asked) : void say(fresh, { from: 'bot', botId: c.botId, basis: 'none', text: said.yes ? speak(c).gotFile : speak(c).unknown })));
+      return;
+    }
     if (what === 'guided') {
       const m = c.messages.find((x) => x.id === body.messageId);
       if (!m?.guide) throw new Refuse(404, 'That guide is not here.');
@@ -505,7 +537,7 @@ export const createApp = (host: Host) => {
       save(c);
       if (!body.finished || !m.ai || c.status === 'person') return;
       // The page may have changed after the last press, so let the bot look again.
-      const page = cleanPage(body.page, settings().eyes);
+      const page = cleanPage(body.page);
       const began = c.messages.length;
       const done = await turn(
         c,
@@ -759,6 +791,7 @@ export const createApp = (host: Host) => {
   const safety = async () => ({
     files: !!host.files, takes: takes(settings(), scans(host, settings())), scans: scans(host, settings()), hears: !!host.hear,
     guards: !!host.guard, buckets: !!host.bucket, ...attach.about(),
+    consents: consent.all().slice(0, 30), consented: store.list('consents').length,
     scanner: host.scanner ? await host.scanner.about().then((name) => ({ name, ok: true }), (e) => ({ name: '', ok: false, why: (e as Error).message })) : null,
     stopped: store.list('stopped').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20),
   });
@@ -1117,6 +1150,7 @@ export const createApp = (host: Host) => {
     if (table === 'help' && method === 'PUT') return saveHelp(body);
     if (table === 'brand' && method === 'PUT') return saveBrand(body);
     if (table === 'safety' && method === 'GET') return safety();
+    if (table === 'consents' && method === 'GET') return { consents: consent.all() };
     if (table === 'guard') return attach.guard(method, body);
     if (table === 'bucket') return attach.bucket(method, id, body);
     if (table === 'hears' && method === 'PUT') {
@@ -1283,17 +1317,22 @@ export const createApp = (host: Host) => {
       if (!c || !live.sees(me)(c)) throw new Refuse(404, 'That conversation is not here.');
       if (method === 'GET') {
         const { token: _t, ...rest } = c;
-        return { ...rest, notes: has(settings(), 'brief') ? briefOf(store, c) : null };
+        return { ...rest, consents: consent.of(id), notes: has(settings(), 'brief') ? briefOf(store, c) : null };
       }
       if (method === 'DELETE') {
         keepCount(store, c);
         attach.gone(id);
+        consent.gone(id);
         store.remove('conversations', id);
         return {};
       }
       if (verb === 'reply') {
         const words = text(body.text, 4000, 'Your reply', !(Array.isArray(body.files) && body.files.length));
         live.answer(c, me, words, false, attach.attach(c, body.files, 'person'));
+      } else if (verb === 'see') {
+        // One question at a time.
+        for (const m of c.messages) if (m.look?.state === 'asking') delete m.look;
+        live.answer(c, me, text(body.text, 1000, 'Your question') || speak(c).mayPersonLook, false, [], { look: { state: 'asking', by: 'person' } });
       } else if (verb === 'drop') {
         attach.drop(c, text(body.id, 40, 'File', true), 'person');
         return {};
@@ -1320,7 +1359,7 @@ export const createApp = (host: Host) => {
       else if (verb === 'team') live.move(c, text(body.teamId, 40, 'Team', true));
       else throw new Refuse(404, 'Nothing here.');
       const { token: _t, ...rest } = store.get('conversations', id)!;
-      return { ...rest, notes: has(settings(), 'brief') ? briefOf(store, c) : null };
+      return { ...rest, consents: consent.of(id), notes: has(settings(), 'brief') ? briefOf(store, c) : null };
     }
     if (table === 'desk' && id) return desk(method, id, verb, body);
     if (table === 'suggestions' && id && method === 'POST') {
@@ -1419,6 +1458,7 @@ export const createApp = (host: Host) => {
     for (const c of gone) {
       keepCount(store, c);
       attach.gone(c.id);
+      consent.gone(c.id);
       store.remove('conversations', c.id);
     }
     return gone.length;
@@ -1488,8 +1528,6 @@ export type Door = {
   explain: boolean;
   /** Offers help when a visitor seems stuck. */
   stuck: boolean;
-  /** Sends a picture of the page with a question. */
-  eyes: boolean;
   /** The page steps back into a frame while a bot guides. */
   shrink: boolean;
   /** What can be sent here. */
@@ -1507,6 +1545,8 @@ export type VisitorConversation = {
   people?: FaceOf[];
   /** Who is in charge right now. */
   person?: string | null;
+  /** A bot that asks to see the screen gets the picture without another question. */
+  always?: boolean;
   ticket?: { number: number; about: string; /** When it closes by itself. Empty when it does not. */ until?: string } | null;
   writing?: boolean;
 };

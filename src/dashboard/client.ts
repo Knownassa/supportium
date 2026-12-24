@@ -3,6 +3,7 @@ import type { Article, Bot, Collection, Group, Person, Saved, Settings, Skill, S
 import { HOME } from '../core/links.ts';
 import type { OwnKey } from '../core/own.ts';
 import type { Transport } from '../widget/chat.ts';
+import type { Place } from './switcher.tsx';
 
 export interface Row {
   id: string; visitor: string; status: Conversation['status']; botId: string; door: string; page: string; updatedAt: string; last: string; lastFrom: string;
@@ -86,6 +87,8 @@ export interface Desk {
   /** Address of this install, for the script tag. Empty in the demo. */
   base: string;
   signOut?: () => void;
+  places?: Place[];
+  users?: Place[];
   /** The address a teammate opens with their code. */
   joinAt: (code: string) => string;
   /** Something the host wants the owner to see first. */

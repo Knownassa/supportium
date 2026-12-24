@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { createApp, type Host, type VisitorConversation } from '../src/core/api.ts';
 import { articleHtml, helpPage } from '../src/core/help.ts';
-import { STOP, type Model } from '../src/core/model.ts';
+import type { Model } from '../src/core/model.ts';
 import { rich } from '../src/core/rich.ts';
 import { seed } from '../src/core/seed.ts';
 import { MemoryStore } from '../src/core/store.ts';
@@ -224,29 +224,4 @@ test('a picture in an article is kept small, and nothing but a picture is taken'
   assert.match(url, /^\/api\/media\/pic_/);
   assert.equal(store.list('media').length, 1);
   for (const data of ['data:image/svg+xml;base64,PHN2Zz4=', 'data:text/html;base64,PGI+', `data:image/png;base64,${'A'.repeat(500_000)}`]) assert.equal((await owner('POST', 'media', { data })).status, 400);
-});
-
-test('with a picture of the page the bot can look at it, and without the owner’s yes it cannot', async () => {
-  const tools: string[][] = [];
-  const saw: unknown[] = [];
-  const model: Model = {
-    async run(r) {
-      tools.push(r.tools.map((t) => t.name));
-      const look = r.tools.find((t) => t.name === 'look_at_page');
-      if (look) saw.push(await look.run({}));
-      const x = await r.tools.find((t) => t.name === 'answer')!.run({ text: 'The blue button on the right.', based_on: 'page', article_ids: [] });
-      assert.equal(x, STOP);
-      return '';
-    },
-  };
-  const { owner, visit } = setup({}, model);
-  const page = { title: 'Orders', path: '/orders', headings: [], items: [{ ref: 'e1', role: 'button', label: 'Pay', at: 'top right' }], picture: `data:image/jpeg;base64,${'A'.repeat(400)}` };
-  const v = await visit();
-  await v.post('message', { text: 'Where do I pay?', page });
-  assert.ok(tools.at(-1)!.includes('look_at_page'));
-  assert.match(JSON.stringify(saw[0]), /AAAA/);
-  const { settings } = (await owner('GET', 'state')).body;
-  assert.equal((await owner('PUT', 'settings', { ...settings, eyes: false })).status, 200);
-  await v.post('message', { text: 'And where do I cancel?', page });
-  assert.ok(!tools.at(-1)!.includes('look_at_page'));
 });

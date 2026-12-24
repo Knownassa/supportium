@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ears } from '../../core/connect.ts';
-import type { ModelPick, Settings, Stopped } from '../../core/types.ts';
+import type { Consent, ModelPick, Settings, Stopped } from '../../core/types.ts';
 import { ago, DOCS, useDesk } from '../client.ts';
 import { Button, Icon, Switch } from '../ui.tsx';
+import { ConsentPart } from './consents.tsx';
 import { BucketPart, GuardPart, type Kept } from './keep.tsx';
 import { ModelField } from './models.tsx';
 
-interface Safety extends Kept { files: boolean; hears: boolean; takes: { pictures: boolean; voice: boolean; documents: boolean }; scanner: { name: string; ok: boolean; why?: string } | null; stopped: Stopped[] }
+interface Safety extends Kept { files: boolean; hears: boolean; takes: { pictures: boolean; voice: boolean; documents: boolean }; scanner: { name: string; ok: boolean; why?: string } | null; stopped: Stopped[]; consents: Consent[]; consented: number }
 type Takes = NonNullable<Settings['files']>;
 
 /** What visitors can send, and what looks at it first. */
@@ -25,6 +26,7 @@ export const SafetyPart = ({ on, set }: { on: Takes; set: (v: Takes) => void }) 
       <Switch label="Voice messages" hint="Up to three minutes, recorded in the chat." on={on.voice} set={flip('voice')} />
       <Switch label="PDF, Word, Excel and PowerPoint" hint={now && !now.scans ? 'These can carry viruses, so they stay off until a virus scanner is connected.' : 'Each one goes through the virus scanner first.'} on={on.documents && !!now?.scans} set={now?.scans ? flip('documents') : () => {}} />
     </section>
+    <ConsentPart all={now?.consents ?? []} total={now?.consented ?? 0} />
     <section className="form">
       <h2>How files are checked</h2>
       <ul className="checks">

@@ -458,7 +458,7 @@ test('an article is written on a page that looks like the article, and shows up 
   assert.deepEqual(errors, []);
 });
 
-test('tickets have a list of their own, and the owner a page of their own above it', async () => {
+test('tickets have a list of their own, and the owner a page of their own', async () => {
   await visit('demo');
   const roster = () => desk().querySelector('.roster')!;
   await press(() => desk().querySelector('.tabs')!, 'Tickets');
@@ -466,6 +466,8 @@ test('tickets have a list of their own, and the owner a page of their own above 
   roster().querySelector<HTMLButtonElement>('.lines .line')!.click();
   await until('the chat, with the list still there', () => desk().querySelector('.talk > header') && desk().querySelector('.tabs [aria-selected=true]')!.textContent!.startsWith('Tickets'));
   roster().querySelector<HTMLButtonElement>('.mebar')!.click();
+  await until('the menu at the bottom', () => /Workspace.*Nouka Prints.*Switch to.*Your page/.test(text(roster().querySelector('.menu.up'))));
+  await press(() => roster().querySelector('.menu.up')!, 'Your page');
   const main = () => desk().querySelector('main')!;
   await until('the page about Rupa', () => /You.*Rupa Akter.*How visitors see you.*This dashboard/.test(text(main())));
   const position = [...main().querySelectorAll<HTMLInputElement>('input')].find((i) => i.placeholder === 'Customer care')!;
@@ -563,6 +565,48 @@ test('a visitor pastes a picture, a bad file is stopped, and the owner sees both
   await until('the file to be checked', () => /Checked/.test(text(d.querySelector('.compose .tray'))));
   d.querySelector('.compose form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   await until('the file in the chat', () => /log\.txt/.test(text(d.querySelector('.feed .yours .filed'))));
+  assert.deepEqual(errors, []);
+});
+
+test('a visitor is asked before the team sees their screen, and the answer is on the record', async () => {
+  dom.window.HTMLCanvasElement.prototype.getContext = (() => null) as never; // this browser cannot draw
+  await visit('shop');
+  if (chat().querySelector<HTMLElement>('.panel')!.hidden) chat().querySelector<HTMLButtonElement>('.launch')!.click();
+  await until('an open chat', () => !chat().querySelector<HTMLElement>('.panel')!.hidden);
+  await visit('demo');
+  await press(() => desk().querySelector('.rfoot')!, 'Settings');
+  await press(() => d.querySelector('.setnav')!, 'Files and safety');
+  await until('the stopped file', () => d.querySelector('.stops'));
+  await press(() => d.querySelector('.stops')!, 'See the chat');
+  const field = await until('the message field', () => d.querySelector<HTMLTextAreaElement>('.compose textarea'));
+  const type = (value: string) => {
+    Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value')!.set!.call(field, value);
+    field.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  };
+  type('/screen');
+  const row = await until('the command', () => [...d.querySelectorAll<HTMLElement>('.palette [role=option], .palette .rows button')].find((x) => /Ask to see their screen/.test(text(x))));
+  row.dispatchEvent(new dom.window.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  row.click();
+  await until('the question', () => /waiting for a yes or no/.test(text(d.querySelector('.feed'))));
+  await visit('shop');
+  const card = () => chat().querySelector('.look');
+  await until('the card', () => /A picture of this page.*Share.*No thanks/.test(text(card())));
+  await press(() => card()!, 'No thanks');
+  await until('the card to go', () => !card());
+  await visit('demo');
+  await until('the answer', () => /they said no/.test(text(d.querySelector('.feed'))));
+  await press(() => desk().querySelector('.rfoot')!, 'Settings');
+  await press(() => d.querySelector('.setnav')!, 'Files and safety');
+  await until('the record', () => /Kept their screen private.*asked by Rupa/.test(text(d.querySelector('.record'))));
+  // The demo shows what each person of the team sees.
+  desk().querySelector<HTMLButtonElement>('.mebar')!.click();
+  const other = await until('the others', () => [...desk().querySelectorAll<HTMLButtonElement>('.menu.up .wsrow button')].find((b) => /Answers visitors|Customer care|Print/.test(text(b)) && !b.disabled));
+  const name = text(other.querySelector('b'));
+  other.click();
+  await until('their dashboard', () => text(desk().querySelector('.mebar')).includes(name) && !desk().querySelector('.dock'));
+  desk().querySelector<HTMLButtonElement>('.mebar')!.click();
+  (await until('Rupa in the list', () => [...desk().querySelectorAll<HTMLButtonElement>('.menu.up .wsrow button')].find((b) => /Rupa Akter/.test(text(b))))).click();
+  await until('Rupa again', () => desk().querySelector('.dock'));
   assert.deepEqual(errors, []);
 });
 

@@ -19,6 +19,8 @@ export interface Outcome {
   formSkillId?: string;
   confirm?: { skillId: string; input: Record<string, string> };
   wantsPerson?: boolean;
+  /** The bot asks to see the visitor's screen. */
+  look?: boolean;
   /** A bot the owner can put to work. */
   idea?: Idea;
   /** For the person who takes over. */
@@ -47,7 +49,7 @@ const block = (tag: string, body: string) => `<${tag}>\n${body}\n</${tag}>`;
 const ownFor = (settings: Settings, bot: Bot, teammates: Bot[]) =>
   OWN.filter((o) => o.brief && has(settings, o.key) && (bot.guide || !o.guide) && (o.key !== 'team' || teammates.length));
 
-const systemPrompt = (settings: Settings, bot: Bot, skills: Skill[], teammates: Bot[], sees: boolean, main = false, desk = '') => {
+const systemPrompt = (settings: Settings, bot: Bot, skills: Skill[], teammates: Bot[], sees: '' | 'now' | 'ask', main = false, desk = '') => {
   const own = ownFor(settings, bot, teammates);
   const parts = [
     `You are ${bot.name}, a support bot for ${settings.company || 'this business'}. ${bot.role}`,
@@ -66,7 +68,8 @@ const systemPrompt = (settings: Settings, bot: Bot, skills: Skill[], teammates: 
 - If you cannot solve it, or the visitor asks for a person, call ask_person.`,
     bot.guide &&
       `Showing people around
-You have your own cursor on the visitor's page. When the answer is a place to press or a setting to find, call guide with your reply in it: that ends your turn, and your cursor starts at once. It moves to each thing and leaves a comment next to it. Only point at refs listed in visitor_page. The visitor does the pressing, never you. If the next thing only appears after they press something, guide them to that press; you will be told when they have done it.${sees ? `
+You have your own cursor on the visitor's page. When the answer is a place to press or a setting to find, call guide with your reply in it: that ends your turn, and your cursor starts at once. It moves to each thing and leaves a comment next to it. Only point at refs listed in visitor_page. The visitor does the pressing, never you. If the next thing only appears after they press something, guide them to that press; you will be told when they have done it.${sees === 'ask' ? `
+You can also ask to see the page: call look_at_page with one short sentence that says why. The visitor sees the picture first, and decides. That takes them a moment, so ask only when the list does not settle it: when two things could be meant, when they ask about something they see, or when something is hidden or in the way.` : sees ? `
 You can also see the page: call look_at_page for a picture of what is on their screen, with each ref written on the thing it belongs to. The list is enough when one thing in it plainly fits, and then the visitor does not have to wait. Look first when two things could be meant, when they ask about something they see, when something is hidden or in the way, or when the list does not settle it.` : ''}`,
     skills.length &&
       `Your skills. When one fits, call use_skill to read it before you answer.\n${skills
@@ -192,6 +195,7 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
     const skills = botSkills(store, bot);
     const teammates = members.filter((b) => b.id !== bot.id && !passed.includes(b.id));
     let next: Bot | undefined;
+    const asks = bot.guide && !!page && !page.picture && settings.eyes === true && !conversation.own && conversation.look !== 'no';
 
     const DRAFT = {
       question: { type: 'string', description: 'For page or general: the visitor\'s question, restated so it stands alone.' },
@@ -345,6 +349,18 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
         },
       });
 
+    // Nobody sees the visitor's screen without their yes. After a no, the bot does not ask again.
+    if (asks)
+      tools.push({
+        name: 'look_at_page',
+        description: 'Ask the visitor to share a picture of what is on their screen. This ends your turn. When they agree, you get the picture and go on.',
+        schema: { type: 'object', properties: { say: { type: 'string', description: 'One short sentence to the visitor, in their language: what you would like to look at, and why.' } }, required: ['say'] },
+        run: async (i) => {
+          out.look = true;
+          out.guide = out.formSkillId = out.confirm = undefined;
+          return finish({ based_on: 'chat' }, str(i.say) || lines(input.text).mayLook);
+        },
+      });
     if (bot.guide && page?.picture)
       tools.push({
         name: 'look_at_page',
@@ -482,9 +498,9 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
       } else out.basis = usedSkill ? 'skill' : 'general';
     };
 
-    const text = await run(bot, { system: systemPrompt(settings, bot, skills, teammates, !!page?.picture, bot.id === main?.id, makes && bot.id === main!.id ? deskRules(store) : ''), messages, tools, maxSteps: 8 }, () => {
+    const text = await run(bot, { system: systemPrompt(settings, bot, skills, teammates, !bot.guide ? '' : page?.picture ? 'now' : asks ? 'ask' : '', bot.id === main?.id, makes && bot.id === main!.id ? deskRules(store) : ''), messages, tools, maxSteps: 8 }, () => {
       // What the failed model had begun is not part of the answer.
-      out.guide = out.formSkillId = out.confirm = out.idea = undefined;
+      out.guide = out.formSkillId = out.confirm = out.idea = out.look = undefined;
       usedSkill = false;
     });
 

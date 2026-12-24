@@ -20,7 +20,7 @@ If your site sends a Content Security Policy, allow your Supportium address in `
 
 With each question the chat sends the page's title, its headings, and the labels of links, buttons and fields. For a field it also sends whether the browser or your page says that something is missing or wrong, such as "required and still empty". It never sends what a visitor typed into your page.
 
-With an AI model that takes pictures, the bot can also look at the page as a picture when the names are not enough. The chat draws that picture itself, from what is on the screen. Typed text shows as empty fields, and parts marked as private are blank. Switch it on or off in **Settings**, **AI model**, **Look at the visitor's screen**.
+With an AI model that takes pictures, the bot can also ask to see the page, when the names are not enough. The chat draws that picture itself, from what is on the screen. Typed text shows as empty fields, and parts marked as private are blank. The visitor sees the picture first, and nothing goes out until they press **Share**. Each answer is kept in **Settings**, **Files and safety**. Switch it on or off in **Settings**, **AI model**, **Ask to see the visitor's screen**.
 
 To keep a part of the page out of it, mark that part:
 

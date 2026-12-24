@@ -1,6 +1,6 @@
 import type { Door, VisitorConversation, VisitorMessage } from '../core/api.ts';
 import type { FaceOf } from '../core/live.ts';
-import type { Attached, Pin } from '../core/types.ts';
+import type { Attached, PageMap, Pin } from '../core/types.ts';
 import { faceSvg, initials, inkOn, near } from '../core/face.ts';
 import { HOME } from '../core/links.ts';
 import { h, ICONS, richText, svg } from './dom.ts';
@@ -137,6 +137,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     changed: () => { if (tray.any && oops.textContent === w.noMic) tellOff(); ready(); },
   });
   const viewer = openViewer(root, w, (id) => transport.open(`/api/chat/${saved!.id}/file/${id}`, saved!.token));
+  const kept = h('p', { class: 'kept', hidden: true }, w.trayNote);
   const tool = (icon: string, label: string, press: () => void) => h('button', { class: 'tool', type: 'button', title: label, 'aria-label': label, onclick: press }, svg(icon));
   const picker = h('input', { type: 'file', multiple: true, hidden: true, accept: `image/*,.txt,.log,.csv,.md${takes.documents ? ',.pdf,.docx,.xlsx,.pptx' : ''}`, onchange: () => { tray.add([...(picker.files ?? [])]); picker.value = ''; box.focus(); } });
   const files = takes.pictures || takes.documents;
@@ -147,7 +148,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   const tellOff = (words = '') => { oops.textContent = words; oops.hidden = !words; };
   const talkbar = h('div', { class: 'talkbar', hidden: true });
   const bar = h('form', { class: 'bar', onsubmit: (e: Event) => { e.preventDefault(); void send(box.value); } },
-    oops, files && tray.el, box,
+    oops, files && tray.el, files && kept, box,
     h('div', { class: 'tools' },
       files && picker, files && tool(ICONS.clip, w.attach, () => picker.click()),
       takes.pictures && canShoot() && tool(ICONS.shot, w.shot, () => void snap()),
@@ -175,6 +176,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   /** Send is there when there is something to send. Until then, its place belongs to the microphone. */
   const ready = () => {
     const some = !!box.value.trim() || tray.any;
+    kept.hidden = !tray.any;
     go.disabled = !some || sending;
     if (mic) { mic.hidden = some; go.hidden = !some; }
   };
@@ -316,6 +318,9 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     }
     const added = c.messages.slice(before).filter((m) => m.from === 'bot' || m.from === 'person');
     if (!open && added.length && !guide.running) dot.hidden = false;
+    // They said yes for the whole chat, so the picture goes out as soon as a bot asks.
+    const wants = c.always && c.messages.findLast((x) => x.look?.state === 'asking' && x.look.by === 'bot');
+    if (wants && !answered.has(wants.id)) { answered.add(wants.id); setTimeout(() => !gone && void share(wants, true)); }
     const m = added.findLast((x) => x.guide);
     if (live && m?.guide?.start && open) setTimeout(() => open && !gone && showGuide(m), 260);
     clearTimeout(poll);
@@ -369,19 +374,8 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       return false;
     }
   };
-  // Drawing the page takes a moment, so it is done while someone types and not after they press Send.
-  let ahead: { at: number; y: number; page: ReturnType<typeof readPage> } | null = null;
-  const look = () => {
-    const page = ahead && Date.now() - ahead.at < 8000 && ahead.y === scrollY ? ahead.page : readPage(scope, door.eyes);
-    ahead = null;
-    return page;
-  };
-  if (door.eyes) box.addEventListener('input', () => {
-    if (box.value.trim() && !sending && (!ahead || Date.now() - ahead.at > 6000)) {
-      ahead = { at: Date.now(), y: -1, page: null as never };
-      setTimeout(() => { if (!gone) ahead = { at: Date.now(), y: scrollY, page: readPage(scope, true) }; }, 60);
-    }
-  });
+  /** What is on the page, in words. A picture of it only goes out after a yes. */
+  const look = () => readPage(scope);
   const send = async (words: string, voice?: Attached) => {
     const said = words.trim();
     const typed = said === box.value.trim();
@@ -614,6 +608,36 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   };
   const forms = new Map<string, Record<string, string>>();
 
+  /** The pictures that visitors are asked about. What they see is what goes out. */
+  const shots = new Map<string, PageMap>();
+  const shotFor = (m: VisitorMessage, again = false) => {
+    let page = again ? undefined : shots.get(m.id);
+    // A bot gets the names of things drawn on it. A person needs the page as it is.
+    if (!page) shots.set(m.id, (page = readPage(scope, m.look!.by === 'bot' ? 'marked' : 'plain')));
+    return page;
+  };
+  const share = (m: VisitorMessage, yes: boolean, always = false) => {
+    const page = yes ? shotFor(m) : look();
+    return call('look', { messageId: m.id, yes, page, ...(always && { always }) }).then((ok) => { if (ok) shots.delete(m.id); });
+  };
+  const lookFor = (m: VisitorMessage) => {
+    const img = h('img', { alt: w.lookTitle });
+    const note = h('p', {});
+    const put = (again = false) => {
+      const { picture } = shotFor(m, again);
+      img.hidden = !picture;
+      if (picture) img.src = picture;
+      note.textContent = picture ? w.lookNote : w.lookNone;
+    };
+    put();
+    const always = h('input', { type: 'checkbox' });
+    return h('div', { class: 'ask look', role: 'group', 'aria-label': w.lookTitle }, h('div', { class: 'ltop' }, h('b', {}, w.lookTitle), h('button', { type: 'button', onclick: () => put(true) }, w.lookFresh)), img, note,
+      m.look!.by === 'bot' && h('label', {}, always, w.lookAlways),
+      h('div', { class: 'row' }, h('button', { class: 'chip main', type: 'button', onclick: () => void share(m, true, always.checked) }, w.lookShare), h('button', { class: 'chip', type: 'button', onclick: () => void share(m, false) }, w.later)));
+  };
+  /** Questions that were answered by the yes from before. */
+  const answered = new Set<string>();
+
   const extras = (m: VisitorMessage, last: boolean) => {
     const out: Node[] = [];
     if (m.sources?.length)
@@ -624,7 +648,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       out.push(h('button', { class: 'chip', type: 'button', onclick: () => void call('confirm', { messageId: m.id, yes: false }) }, w.no));
     }
     if (!last || sending) return out;
-    const asking = (m.form && !m.form.sent) || m.ticket === 'asking' || m.confirm?.state === 'asking';
+    const asking = (m.form && !m.form.sent) || m.ticket === 'asking' || m.confirm?.state === 'asking' || m.look?.state === 'asking';
     const talking = talk?.status === 'bot' || talk?.status === 'solved';
     if ((m.unsure && !m.ticket) || m.helped === false) {
       if (talking) out.push(h('button', { class: 'chip main', type: 'button', onclick: () => void call('person', {}) }, w.person));
@@ -659,6 +683,8 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
           m.from === 'person' && first && h('div', { class: 'from' }, human(known(m.personId)), h('span', {}, known(m.personId)?.name ?? w.withPerson, known(m.personId)?.position && h('small', {}, known(m.personId)!.position!))),
           h('div', { class: 'b' }, m.pin && h('span', { class: 'pin' }, svg(ICONS.point), m.pin.label), m.text && richText(m.text), ...(m.files ?? []).map(viewer.show))),
       );
+      if (m.shared && talk!.always && i === all.findLastIndex((x) => x.shared)) rows.push(h('div', { class: 'after mine' }, h('button', { class: 'chip', type: 'button', onclick: () => void call('look', { stop: true }) }, w.lookStop)));
+      if (m.look?.state === 'asking' && !(talk!.always && m.look.by === 'bot') && !sending) rows.push(lookFor(m));
       if (m.from !== 'bot') return;
       const more = extras(m, i === lastBot);
       if (more.length) rows.push(h('div', { class: `after${isNew}` }, ...more));

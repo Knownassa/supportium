@@ -19,7 +19,7 @@ The goal is a support bot that is simple to start and strong enough to keep: one
 - Knowledge base with articles, your whole website and text files, searched before every answer
 - Pages from your website are read again once a week, until you change the words yourself
 - Nine built in skills, and your own, for every bot or the ones you pick, with walkthroughs, forms and calls to an address of yours
-- The second cursor with comments, a frame around the page while a bot guides, a picture of the page for models that can see, and pointing at something on the page to ask about it
+- The second cursor with comments, a frame around the page while a bot guides, a picture of the page for models that can see, once the visitor agrees, with every answer on record, and pointing at something on the page to ask about it
 - Drafts for the knowledge base from solved questions, from unanswered questions and from your own replies
 - A dashboard laid out like a chat app, dark or light, where you ask a bot or teach it in its own chat
 - A notice in Slack, Discord or a webhook when a visitor waits

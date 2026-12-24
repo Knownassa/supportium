@@ -28,7 +28,7 @@ One small Node.js app, one database file, one line on your website. It works wit
 
 **A help center from the same articles.** Write in an editor with headings, steps, pictures and tip boxes. Choose who can read each article: everyone, or only your bots.
 
-**Files, screenshots and voice.** Visitors add or paste a picture, take a screenshot of the part they mean, or record a message. Every file is checked before anyone can open it, and a virus scanner or an API of your own can look too. Keep them on your server, or in your own S3 storage. [What is checked](SECURITY.md#files-that-people-send), [your own check and storage](docs/files.md).
+**Files, screenshots and voice.** Visitors add or paste a picture, take a screenshot of the part they mean, or record a message. Before a bot or a person sees a visitor's screen, the visitor sees the picture and says yes or no, and the answer is on record. Every file is checked before anyone can open it, and a virus scanner or an API of your own can look too. Keep them on your server, or in your own S3 storage. [What is checked](SECURITY.md#files-that-people-send), [your own check and storage](docs/files.md).
 
 **Your brand.** Your colour is the main colour of every chat. It also shows on the help center, with your logo, and your icon on the browser tab.
 

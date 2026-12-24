@@ -15,8 +15,8 @@
 ### The dashboard
 
 - **Tickets** have a list of their own beside Bots and Visitors: who waits, who has them, what they need and how much time is left
-- **A page about you,** behind your picture at the top: your picture, name and position, what visitors see when you join, the tickets you have now, the look, and how you log in
-- **A new bar at the bottom,** which floats and marks the open page
+- **A page about you,** behind your picture at the bottom: your picture, name and position, what visitors see when you join, the tickets you have now, the look, and how you log in
+- **Your picture at the bottom of the list,** with a menu to change to another person on this device, or to log out. Only names and emails are kept for that, never a password
 
 ### The message field
 
@@ -27,16 +27,25 @@
 - **Notes for your team** beside a chat, which the visitor never gets and no model reads. Name someone with `@`, and they are told
 - Emoji, bold with a key, links by pasting over words, and Ctrl and Enter to send and solve. What is half written waits in its chat
 
+### Visitors decide who sees their screen
+
+- **A bot asks first.** Before it looks at the page a visitor is on, it says why. The visitor sees the exact picture, and presses **Share** or **No thanks**. After a no, bots don't ask again in that chat
+- **You can ask too:** type `/screen` in a visitor's chat
+- **Every answer is on the record,** in the chat and in Settings, Files and safety: who was asked, by whom, when, and what they said. You can save all of it as a table. Screenshots that visitors take themselves are on it as well
+- A shared picture stays with its chat, and is deleted with it. The record then keeps only the answer and the time
+
 ### When you update
 
-- Nothing to do. A chat changes colour if you had set a brand colour that is not your main bot's
+- Before, with **Look at the visitor's screen** switched on, a picture of the page went along with each question. Now nothing goes out until the visitor says yes
+- A chat changes colour if you had set a brand colour that is not your main bot's
 - Your login and the look moved from Settings to the page about you
 
 ### For developers
 
 - Under `/api/owner/`: `guard`, `bucket` and `bucket/move`. `GET /api/door/main` has `color`
 - Also `replies`, and `find`, `draft`, `reword`, `note` and `unnote` under `conversations/:id/`. Notes are `jots` on a conversation, apart from its messages
-- New: `src/core/assist.ts`, `src/core/keep.ts`, `src/server/guard.ts` and `src/server/bucket.ts`. No new packages
+- `POST /api/chat/:id/look` is the visitor's answer about their screen, `see` under `conversations/:id/` asks them, and `consents` lists what was answered
+- New: `src/core/assist.ts`, `src/core/consent.ts`, `src/core/keep.ts`, `src/server/guard.ts` and `src/server/bucket.ts`. No new packages
 
 ## 1.6.0, 24 December 2026
 

@@ -11,6 +11,9 @@ export interface Me {
   byEmail: boolean;
   /** A mail service is connected, so a new password can be asked for. */
   forgot?: boolean;
+  /** Whoever is logged in. */
+  name?: string;
+  email?: string;
 }
 /** A teammate opens the link the owner sent them, and picks a password. */
 export const Join = ({ code, send, done }: { code: string; send: (what: 'invite' | 'join', body: Record<string, string>) => Promise<any>; done: () => void }) => {
@@ -39,6 +42,8 @@ export const Join = ({ code, send, done }: { code: string; send: (what: 'invite'
 
 interface GateProps {
   me: Me;
+  /** Who is about to log in, when they were picked from the list. */
+  email?: string;
   /** From the address that the terminal prints. */
   code?: string;
   send: (what: 'setup' | 'login' | 'forgot', body: Record<string, string>) => Promise<unknown>;
@@ -48,9 +53,9 @@ interface GateProps {
 }
 
 /** Sign-up for the first person here, and login after that. */
-export const Gate = ({ me, code = '', send, done, sample }: GateProps) => {
+export const Gate = ({ me, email = '', code = '', send, done, sample }: GateProps) => {
   const first = !me.ready;
-  const [f, setF] = useState({ name: '', email: '', password: '', code, ...sample });
+  const [f, setF] = useState({ name: '', email, password: '', code, ...sample });
   const [show, setShow] = useState(false);
   const [bad, setBad] = useState('');
   const [busy, setBusy] = useState(false);
@@ -78,9 +83,9 @@ export const Gate = ({ me, code = '', send, done, sample }: GateProps) => {
       <form onSubmit={submit}>
         <div><h1>{title}</h1><p>{about}</p></div>
         {first && !me.kept && <label>Your name<input id="name" value={f.name} onChange={put('name')} autoComplete="name" maxLength={80} required readOnly={read} autoFocus={!read} /></label>}
-        {(first || me.byEmail) && <label>Email<input id="email" type="email" value={f.email} onChange={put('email')} autoComplete="username" maxLength={200} required readOnly={read} autoFocus={!read && (!first || me.kept)} /></label>}
+        {(first || me.byEmail) && <label>Email<input id="email" type="email" value={f.email} onChange={put('email')} autoComplete="username" maxLength={200} required readOnly={read} autoFocus={!read && !email && (!first || me.kept)} /></label>}
         <label>{me.kept ? 'New password' : 'Password'}
-          <span className="secret"><input id="password" aria-label={me.kept ? 'New password' : 'Password'} type={show ? 'text' : 'password'} value={f.password} onChange={put('password')} autoComplete={first ? 'new-password' : 'current-password'} required minLength={first ? 10 : undefined} readOnly={read} autoFocus={!read && !first && !me.byEmail} />
+          <span className="secret"><input id="password" aria-label={me.kept ? 'New password' : 'Password'} type={show ? 'text' : 'password'} value={f.password} onChange={put('password')} autoComplete={first ? 'new-password' : 'current-password'} required minLength={first ? 10 : undefined} readOnly={read} autoFocus={!read && !first && (!me.byEmail || !!email)} />
             <button type="button" aria-pressed={show} onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button></span>
           {first && <small>At least 10 characters.</small>}</label>
         {first && !code && !read && <label>Setup code<input id="code" value={f.code} onChange={put('code')} autoComplete="off" required /><small>Printed where you started Supportium. It proves that this one is yours.</small></label>}

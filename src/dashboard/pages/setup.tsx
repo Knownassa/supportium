@@ -129,11 +129,11 @@ const Expiry = ({ days, set }: { days: number; set: (n: number) => void }) => {
 /** Lets bots look at the page, and shows the owner exactly what they would see. */
 const EyesPart = ({ on, set }: { on: boolean; set: (v: boolean) => void }) => {
   const [seen, setSeen] = useState('');
-  const look = () => setSeen(readPage(document.body, true).picture ?? 'none');
+  const look = () => setSeen(readPage(document.body, 'marked').picture ?? 'none');
   return (
     <section className="form">
       <h2>What the bot sees</h2>
-      <Switch label="Look at the visitor’s screen" hint="With an AI model that takes pictures, the bot sees the page as a picture when it needs to, so it points at the right thing. What people type is left out, and so is anything you mark as private." on={on} set={set} />
+      <Switch label="Ask to see the visitor’s screen" hint="With an AI model that takes pictures, a bot can ask to see the page when it needs to. The visitor sees the picture first and says yes or no, and each answer is kept in Files and safety. What people type is left out, and so is anything you mark as private." on={on} set={set} />
       <div><Button icon="eye" onClick={look}>{seen ? 'Draw it again' : 'Show me an example'}</Button></div>
       {seen === 'none' ? <p className="hint">This browser could not draw the picture.</p> : seen && <figure className="seenpage"><img src={seen} alt="This page, the way a bot sees it" /><figcaption>This page, the way a bot sees it. The pink labels are how it says where to point.</figcaption></figure>}
     </section>

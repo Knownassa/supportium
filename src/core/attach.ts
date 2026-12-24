@@ -70,7 +70,7 @@ export const createAttach = ({ host, now, settings }: { host: Host; now: () => s
   };
 
   /** Checks a file and keeps it. Nobody can open it before this is through. */
-  const take = async (c: Conversation, by: ChatFile['by'], name: string, data: Uint8Array, secs = 0): Promise<Attached> => {
+  const take = async (c: Conversation, by: ChatFile['by'], name: string, data: Uint8Array, secs = 0, asked = false): Promise<Attached> => {
     if (!host.files) throw new Refuse(400, 'Files cannot be sent here.');
     if (data.length > MAX_FILE) throw new Refuse(413, 'This file is too large. The most is 10 MB.');
     const mine = of(c.id);
@@ -81,7 +81,7 @@ export const createAttach = ({ host, now, settings }: { host: Host; now: () => s
     try {
       const f = await checkFile(data, name);
       const s = settings();
-      if (!may(takes(s, scans(host, s)), f.kind)) throw new Refuse(422, NOT_ON[f.kind]);
+      if (!asked && !may(takes(s, scans(host, s)), f.kind)) throw new Refuse(422, NOT_ON[f.kind]);
       if (host.scanner) {
         // The scanner sees the file as it came. When it cannot look, nothing goes through.
         const said = await host.scanner.scan(data).catch((e) => {
@@ -124,6 +124,14 @@ export const createAttach = ({ host, now, settings }: { host: Host; now: () => s
       store.put('files', { ...f, sent: true });
       return bare(f);
     });
+
+  /** A picture that the visitor was asked for, and said yes to. */
+  const shared = async (c: Conversation, name: string, data: Uint8Array) => attach(c, [(await take(c, 'visitor', name, data, 0, true)).id], 'visitor')[0];
+
+  const unshare = (c: Conversation, id: string) => {
+    const f = store.get('files', id);
+    if (f?.conversationId === c.id) forget(f);
+  };
 
   const open = async (c: Conversation, id: string) => {
     const f = store.get('files', id);
@@ -224,7 +232,7 @@ export const createAttach = ({ host, now, settings }: { host: Host; now: () => s
     store.put('settings', { ...settings(), bucket: next });
     return next;
   };
-  return { take, attach, open, drop, gone, tidy, about, guard, bucket };
+  return { take, attach, shared, unshare, open, drop, gone, tidy, about, guard, bucket };
 };
 
 export const sizeOf = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
@@ -239,3 +247,4 @@ export const saidIn = (m: Pick<Message, 'text' | 'files'>) => [m.text, ...(m.fil
 
 /** One line for a message, also when it is only a file. */
 export const gist = (m: Pick<Message, 'text' | 'files'>) => saidIn(m) || (m.files ?? []).map((f) => f.name).join(', ');
+export type Attach = ReturnType<typeof createAttach>;

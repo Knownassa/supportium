@@ -93,10 +93,11 @@ export const Waiting = ({ c }: { c: Row }) => {
 export const Bubble = ({ m, bots, mine, people = [], me = '' }: { m: Message; bots: Bot[]; mine?: boolean; people?: Person[]; /** Whoever is reading, so that their own words need no name. */ me?: string }) => {
   const who = people.find((p) => p.id === m.personId);
   const bot = bots.find((b) => b.id === m.botId);
+  const asked = m.look && <p className="sharedby"><Icon name="screen" size={16} />{{ asking: 'Asked to see their screen, waiting for a yes or no', yes: 'Asked to see their screen, and they agreed', no: 'Asked to see their screen, and they said no' }[m.look.state]}</p>;
   const inside = <>{m.pin && <span className="pin"><Icon name="point" size={14} />{m.pin.label}</span>}{m.text && <Rich text={m.text} />}<FileList files={m.files} /></>;
   if (m.from === 'note') return <p className={`note ${who ? 'came' : ''}`}>{who && <Avatar p={who} size={24} />}{m.text}</p>;
-  if (m.from === 'bot') return <Said bot={bot} after={m.ticket ? <p className="hint">{m.ticket === 'asking' ? 'Asked them to fill in a ticket' : 'They filled in a ticket'}</p> : basisLine(m) && <p className="hint">{basisLine(m)}</p>}>{inside}</Said>;
-  return mine || m.from === 'person' ? <Yours by={who && who.id !== me ? who : undefined}>{inside}{m.mailed && <span className="bymail"><Icon name="send" size={13} />Sent by email too</span>}</Yours> : <div className="said visitor"><div className="bubble">{inside}</div></div>;
+  if (m.from === 'bot') return <Said bot={bot} after={asked ? asked : m.ticket ? <p className="hint">{m.ticket === 'asking' ? 'Asked them to fill in a ticket' : 'They filled in a ticket'}</p> : basisLine(m) && <p className="hint">{basisLine(m)}</p>}>{inside}</Said>;
+  return mine || m.from === 'person' ? <Yours by={who && who.id !== me ? who : undefined}>{inside}{m.mailed && <span className="bymail"><Icon name="send" size={13} />Sent by email too</span>}{asked}</Yours> : <div className="said visitor"><div className="bubble">{inside}</div>{m.shared && <p className="sharedby"><Icon name="shield" size={16} />They saw this picture first, and agreed to share it</p>}</div>;
 };
 
 /** A note between people on the team, in the place where it was written. */

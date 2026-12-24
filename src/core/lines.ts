@@ -41,6 +41,11 @@ const en = {
   moved: (team: string) => `${team} will take it from here`,
   gotFile: 'Thank you, I have it. I cannot look at files myself, so tell me in a few words what it is about, or a person can take a look.',
   cannotHear: 'Thank you. I cannot listen to voice messages, so write it in a few words, or a person can listen to it.',
+  mayLook: 'May I see your screen? Then I can point at the right place.',
+  mayPersonLook: 'Could you share a picture of what is on your screen? You see it before I do.',
+  shared: 'You shared a picture of your screen',
+  noShare: 'You kept your screen to yourself',
+  askAgain: 'You are asked each time from now on',
   thing: (label: string) => `You are pointing at “${label}”. I have no more on it yet, so I have noted it for the team. Would you like a person to help?`,
 };
 const bn: typeof en = {
@@ -81,6 +86,11 @@ const bn: typeof en = {
   moved: (team) => `এখন থেকে ${team} দেখবে`,
   gotFile: 'ধন্যবাদ, ফাইলটা পেয়েছি। আমি নিজে ফাইল দেখতে পারি না। এটা কী নিয়ে, অল্প কথায় লিখুন, নইলে একজন মানুষ দেখে দিতে পারেন।',
   cannotHear: 'ধন্যবাদ। আমি ভয়েস মেসেজ শুনতে পারি না। অল্প কথায় লিখুন, নইলে একজন মানুষ শুনে নিতে পারেন।',
+  mayLook: 'আপনার স্ক্রিনটা একবার দেখতে পারি? তাহলে ঠিক জায়গাটা দেখিয়ে দিতে পারব।',
+  mayPersonLook: 'আপনার স্ক্রিনে কী দেখা যাচ্ছে, তার একটা ছবি শেয়ার করবেন? আমি দেখার আগে আপনি নিজে দেখে নেবেন।',
+  shared: 'আপনি স্ক্রিনের একটা ছবি শেয়ার করেছেন',
+  noShare: 'আপনি স্ক্রিন শেয়ার করেননি',
+  askAgain: 'এখন থেকে প্রতিবার আপনাকে জিজ্ঞেস করা হবে',
   thing: (label) => `আপনি “${label}” দেখাচ্ছেন। এটা নিয়ে আমার কাছে এখনও আর কিছু নেই, তাই দলের জন্য লিখে রাখলাম। একজন মানুষের সাথে কথা বলতে চান?`,
 };
 

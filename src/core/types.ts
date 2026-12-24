@@ -266,6 +266,10 @@ export interface Message {
   helped?: boolean;
   suggestionId?: Id;
   files?: Attached[];
+  /** Asks the visitor to share a picture of their screen. */
+  look?: { state: 'asking' | 'yes' | 'no'; by: 'bot' | 'person' };
+  /** The visitor agreed to share what is in it. */
+  shared?: boolean;
   /** The visitor had left, so this went to their email. */
   mailed?: boolean;
 }
@@ -278,6 +282,22 @@ export interface Jot {
   at: string;
   /** People who are named in it. */
   for?: Id[];
+}
+
+/** What a visitor said when they were asked to share something. */
+export interface Consent {
+  id: Id;
+  at: string;
+  /** Empty once the chat is deleted. */
+  conversationId: Id;
+  visitor: string;
+  /** A picture of the page that was asked for, or a screenshot they took themselves. */
+  what: 'screen' | 'screenshot';
+  answer: 'yes' | 'no' | 'always' | 'stopped';
+  /** The bot or person who asked. Empty when nobody did. */
+  by: string;
+  page: string;
+  fileId?: Id;
 }
 
 /** Words that someone on the team sends again and again. */
@@ -304,6 +324,8 @@ export interface Conversation {
   status: 'bot' | 'waiting' | 'person' | 'solved';
   page: string;
   messages: Message[];
+  /** What the visitor said about their screen: share it whenever a bot asks, or not at all. */
+  look?: 'always' | 'no';
   /** Notes of the team. Visitors never get them. */
   jots?: Jot[];
   /** Made when the visitor asks for a person. It stays the same when they ask again. */
@@ -598,5 +620,6 @@ export interface Tables {
   files: ChatFile;
   stopped: Stopped;
   replies: Saved;
+  consents: Consent;
 }
 export type Table = keyof Tables;
