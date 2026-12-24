@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Brief } from '../../core/brief.ts';
+import { allTokens } from '../../core/analytics.ts';
 import type { Conversation } from '../../core/types.ts';
 import { ago, useDesk } from '../client.ts';
 import { Bubble, Room, Said } from '../feed.tsx';
@@ -57,7 +58,7 @@ export const Inbox = () => {
     <Room picture={<span className="turning" key={joined ? chat.personId : 'bot'}>{joined && who ? <Avatar p={who} size={36} /> : <Face color={bot?.color ?? '#c6de41'} size={36} />}</span>} title={chat.visitor} tag={<span className={`state ${chat.status}`}>{status}</span>}
       tools={chat.status !== 'solved' && <>{!(joined && mine) && <span className="wide">{join}</span>}<Button className="wide" look={joined && mine ? 'main' : 'plain'} icon="check" onClick={() => change('solve', 'Marked as solved')}>Mark as solved</Button></>}
       side={<div className="form">
-        <dl>{t && <><dt>Ticket</dt><dd>#{t.number}</dd></>}{t?.email && <><dt>Email</dt><dd><a href={`mailto:${t.email}?subject=${encodeURIComponent(`Ticket #${t.number}: ${t.about.slice(0, 80)}`)}`}>{t.email}</a></dd></>}<dt>Answered by</dt><dd>{who && chat.status !== 'bot' && chat.status !== 'waiting' ? (mine ? 'You' : who.name) : bot?.name}</dd>{team && <><dt>Team</dt><dd>{team.name}</dd></>}<dt>Page</dt><dd>{chat.page || 'Unknown'}</dd><dt>Started</dt><dd>{new Date(chat.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</dd></dl>
+        <dl>{t && <><dt>Ticket</dt><dd>#{t.number}</dd></>}{t?.email && <><dt>Email</dt><dd><a href={`mailto:${t.email}?subject=${encodeURIComponent(`Ticket #${t.number}: ${t.about.slice(0, 80)}`)}`}>{t.email}</a></dd></>}<dt>Answered by</dt><dd>{who && chat.status !== 'bot' && chat.status !== 'waiting' ? (mine ? 'You' : who.name) : bot?.name}</dd>{team && <><dt>Team</dt><dd>{team.name}</dd></>}<dt>Page</dt><dd>{chat.page || 'Unknown'}</dd><dt>Started</dt><dd>{new Date(chat.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</dd>{!agent && chat.used && <><dt>AI tokens</dt><dd>{allTokens(chat.used).toLocaleString('en')}</dd></>}</dl>
         {chat.status !== 'solved' && !(joined && mine) && join}
         {chat.status !== 'solved' && <Button icon="check" onClick={() => change('solve', 'Marked as solved')}>Mark as solved</Button>}
         {!!s.teams.length && chat.status !== 'solved' && t && <Field label="Move to another team" hint="They are told at once. Whoever answered steps back.">{(x) => <select id={x} value={team?.id ?? ''} onChange={(e) => change('team', `${s.teams.find((g) => g.id === e.target.value)?.name} has it now`, { teamId: e.target.value })}>{!team && <option value="">Everyone</option>}{s.teams.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>}</Field>}

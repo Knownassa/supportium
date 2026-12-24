@@ -16,7 +16,7 @@
 ### Analytics
 
 - Chats, what bots solved alone, whether it helped, tokens and cost, for 7, 30 or 90 days, for each bot and model
-- **Token calculator:** starts from your own numbers, compares up to four models, and says what your daily limit can cost at most
+- **Token usage:** what was read new, read from cache and written, for each day. It shows what the tokens were for, what a reply and a chat take, how much of your daily limit is gone, and which chats used the most. Each chat shows its own tokens too
 - Set a price for a model yourself, or look prices up in OpenRouter's public list
 
 ### Articles worth reading, and a help center

@@ -2,7 +2,7 @@
 // about HTTP servers or databases, so the same code runs in Node and in a browser tab.
 
 import { groupBots, runAgent, team, type Outcome, type TurnInput } from './agent.ts';
-import { addReply, addTokens, analyse, keepCount, priceFor, type Call as Counted, type Listed } from './analytics.ts';
+import { addReply, addToChat, addTokens, analyse, keepCount, priceFor, type Call as Counted, type Listed } from './analytics.ts';
 import { briefOf } from './brief.ts';
 import { list, markOf, obj, Refuse, text } from './check.ts';
 import { runBuiltin } from './builtin.ts';
@@ -323,7 +323,7 @@ export const createApp = (host: Host) => {
           run: async (request) => {
             try {
               const at: Counted = { on: x?.on.name ?? 'Server', model: x?.pick.model || 'default', botId: bot.id, who: c.own ? 'owner' : 'visitors', plan: own };
-              const said = await model.run({ ...request, used: (t) => addTokens(store, now().slice(0, 10), at, t) });
+              const said = await model.run({ ...request, used: (t) => { addTokens(store, now().slice(0, 10), at, t); addToChat(store, c.id, t); } });
               if (!own) paid = true;
               wrote = at;
               if (x) trouble.delete(x.on.id);
@@ -783,7 +783,7 @@ export const createApp = (host: Host) => {
     const used = new Set([...store.list('usage').filter((u) => !u.plan).map((u) => u.model), ...[models.main, models.backup, models.desk, ...store.list('bots').map((b) => b.model)].flatMap((p) => (p?.model ? [p.model] : []))]);
     const more = Object.fromEntries([...used].flatMap((m) => { const p = priceFor(found, m); return p ? [[m, p]] : []; }));
     keep(more);
-    return { found: Object.keys(more).length, missing: [...used].filter((m) => !more[m]), list: found };
+    return { found: Object.keys(more).length, missing: [...used].filter((m) => !more[m]) };
   };
 
   const row = (c: Conversation) => {

@@ -28,7 +28,7 @@ One small Node.js app, one database file, one line on your website. It works wit
 
 **A help center from the same articles.** Write in an editor with headings, steps, pictures and tip boxes. Choose who can read each article: everyone, or only your bots.
 
-**Numbers that count the cost.** Analytics shows what bots solved alone, and the tokens and cost of every day, bot and model. A calculator compares models before you switch.
+**Every token, counted.** Analytics shows what bots solved alone, and the tokens and cost of every day, bot and model. It also lists the chats that used the most.
 
 **Mail through your own service.** Invites, new tickets, forgotten passwords, and your reply to a visitor who already left.
 

@@ -20,6 +20,14 @@ const bump = (store: Store, day: string, c: Call, by: Partial<Usage>) => {
   store.put('usage', { ...old, ...Object.fromEntries(Object.entries(by).map(([k, v]) => [k, (old[k as 'calls'] ?? 0) + Number(v)])) });
 };
 export const addTokens = (store: Store, day: string, c: Call, t: Tokens) => bump(store, day, c, { calls: 1, ...Object.fromEntries(KEYS.map((k) => [k, whole(t[k])])) });
+/** The same tokens, on the chat they were for. */
+export const addToChat = (store: Store, id: string, t: Tokens) => {
+  const c = store.get('conversations', id);
+  if (!c || c.own) return;
+  const old = c.used ?? NO_TOKENS;
+  store.put('conversations', { ...c, used: { in: old.in + whole(t.in), out: old.out + whole(t.out), read: old.read + whole(t.read), write: old.write + whole(t.write) } });
+};
+export const allTokens = (t: Tokens) => t.in + t.out + t.read + t.write;
 export const addReply = (store: Store, day: string, c: Call) => bump(store, day, c, { replies: 1 });
 
 /** In dollars. Tokens from the cache cost the same as others until the owner says otherwise. */
@@ -77,6 +85,10 @@ export interface Analytics {
   models: ({ on: string; model: string; plan: boolean; calls: number; price: Price | null } & Totals)[];
   /** Tokens of an average reply to a visitor, or null while there is none. */
   reply: Tokens | null;
+  /** Tokens by what they were for: visitors, the owner's own chats, help with writing. */
+  who: Record<Who, number>;
+  /** The chats begun in this time that took the most tokens. */
+  top: { id: string; visitor: string; botId: string; asked: string; at: string; tokens: number }[];
 }
 
 const zero = (): Totals => ({ chats: 0, person: 0, yes: 0, no: 0, replies: 0, cost: 0, ...NO_TOKENS });
@@ -95,6 +107,7 @@ export const analyse = (store: Store, s: Settings, length: number, now: string):
   const total = zero();
   const before = zero();
   const mine = zero();
+  const who: Analytics['who'] = { visitors: 0, owner: 0, writing: 0 };
   const bot = (id: string) => bots.get(id) ?? bots.set(id, zero()).get(id)!;
 
   for (const n of [...store.list('counts'), ...store.list('conversations').filter(counts).map(countOf)]) {
@@ -113,6 +126,7 @@ export const analyse = (store: Store, s: Settings, length: number, now: string):
     };
     if (u.day < since) { add(before); continue; }
     add(total);
+    who[u.who] += allTokens(u);
     const d = days.get(u.day);
     if (d) add(d);
     if (u.botId) add(bot(u.botId));
@@ -122,9 +136,12 @@ export const analyse = (store: Store, s: Settings, length: number, now: string):
     m.calls += u.calls;
     add(m);
   }
+  const top = store.list('conversations').filter((c) => counts(c) && c.used && c.createdAt.slice(0, 10) >= since)
+    .map((c) => ({ id: c.id, visitor: c.visitor, botId: c.botId, asked: (c.messages.find((m) => m.from === 'visitor')?.text ?? '').slice(0, 90), at: c.updatedAt, tokens: allTokens(c.used!) }))
+    .sort((a, b) => b.tokens - a.tokens).slice(0, 5);
   const each = (n: number) => Math.round(n / mine.replies);
   return {
-    since, total, before, by,
+    since, total, before, by, who, top,
     days: [...days].map(([day, t]) => ({ day, ...t })),
     bots: [...bots].map(([id, t]) => ({ id, ...t })).sort((a, b) => b.chats - a.chats),
     models: [...models.values()].sort((a, b) => b.in + b.read - a.in - a.read),
@@ -140,12 +157,4 @@ const bare = (id: string) => id.toLowerCase().replace(/^.*\//, '').replace(/:.*$
 export const priceFor = (list: Listed[], model: string): Price | null => {
   const hit = list.find((x) => x.id === model) ?? list.find((x) => !x.id.includes(':') && bare(x.id) === bare(model));
   return hit ? { in: hit.in, out: hit.out, ...(hit.read !== undefined && { read: hit.read }), ...(hit.write !== undefined && { write: hit.write }) } : null;
-};
-
-/** About how many tokens a text is. Every provider cuts text in its own way, so this is a guess. */
-export const guessTokens = (text: string) => {
-  let n = 0;
-  for (const [run] of text.matchAll(/[\u0000-\u024f]+|[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+|[^\u0000-\u024f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+/g))
-    n += /^[\u0000-\u024f]/.test(run) ? run.length / 4 : /^[\u3040-\ud7af]/.test(run) && /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(run) ? run.length : run.length / 2;
-  return Math.ceil(n);
 };

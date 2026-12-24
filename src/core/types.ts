@@ -269,6 +269,8 @@ export interface Conversation {
   brief?: string;
   /** The owner's own chat with a bot. Kept out of visitors, reports and drafts. */
   own?: boolean;
+  /** Tokens that answering in this chat took, of every model together. */
+  used?: { in: number; out: number; read: number; write: number };
   createdAt: string;
   updatedAt: string;
 }

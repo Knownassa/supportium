@@ -65,4 +65,4 @@ Start Ollama or LM Studio with a model that supports tools, then press its name 
 
 **Analytics** shows the tokens and the cost of every day, bot and model. For the cost it needs a price: type what your provider charges for a million tokens, or press **Look up prices**, which reads OpenRouter's public list. Your provider may charge something else.
 
-The **token calculator** on the same page starts from what your own bots use for a reply and compares up to four models. It also says what your daily limit can cost at most in a month.
+**Token usage** on the same page splits every day into tokens read new, read from cache and written. It shows what they were for, what a reply and a chat take, and which chats used the most.

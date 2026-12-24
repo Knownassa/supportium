@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import { guessTokens, priceFor, type Analytics } from '../src/core/analytics.ts';
+import { priceFor, type Analytics } from '../src/core/analytics.ts';
 import { createApp, type Host } from '../src/core/api.ts';
 import type { Model } from '../src/core/model.ts';
 import { seed } from '../src/core/seed.ts';
@@ -66,6 +66,7 @@ test('tokens are counted for each bot and model, and cost what the owner’s pri
   assert.deepEqual([a.total.in, a.total.out, a.total.read, a.total.cost], [2000, 400, 6000, 0]);
   assert.equal(a.models[0].price, null);
   assert.deepEqual(a.reply, { in: 1000, out: 200, read: 3000, write: 0 });
+  assert.deepEqual(a.who, { visitors: 8400, owner: 0, writing: 0 });
   assert.equal((await owner('PUT', 'prices', { model: 'maker/good-1.5', price: { in: -1, out: 1 } })).status, 400);
   await owner('PUT', 'prices', { model: 'maker/good-1.5', price: { in: '2', out: '10', read: '0.2' } });
   a = await owner('GET', 'analytics/7');
@@ -97,6 +98,26 @@ test('the owner’s own chats cost tokens, but are not visitors', async () => {
   const a: Analytics = await owner('GET', 'analytics/30');
   assert.deepEqual([a.total.chats, a.reply], [0, null]);
   assert.ok(a.total.in > 0);
+  assert.equal(a.who.visitors, 0);
+  assert.ok(a.who.owner > 0);
+  assert.deepEqual(a.top, []);
+});
+
+test('each chat knows its own tokens, and only the owner sees them', async () => {
+  const { app, owner, visit, later } = setup();
+  await connect(owner);
+  const short = await visit('How long does delivery take?');
+  const { conversation: c, token } = (await app.handle({ method: 'POST', path: '/api/chat', body: { door: 'bot_nila' }, owner: false })).body as any;
+  const ask = async (text: string) => (await app.handle({ method: 'POST', path: `/api/chat/${c.id}/message`, body: { text }, owner: false, token })).body as any;
+  await ask('How long is delivery?');
+  const said = await ask('And abroad?');
+  const a: Analytics = await owner('GET', 'analytics/7');
+  assert.deepEqual(a.top.map((x) => [x.id, x.tokens]), [[c.id, 8400], [short, 4200]]);
+  assert.equal(a.top[0].asked, 'How long is delivery?');
+  assert.deepEqual((await owner('GET', `conversations/${c.id}`)).used, { in: 2000, out: 400, read: 6000, write: 0 });
+  assert.equal(said.used, undefined);
+  later(10);
+  assert.deepEqual((await owner('GET', 'analytics/7')).top, []);
 });
 
 test('prices come from a public list, and are found under another spelling', async () => {
@@ -131,11 +152,4 @@ test('both kinds of provider say what a reply took', async () => {
   assert.deepEqual(used.slice(0, 2), [{ in: 20, out: 8, read: 100, write: 0 }, { in: 20, out: 9, read: 90, write: 5 }]);
   // A visitor is waiting, so a model that can think less is asked to. An older one would refuse the request.
   assert.deepEqual(b.got.map((x) => x.output_config?.effort), ['low', undefined]);
-});
-
-test('a guess at the tokens of a text goes by its script', () => {
-  assert.equal(guessTokens(''), 0);
-  assert.equal(guessTokens('a'.repeat(400)), 100);
-  assert.ok(guessTokens('ডেলিভারি কত দিনে হয়?') > 8);
-  assert.equal(guessTokens('配送需要几天'), 6);
 });

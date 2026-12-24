@@ -10,7 +10,7 @@ The goal is a support bot that is simple to start and strong enough to keep: one
 - Answers from Slack: each ticket is a thread, and a reply there reaches the visitor. Teams can have their own channel
 - Mail through your own service: invites, new tickets, forgotten passwords, and replies to visitors who left
 - An editor for articles, and a public help center made from them
-- Analytics for chats, tokens and cost, with a calculator that compares models
+- Analytics for chats, token usage and cost, down to the single chat
 - Single bots and groups that pass questions on, or work out an answer together
 - Knowledge base with articles, your whole website and text files, searched before every answer
 - Pages from your website are read again once a week, until you change the words yourself
