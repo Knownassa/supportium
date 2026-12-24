@@ -44,6 +44,12 @@ export const sameSite = (req: IncomingMessage) => {
   return !origin || (URL.canParse(origin) && new URL(origin).host === req.headers.host);
 };
 
+/** Where the dashboard was opened, when that is on this same computer. */
+export const nearby = (req: IncomingMessage) => {
+  const host = req.headers.host ?? '';
+  return /^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/.test(host) && !req.headers['x-forwarded-for'] && !req.headers['x-forwarded-host'] ? `http://${host}` : undefined;
+};
+
 export interface Door {
   workspace: Workspace;
   /** Has the owner's session been checked? Only asked for the owner's side. */
@@ -80,7 +86,7 @@ export const serveApi = async (req: IncomingMessage, res: ServerResponse, path: 
   }
   if (path.startsWith('/api/auth/')) return auth ? auth(path.slice(10), body ?? {}) : send(res, 404, { error: 'Nothing here.' });
   if (!inside && req.method === 'POST' && limited(`chat:${ip(req)}`, 40, 60_000)) return send(res, 429, { error: 'That is a lot of messages. Wait a minute.' });
-  const r = await app.handle({ method: req.method ?? 'GET', path, body, owner: inside && (await owner()), token: String(req.headers['x-supportium-chat'] ?? '') });
+  const r = await app.handle({ method: req.method ?? 'GET', path, body, owner: inside && (await owner()), token: String(req.headers['x-supportium-chat'] ?? ''), home: nearby(req) });
   return send(res, r.status, r.body);
 };
 

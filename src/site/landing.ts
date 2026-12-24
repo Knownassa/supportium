@@ -50,7 +50,8 @@ const run = [
 ];
 
 const questions = [
-  ['Do I need an AI key?', 'No. Without one, Supportium quotes your articles, runs your skills and points at things on the page. With one, it understands any wording and solves new problems. You choose the provider, and your key is encrypted before it is stored.'],
+  ['Do I need an AI key?', 'No. Without one, Supportium quotes your articles, runs your skills and points at things on the page. With one, it understands any wording and solves new problems. You choose the provider and the model, and your key is encrypted before it is stored.'],
+  ['Which AI can I use?', 'Claude, OpenAI, OpenRouter, Gemini, Groq, Mistral, DeepSeek, Grok, Together or any other provider with an OpenAI-style address, and models on your own computer with Ollama or LM Studio. Each bot can have its own model, and a backup steps in when one fails. When you run Supportium yourself, your ChatGPT plan, Codex or Claude Code can answer you in the dashboard. Those plans are for one person, so they never answer your visitors.'],
   ['What does it cost?', `Supportium is free when you run it yourself. You pay for your server, and your AI provider if you connect one. ${HOSTED ? 'The hosted one is paid.' : 'A paid, hosted one opens soon.'} A daily limit in the settings keeps the AI bill in check.`],
   ['What can it see on my page?', 'The page’s title, its headings, and the names of buttons, links and fields. It also knows whether a required field is still empty or marked as wrong, but never what someone typed. You can mark any part of a page as private.'],
   ['Can it do things for my visitor?', 'It never presses anything on the page. A skill can call one address of yours, such as an order lookup, and can ask the visitor to confirm first.'],

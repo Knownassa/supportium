@@ -18,6 +18,11 @@ export interface State {
   own: { key: OwnKey; on: boolean }[];
   report: { chats: number; solved: number; by: Record<Basis | 'person', number> };
   aiToday: number;
+  /** What went wrong last with a connection, by its id. */
+  trouble: Record<string, string>;
+  serverKeys: ('anthropic' | 'openai')[];
+  /** The owner's own subscription can be used here. */
+  plans: boolean;
 }
 export type Call = (method: string, path: string, body?: unknown) => Promise<any>;
 export type PageName = 'home' | 'inbox' | 'knowledge' | 'bots' | 'skills' | 'setup';

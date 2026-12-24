@@ -259,3 +259,23 @@ test('an unknown question is admitted, and every dashboard page opens', async ()
   await until('the new bot page', () => /What it is for/.test(main()));
   assert.deepEqual(errors, []);
 });
+
+test('the owner tries the choice of AI models, and a subscription is only for the owner', async () => {
+  await visit('dashboard');
+  await press(() => desk().querySelector('.rfoot')!, 'Settings');
+  const part = () => [...d.querySelectorAll('.setup section')].find((x) => text(x).startsWith('AI model'))!;
+  await until('the providers', () => part() && button(part(), 'OpenRouter'));
+  await press(part, 'OpenRouter');
+  await press(part, 'Connect');
+  await press(part, 'Example Large');
+  await until('who answers', () => /Your visitors.*example-large/.test(text(part())));
+  await press(part, 'Connect another');
+  await press(part, 'Claude Code');
+  await press(part, 'Use it');
+  await press(part, 'What Claude Code picks itself');
+  const fields = await until('all three', () => [...part().querySelectorAll('.pickfield')].map(text).length === 3 && [...part().querySelectorAll<HTMLElement>('.pickfield')]);
+  assert.match(text(fields[2]), /You, in this dashboard.*Its own choice/);
+  await press(() => fields[0], 'example-large');
+  assert.ok(!button(fields[0].querySelector('.picker .row')!, 'Claude Code'), 'visitors never get a subscription');
+  assert.deepEqual(errors, []);
+});

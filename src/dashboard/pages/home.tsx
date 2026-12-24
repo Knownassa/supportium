@@ -40,7 +40,9 @@ const Report = () => {
   const total = SOURCES.reduce((n, [k]) => n + s.report.by[k], 0);
   const most = Math.max(1, ...SOURCES.map(([k]) => s.report.by[k]));
   const covered = s.report.by.knowledge + s.report.by.skill;
-  const plain = s.settings.provider.kind === 'none';
+  const { connections, main, desk } = s.settings.models;
+  const plain = !main && !desk;
+  const bad = connections.find((c) => s.trouble[c.id]);
   return (
     <div className="form">
       <section>
@@ -55,7 +57,8 @@ const Report = () => {
       <section>
         <h3>AI model</h3>
         <p className="hint">{plain ? 'None yet. Your bots quote articles, run skills and point at the page.' : `${s.aiToday} of ${s.settings.dailyLimit} AI replies used today.`}</p>
-        {plain && <Button onClick={() => go('setup')}>Connect a model</Button>}
+        {bad && <p className="hint warn">{bad.name}: {s.trouble[bad.id]}</p>}
+        {(plain || bad) && <Button onClick={() => go('setup')}>{plain ? 'Connect a model' : 'Look at your models'}</Button>}
       </section>
     </div>
   );

@@ -1,5 +1,23 @@
 # What changed
 
+## 1.1.0, 24 December 2026
+
+### Choose your AI model
+
+- **Many providers at once:** Claude, OpenAI, OpenRouter, Gemini, Groq, Mistral, DeepSeek, Grok, Together, or any OpenAI-style address
+- **A list to pick from:** search a provider's models instead of typing a name. Models that cannot run a bot are left out
+- **Models on your computer:** Ollama and LM Studio, with no key
+- **Your own subscription:** a ChatGPT plan, Codex or Claude Code can answer you in the dashboard. They never answer visitors, because these plans are for one person
+- **A backup:** a second model steps in when the first one fails
+- **A model for each bot:** a strong one for hard questions, a cheaper one for simple work
+- Settings and the home page say what went wrong with a provider
+
+Your provider, model and key from 1.0 stay as they are. How it works is in [docs/models.md](docs/models.md).
+
+### For developers
+
+- `settings.provider` is now `settings.models`, and `PUT /api/owner/settings` no longer takes a provider or a key. Use `/api/owner/connections` and `/api/owner/models`
+
 ## 1.0.0, 24 December 2026
 
 ### Nine skills built in

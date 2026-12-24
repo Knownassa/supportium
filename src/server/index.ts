@@ -10,8 +10,8 @@ const port = Number(env.PORT || 4100);
 const dist = resolve(import.meta.dirname, '../../dist');
 const DAY = 864e5;
 
-const workspace = openWorkspace(resolve(env.DATA_DIR || 'data'), { keys: { anthropic: env.ANTHROPIC_API_KEY, openai: env.OPENAI_API_KEY } });
-const { store } = workspace;
+const workspace = openWorkspace(resolve(env.DATA_DIR || 'data'), { keys: { anthropic: env.ANTHROPIC_API_KEY, openai: env.OPENAI_API_KEY }, plans: true });
+const { store, chatgpt } = workspace;
 
 // Whoever opens a fresh install first would own it, so the first sign-in needs the code printed here.
 const setupCode = randomBytes(6).toString('hex');
@@ -70,10 +70,27 @@ const auth = async (req: IncomingMessage, res: ServerResponse, what: string, bod
   return send(res, 404, { error: 'Nothing here.' });
 };
 
+/** The owner comes back here after signing in to ChatGPT. Their cookie belongs to localhost, so the one-time state in the address is the proof. */
+const back = async (res: ServerResponse, query: URLSearchParams) => {
+  const done = await chatgpt?.finish(query);
+  if (!done) return send(res, 400, { error: 'This sign-in is not known here, or it took too long. Start again in Settings.' });
+  if (done.how === 'ok') workspace.app.connectPlan('chatgpt');
+  res.writeHead(303, { location: `${done.home}/?chatgpt=${done.how}#setup`, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
+  res.end();
+};
+
 export const server = createServer((req, res) => {
   let path = '/';
   try {
-    path = new URL(req.url ?? '/', 'http://x').pathname;
+    const url = new URL(req.url ?? '/', 'http://x');
+    path = url.pathname;
+    if (path === '/auth/callback' && req.method === 'GET') {
+      back(res, url.searchParams).catch((e) => {
+        console.error(e);
+        if (!res.headersSent) send(res, 500, { error: 'Something went wrong here.' });
+      });
+      return;
+    }
     if (path.startsWith('/api/')) {
       serveApi(req, res, path, { workspace, owner: () => signedIn(req), auth: (what, body) => auth(req, res, what, body) }).catch((e) => {
         console.error(e);

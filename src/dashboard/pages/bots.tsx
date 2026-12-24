@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { isPlan } from '../../core/connect.ts';
 import { BOT_COLORS } from '../../core/seed.ts';
 import type { Bot, Group, Message } from '../../core/types.ts';
 import { ago, count, useDesk } from '../client.ts';
 import { Composer } from '../composer.tsx';
 import { Bubble, Draft, Room, Said, Waiting, Yours } from '../feed.tsx';
 import { Button, Choice, Delete, Empty, Face, Faces, Icon, Switch, Text, useDraft } from '../ui.tsx';
+import { ModelField } from './models.tsx';
 
 const NEW_BOT: Bot = { id: 'new', name: '', role: '', instructions: '', color: BOT_COLORS[1], welcome: 'Hi! What can I help you with?', quickReplies: [], beyond: 'careful', guide: true, skillIds: [], createdAt: '', updatedAt: '' };
 const NEW_GROUP: Group = { id: 'new-group', name: '', leadId: '', memberIds: [], createdAt: '', updatedAt: '' };
@@ -141,6 +143,7 @@ const BotEditor = ({ saved }: { saved: Bot }) => {
           <Text label="Quick questions" hint="Up to six, one on each line." value={d.quickReplies.join('\n')} set={(v) => set('quickReplies')(v.split('\n').slice(0, 6))} rows={3} />
           <Choice label="When the knowledge base has no answer" value={d.beyond} set={set('beyond')} options={[['careful', 'Try to solve it, then suggest an article'], ['never', 'Say so and offer a person']]} />
           <Switch label="Show visitors around" hint="Points at things on the page with its own cursor and leaves comments. It never presses anything." on={d.guide} set={set('guide')} />
+          {(s.settings.models.connections.some((c) => !isPlan(c.kind)) || d.model) && <ModelField label="AI model" hint="Give a bot with hard questions a stronger one, or a simple bot a cheaper one." none="The same as the others" value={d.model} set={set('model')} />}
           {!!s.skills.length && <fieldset className="choice"><legend>Skills</legend><p className="hint">{all ? 'It can use all of them, new ones too.' : `It can use ${d.skillIds.length}.`}</p>
             <div className="ticks">{s.skills.map((k) => { const on = all || d.skillIds.includes(k.id); return <button key={k.id} type="button" role="checkbox" aria-checked={on} onClick={() => toggle(k.id)}><i>{on && <Icon name="check" size={16} />}</i>{k.name}</button>; })}</div></fieldset>}
           {!isNew && <Install door={saved.id} />}

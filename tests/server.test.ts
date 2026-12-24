@@ -88,9 +88,9 @@ test('other websites are turned away until the owner allows them, and never reac
 for (const kind of ['openai', 'anthropic'] as const)
   test(`a ${kind} model runs the tool loop, and its key is stored encrypted`, async () => {
     heard.length = 0;
-    const { settings } = (await send('GET', '/api/owner/state')).body;
-    const saved = await send('PUT', '/api/owner/settings', { ...settings, key: `secret-${kind}`, provider: { kind, baseUrl: aiAt, model: 'any' } });
-    assert.equal(saved.body.provider.hasKey, true);
+    const saved = await send('POST', '/api/owner/connections', { kind, baseUrl: aiAt, key: `secret-${kind}` });
+    assert.equal(saved.body.hasKey, true);
+    assert.equal((await send('PUT', '/api/owner/models', { main: { on: saved.body.id, model: 'any' } })).status, 200);
     assert.ok(!JSON.stringify(saved.body).includes('secret-'));
     assert.ok(!readFileSync(join(dir, 'supportium.sqlite')).includes(`secret-${kind}`));
     const chat = (await send('POST', '/api/chat', { door: 'bot_nila' })).body;
@@ -164,5 +164,5 @@ test('an owner who is locked out can reset the password on the server, and keeps
   cookie = ok.headers.get('set-cookie')!.split(';')[0];
   const { bots, settings } = (await send('GET', '/api/owner/state')).body;
   assert.equal(bots.length, 3);
-  assert.equal(settings.provider.kind, 'anthropic', 'the settings are the same as before');
+  assert.deepEqual(settings.models.connections.map((c: any) => c.kind), ['openai', 'anthropic'], 'the settings are the same as before');
 });

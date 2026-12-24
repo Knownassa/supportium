@@ -1,15 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { ModelError, STOP, type Model, type ModelRequest, type Tool } from '../core/model.ts';
+import { callTool, ModelError, STOP, type Model, type ModelInfo, type ModelRequest } from '../core/model.ts';
 
 const TIMEOUT = 60_000;
-
-const call = async (tool: Tool | undefined, input: unknown) => {
-  if (!tool) return 'There is no tool with that name.';
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return 'The input was not an object. Try again.';
-  const missing = tool.schema.required.filter((k) => !(k in input));
-  if (missing.length) return `Missing: ${missing.join(', ')}. Try again.`;
-  return tool.run(input as Record<string, unknown>);
-};
 
 const explain = (status: number | undefined) =>
   status === 401 || status === 403
@@ -51,7 +43,7 @@ export const anthropicModel = (apiKey: string, model: string, baseURL?: string):
         const results: Anthropic.ToolResultBlockParam[] = [];
         for (const b of r.content) {
           if (b.type !== 'tool_use') continue;
-          const result = await call(tools.find((t) => t.name === b.name), b.input);
+          const result = await callTool(tools.find((t) => t.name === b.name), b.input);
           if (result === STOP) return '';
           results.push({ type: 'tool_result', tool_use_id: b.id, content: result });
         }
@@ -65,8 +57,8 @@ export const anthropicModel = (apiKey: string, model: string, baseURL?: string):
 export const anthropicModels = async (apiKey: string, baseURL?: string) => {
   const client = new Anthropic({ apiKey, timeout: 15_000, maxRetries: 0, ...(baseURL && { baseURL }) });
   try {
-    const out: string[] = [];
-    for await (const m of client.models.list({ limit: 100 })) out.push(m.id);
+    const out: ModelInfo[] = [];
+    for await (const m of client.models.list({ limit: 100 })) out.push({ id: m.id, name: m.display_name || m.id });
     return out;
   } catch (e) {
     if (e instanceof Anthropic.APIError) throw new ModelError(explain(e.status));
@@ -111,7 +103,7 @@ export const openaiModel = (apiKey: string, model: string, baseUrl: string): Mod
         } catch {
           input = null;
         }
-        const result = await call(tools.find((t) => t.name === c.function.name), input);
+        const result = await callTool(tools.find((t) => t.name === c.function.name), input);
         if (result === STOP) return '';
         turns.push({ role: 'tool', tool_call_id: c.id, content: result });
       }
@@ -120,11 +112,21 @@ export const openaiModel = (apiKey: string, model: string, baseUrl: string): Mod
   },
 });
 
-export const openaiModels = async (apiKey: string, baseUrl: string) => {
+/** Kinds of model that cannot hold a conversation. */
+const NOT_CHAT = /embed|whisper|tts|audio|transcri|speech|image|dall-e|imagen|veo|sora|moderation|rerank|realtime|guard|ocr|lyria|aqa/i;
+
+interface Listed { id: string; name?: string; display_name?: string; type?: string; supported_parameters?: string[] }
+
+export const openaiModels = async (apiKey: string, baseUrl: string): Promise<ModelInfo[]> => {
   const res = await fetch(`${baseUrl}/models`, {
     signal: AbortSignal.timeout(15_000),
     headers: apiKey ? { authorization: `Bearer ${apiKey}` } : {},
   });
   if (!res.ok) throw new ModelError(explain(res.status));
-  return (((await res.json()) as { data?: { id: string }[] }).data ?? []).map((m) => m.id).sort();
+  const body = (await res.json()) as { data?: Listed[] } | Listed[];
+  return (Array.isArray(body) ? body : (body.data ?? []))
+    // Some providers say which models can use tools. A bot needs one that can.
+    .filter((m) => m?.id && !NOT_CHAT.test(m.id) && (!m.supported_parameters || m.supported_parameters.includes('tools')) && (!m.type || ['chat', 'model', 'language', 'llm'].includes(m.type)))
+    .map((m) => ({ id: m.id, name: m.name || m.display_name || m.id }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 };

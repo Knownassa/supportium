@@ -9,7 +9,13 @@ import type { Transport } from '../widget/chat.ts';
 export const openTab = (fill: (store: Store) => void, model: () => Model | null = () => null, clock: () => Date = () => new Date()) => {
   const store = new MemoryStore();
   fill(store);
-  const app = createApp({ store, model, now: () => clock().toISOString(), log: (m) => console.info(m) });
+  // In the demo, choosing a model works, but nothing is really connected.
+  const example = { found: true, signedIn: true, note: 'Nothing is really signed in here' };
+  const app = createApp({
+    store, model,
+    listModels: async () => ['Large', 'Medium', 'Small'].map((n) => ({ id: `example-${n.toLowerCase()}`, name: `Example ${n}` })),
+    plans: { state: async () => ({ chatgpt: example, codex: example, 'claude-code': example }), signIn: async () => '', signOut: async () => {} },
+    now: () => clock().toISOString(), log: (m) => console.info(m) });
   const call = async (method: string, path: string, body?: unknown, token?: string, owner = false) => {
     const r = await app.handle({ method, path, body, token, owner });
     if (r.status >= 400) throw Object.assign(new Error((r.body as { error: string }).error), { status: r.status });

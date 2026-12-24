@@ -4,32 +4,52 @@
 import { groupBots, runAgent, team, type Outcome, type TurnInput } from './agent.ts';
 import { briefOf } from './brief.ts';
 import { runBuiltin } from './builtin.ts';
+import { candidates, fromOld, isPlan, LOCAL, NO_MODELS, ONLINE, placeName, PLANS, type OldProvider, type Plan } from './connect.ts';
 import { addToKnowledge, closeTaught, confirmLearned, keepAsSkill, learn, needsLearning } from './learning.ts';
 import { lines } from './lines.ts';
-import { ModelError, STOP, type Model } from './model.ts';
+import { ModelError, STOP, type Model, type ModelInfo } from './model.ts';
 import { has, isOwn, OWN } from './own.ts';
 import { parseSkill, printSkill } from './skillfile.ts';
 import { newId, newToken, type Store } from './store.ts';
 import { clip } from './text.ts';
-import { PROBLEMS, type Article, type Basis, type Bot, type Conversation, type Group, type Message, type PageMap, type Pin, type Settings, type Skill, type Suggestion, type WalkStep } from './types.ts';
+import { PROBLEMS, type Article, type Basis, type Bot, type Connection, type Conversation, type Group, type Message, type ModelPick, type PageMap, type Pin, type Settings, type Skill, type Suggestion, type WalkStep } from './types.ts';
 
 export interface Host {
   store: Store;
-  /** The model for these settings, or null when none is connected. */
-  model(settings: Settings): Model | null;
+  /** The model that was picked, on its connection. Called with nothing when the owner has picked none. */
+  model(pick?: ModelPick, on?: Connection): Model | null;
   /** Reads a web page for import. */
   readPage?(url: string): Promise<{ title: string; body: string }>;
   /** Calls the address behind a skill. */
   callAction?(skill: Skill, input: Record<string, string>): Promise<string>;
-  /** Saves the provider key somewhere the API never reads back. */
-  saveKey?(key: string): void;
+  /** Saves a connection's key somewhere the API never reads back. Empty removes it. */
+  saveKey?(connection: string, key: string): void;
+  /** Providers whose key is already set on the server. */
+  serverKeys?: ('anthropic' | 'openai')[];
+  /** The owner's own subscriptions. Only for a Supportium that one person runs for themselves. */
+  plans?: Plans;
   /** Keeps the address for notices somewhere the API never reads back. Empty removes it. */
   saveNotify?(address: string): void;
   /** Sends a notice to that address. */
   notify?(notice: Notice): Promise<void>;
-  listModels?(settings: Settings): Promise<string[]>;
+  listModels?(on: Connection): Promise<ModelInfo[]>;
   now?(): string;
   log?(message: string): void;
+}
+
+/** Whether a subscription can be used here. */
+export interface PlanState {
+  /** The app is on this server. ChatGPT needs none, so it is always here. */
+  found: boolean;
+  signedIn: boolean;
+  /** Which account, or what to do next. */
+  note: string;
+}
+export interface Plans {
+  state(): Promise<Record<Plan, PlanState>>;
+  /** Begins a ChatGPT sign-in and returns the address to open. home is where the dashboard was opened. */
+  signIn(home: string): Promise<string>;
+  signOut(): Promise<void>;
 }
 
 /** Something the owner should hear about while the dashboard is closed. */
@@ -48,10 +68,18 @@ export interface Request {
   owner: boolean;
   /** The visitor's conversation token. */
   token?: string;
+  /** Set when the dashboard is open on the computer that runs Supportium: where it was opened. */
+  home?: string;
 }
 export interface Response {
   status: number;
   body: unknown;
+}
+
+interface Turned {
+  o: Outcome;
+  ai: boolean;
+  plan: boolean;
 }
 
 class Refuse extends Error {
@@ -68,7 +96,7 @@ export const DEFAULT_SETTINGS: Settings = {
   about: '',
   origins: [],
   theme: 'auto',
-  provider: { kind: 'none', baseUrl: '', model: '', hasKey: false },
+  models: NO_MODELS,
   dailyLimit: 300,
   own: {},
   notify: { on: false, link: '' },
@@ -118,9 +146,11 @@ export const createApp = (host: Host) => {
   const { store } = host;
   const now = () => host.now?.() ?? new Date().toISOString();
   const settings = (): Settings => {
-    const saved = store.get('settings', 'settings');
-    return { ...DEFAULT_SETTINGS, ...saved, provider: { ...DEFAULT_SETTINGS.provider, ...saved?.provider } };
+    const { provider, ...saved } = (store.get('settings', 'settings') ?? {}) as Partial<Settings> & { provider?: OldProvider };
+    return { ...DEFAULT_SETTINGS, ...saved, models: saved.models ?? fromOld(provider) };
   };
+  /** What went wrong last time with a connection, until it works again. */
+  const trouble = new Map<string, string>();
 
   // How many AI replies went out today. Counted from storage once, then kept here.
   let spent = { day: '', count: 0 };
@@ -130,7 +160,7 @@ export const createApp = (host: Host) => {
       const count = store
         .list('conversations')
         .filter((c) => c.updatedAt.startsWith(day))
-        .reduce((n, c) => n + c.messages.filter((m) => m.ai && m.at.startsWith(day)).length, 0);
+        .reduce((n, c) => n + c.messages.filter((m) => m.ai && !m.plan && m.at.startsWith(day)).length, 0);
       spent = { day, count };
     }
     return spent;
@@ -216,7 +246,7 @@ export const createApp = (host: Host) => {
     host.notify({ event: 'waiting', visitor: c.visitor, text: lines.filter(Boolean).join('\n'), ...(link && { link }) }).catch((e) => host.log?.(`The notice did not go out: ${(e as Error).message}`));
   };
 
-  const settle = (c: Conversation, o: Outcome, asked: string, ai: boolean) => {
+  const settle = (c: Conversation, { o, ai, plan }: Turned, asked: string) => {
     for (const note of o.notes) say(c, { from: 'note', text: note });
     c.botId = o.botId;
     const sources = o.sourceIds
@@ -234,6 +264,7 @@ export const createApp = (host: Host) => {
       text: o.text,
       basis: o.basis,
       ...(ai && { ai }),
+      ...(plan && { plan }),
       ...(sources.length && { sources }),
       ...(o.guide && { guide: { ...o.guide, state: 'offered' as const } }),
       ...(form && { form: { skillId: form.id, name: form.name, fields: form.form, sent: false } }),
@@ -256,21 +287,43 @@ export const createApp = (host: Host) => {
     if (o.wantsPerson) waits(c);
   };
 
-  const turn = async (c: Conversation, asked: string, page: PageMap | null, pin?: Message['pin']) => {
+  const turn = async (c: Conversation, asked: string, page: PageMap | null, pin?: Message['pin']): Promise<Turned> => {
     const s = settings();
     const input: TurnInput = { store, settings: s, conversation: c, text: asked, page, pin, runAction: act };
-    const model = host.model(s);
-    if (model && today().count < s.dailyLimit) {
+    // The model that answered runs on the owner's own plan, so it is not on the daily limit.
+    let paid = false;
+    const models = (bot: Bot): Model[] => {
+      const able = candidates(s, bot, !!c.own);
+      const all = able.length ? able : [undefined];
+      return all.flatMap((x) => {
+        const own = !!x && isPlan(x.on.kind);
+        const model = own || today().count < s.dailyLimit ? host.model(x?.pick, x?.on) : null;
+        return model ? [{
+          run: async (request) => {
+            try {
+              const said = await model.run(request);
+              if (!own) paid = true;
+              if (x) trouble.delete(x.on.id);
+              return said;
+            } catch (e) {
+              if (x) trouble.set(x.on.id, e instanceof ModelError ? e.message : 'It did not answer.');
+              host.log?.(`${x ? `${x.on.name}${x.pick.model && `, ${x.pick.model}`}` : 'AI model'} failed: ${(e as Error).message}`);
+              throw e;
+            }
+          },
+        }] : [];
+      });
+    };
+    if (models(door(c.door).bot).length) {
       try {
-        const o = await runAgent(model, input);
-        today().count++;
-        return { o, ai: true };
-      } catch (e) {
+        const o = await runAgent(models, input);
+        if (paid) today().count++;
+        return { o, ai: true, plan: !paid };
+      } catch {
         // The visitor still gets the best answer the knowledge base has.
-        host.log?.(`AI model failed, answered without it: ${(e as Error).message}`);
       }
     }
-    return { o: runBuiltin(input), ai: false };
+    return { o: runBuiltin(input), ai: false, plan: false };
   };
 
   const mine = (id: string, token?: string) => {
@@ -348,8 +401,8 @@ export const createApp = (host: Host) => {
       // While a person is in charge the bot stays quiet.
       if (c.status === 'person') return;
       const began = c.messages.length;
-      const { o, ai } = await turn(before, said, page, pin);
-      finish(c, began, (fresh) => settle(fresh, o, said, ai));
+      const done = await turn(before, said, page, pin);
+      finish(c, began, (fresh) => settle(fresh, done, said));
       return;
     }
     if (what === 'guided') {
@@ -361,12 +414,12 @@ export const createApp = (host: Host) => {
       // The page may have changed after the last press, so let the bot look again.
       const page = cleanPage(body.page);
       const began = c.messages.length;
-      const { o, ai } = await turn(
+      const done = await turn(
         c,
         `[The visitor followed every step you pointed at for "${m.guide.goal}". Look at the page as it is now. If something is left to do, guide them to it. If not, answer with one short sentence, based_on chat.]`,
         page,
       );
-      if (ai) finish(c, began, (fresh) => settle(fresh, { ...o, draft: undefined }, m.guide!.goal, ai));
+      if (done.ai) finish(c, began, (fresh) => settle(fresh, { ...done, o: { ...done.o, draft: undefined } }, m.guide!.goal));
       return;
     }
     if (what === 'lost') {
@@ -428,9 +481,9 @@ export const createApp = (host: Host) => {
       if (!skill?.action || !skill.on) throw new Refuse(410, 'This is no longer available.');
       const result = await act(skill, m.confirm.input);
       const began = c.messages.length;
-      const { o, ai } = await turn(c, `[The visitor approved "${skill.name}". It ran and returned: ${clip(result, 1500)}. Tell them the result in one or two sentences, based_on skill.]`, null);
+      const done = await turn(c, `[The visitor approved "${skill.name}". It ran and returned: ${clip(result, 1500)}. Tell them the result in one or two sentences, based_on skill.]`, null);
       finish(c, began, (fresh) =>
-        ai ? settle(fresh, { ...o, draft: undefined }, skill.name, ai) : void say(fresh, { from: 'bot', botId: c.botId, basis: 'skill', text: clip(result, 600) }),
+        done.ai ? settle(fresh, { ...done, o: { ...done.o, draft: undefined } }, skill.name) : void say(fresh, { from: 'bot', botId: c.botId, basis: 'skill', text: clip(result, 600) }),
       );
       return;
     }
@@ -439,6 +492,19 @@ export const createApp = (host: Host) => {
 
   // ---------------------------------------------------------------- owner
 
+  const readPick = (v: unknown, who: 'visitors' | 'owner'): ModelPick | null => {
+    const p = obj(v);
+    if (!p.on) return null;
+    const on = connection(p.on);
+    if (who === 'visitors' && isPlan(on.kind)) throw new Refuse(400, `${on.name} is for one person, so it can answer you here, but not your visitors.`);
+    // The apps for a subscription pick a model themselves when none is named.
+    return { on: on.id, model: text(p.model, 160, 'Model', !['codex', 'claude-code'].includes(on.kind)) };
+  };
+  const connection = (id: unknown): Connection => {
+    const on = settings().models.connections.find((c) => c.id === id);
+    if (!on) throw new Refuse(404, 'That connection is not here any more.');
+    return on;
+  };
   const readBot = (b: Record<string, any>, old?: Bot): Bot => ({
     id: old?.id ?? newId('bot'),
     name: text(b.name, 40, 'Name', true),
@@ -450,6 +516,7 @@ export const createApp = (host: Host) => {
     beyond: b.beyond === 'never' ? 'never' : 'careful',
     guide: b.guide !== false,
     skillIds: list(b.skillIds, 200, String).filter((id) => store.get('skills', id)),
+    model: readPick(b.model, 'visitors'),
     createdAt: old?.createdAt ?? now(),
     updatedAt: now(),
   });
@@ -570,8 +637,8 @@ export const createApp = (host: Host) => {
           const said = text(body.text, 2000, 'Your message', true);
           const before = structuredClone(c);
           say(c, { from: 'visitor', text: said });
-          const { o, ai } = await turn(before, said, null);
-          settle(c, o, said, ai);
+          const done = await turn(before, said, null);
+          settle(c, done, said);
         } else if (verb === 'teach') {
           const said = text(body.text, 60000, 'What it should know', true);
           const question = text(body.question, 160, 'The question');
@@ -586,10 +653,100 @@ export const createApp = (host: Host) => {
         busy.delete(key);
       }
     }
-    return { messages: c.messages.map(({ ai: _a, ...m }) => m) };
+    return { messages: c.messages.map(({ ai: _a, plan: _p, ...m }) => m) };
   };
 
-  const owner = async (method: string, path: string[], body: Record<string, any>): Promise<unknown> => {
+  const keep = (connections: Connection[], also: Partial<Settings['models']> = {}) => {
+    const s = settings();
+    store.put('settings', { ...s, models: { ...s.models, ...also, connections } });
+  };
+
+  /** Adds the owner's own subscription to the list. */
+  const connectPlan = (kind: Plan) => {
+    const on: Connection = { id: kind, kind, name: PLANS.find((p) => p.kind === kind)!.name, baseUrl: '', hasKey: false };
+    keep([...settings().models.connections.filter((c) => c.id !== kind), on]);
+    trouble.delete(kind);
+    return on;
+  };
+
+  const plans = async (method: string, what: string | undefined, home?: string) => {
+    if (!host.plans) throw new Refuse(404, 'Your own subscription works in a Supportium that you run yourself.');
+    if (!what && method === 'GET') {
+      const state = await host.plans.state();
+      // The sign-in comes back to an address that only the same computer can open.
+      return { ...state, here: !!home };
+    }
+    if (what === 'chatgpt' && method === 'POST') {
+      if (!home) throw new Refuse(409, 'Open this dashboard on the computer that runs Supportium, at http://localhost, and sign in there.');
+      try {
+        return { url: await host.plans.signIn(home) };
+      } catch (e) {
+        throw new Refuse(502, e instanceof ModelError ? e.message : 'OpenAI did not answer. Try again in a moment.');
+      }
+    }
+    throw new Refuse(404, 'Nothing here.');
+  };
+
+  const connections = async (method: string, id: string | undefined, verb: string | undefined, body: Record<string, any>, home?: string): Promise<unknown> => {
+    const all = settings().models.connections;
+    if (method === 'POST' && !id) {
+      const plan = PLANS.find((p) => p.kind === body.kind);
+      if (plan) {
+        const state = host.plans && (await plans('GET', undefined, home) as Record<Plan, PlanState>)[plan.kind];
+        if (!state) throw new Refuse(404, 'Your own subscription works in a Supportium that you run yourself.');
+        if (!state.signedIn) throw new Refuse(409, state.note);
+        return connectPlan(plan.kind);
+      }
+      if (all.length >= 20) throw new Refuse(400, 'Twenty connections is the most.');
+      const next = readConnection(body, { id: newId('ai'), kind: body.kind === 'anthropic' ? 'anthropic' : 'openai', name: '', baseUrl: '', hasKey: false });
+      keep([...all, next]);
+      return next;
+    }
+    const on = connection(id);
+    if (method === 'POST' && verb === 'models') {
+      try {
+        const models = (await host.listModels?.(on)) ?? [];
+        trouble.delete(on.id);
+        return { models: models.slice(0, 1000) };
+      } catch (e) {
+        const said = e instanceof ModelError ? e.message : 'The provider did not send its list of models.';
+        trouble.set(on.id, said);
+        throw new Refuse(502, said);
+      }
+    }
+    if (method === 'PUT' && !verb && !isPlan(on.kind)) {
+      const next = readConnection(body, on);
+      keep(all.map((c) => (c.id === on.id ? next : c)));
+      trouble.delete(on.id);
+      return next;
+    }
+    if (method === 'DELETE' && !verb) {
+      if (on.kind === 'chatgpt') await host.plans?.signOut();
+      else host.saveKey?.(on.id, '');
+      const m = settings().models;
+      const still = (p?: ModelPick | null) => (p && p.on !== on.id ? p : null);
+      // Nothing may keep pointing at a connection that is gone.
+      for (const b of store.list('bots')) if (b.model?.on === on.id) store.put('bots', { ...b, model: null });
+      keep(m.connections.filter((c) => c.id !== on.id), { main: still(m.main), backup: still(m.backup), desk: still(m.desk) });
+      trouble.delete(on.id);
+      return {};
+    }
+    throw new Refuse(404, 'Nothing here.');
+  };
+
+  const readConnection = (body: Record<string, any>, old: Connection): Connection => {
+    const baseUrl = text(body.baseUrl, 300, 'Address').replace(/\/+$/, '');
+    if (old.kind === 'openai' && !baseUrl) throw new Refuse(400, 'Address is empty.');
+    if (baseUrl && (!/^https?:\/\/[^/]+/.test(baseUrl) || !URL.canParse(baseUrl))) throw new Refuse(400, 'The address should start with https://');
+    const key = text(body.key, 400, 'Key');
+    const moved = baseUrl !== old.baseUrl;
+    // A saved key never follows a change of address: it could be sent to the wrong place.
+    if (host.saveKey && (key || (moved && old.hasKey))) host.saveKey(old.id, key);
+    const known = [...ONLINE, ...LOCAL].find((p) => p.kind === old.kind && p.baseUrl === baseUrl);
+    return { ...old, baseUrl, name: text(body.name, 40, 'Name') || known?.name || placeName(baseUrl), hasKey: key ? true : moved ? false : old.hasKey };
+  };
+
+  const owner = async (method: string, path: string[], body: Record<string, any>, home?: string): Promise<unknown> => {
     const [table, id, verb] = path;
     if (table === 'state' && method === 'GET') {
       return {
@@ -608,24 +765,19 @@ export const createApp = (host: Host) => {
         own: OWN.map((o) => ({ key: o.key, on: has(settings(), o.key) })),
         report: report(),
         aiToday: today().count,
+        trouble: Object.fromEntries(trouble),
+        serverKeys: host.serverKeys ?? [],
+        plans: !!host.plans,
       };
     }
     if (table === 'settings') {
       if (method === 'PUT') {
         const s = settings();
-        const p = obj(body.provider);
-        const kind = ['anthropic', 'openai'].includes(p.kind) ? p.kind : 'none';
-        const baseUrl = text(p.baseUrl, 300, 'Address').replace(/\/+$/, '');
-        if (kind === 'openai' && baseUrl && !/^https:\/\/|^http:\/\/[^/]+/.test(baseUrl)) throw new Refuse(400, 'The address should start with https://');
-        const changed = kind !== s.provider.kind || baseUrl !== s.provider.baseUrl;
-        const key = text(body.key, 400, 'Key');
         const notify = obj(body.notify);
         const address = text(body.notifyAddress, 600, 'Address for notices');
         if (address && !/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(address)) throw new Refuse(400, 'The address for notices should start with https://');
         const wantsNotice = address ? true : notify.on === true && !!s.notify?.on;
         const link = text(notify.link, 300, 'Link');
-        // A saved key never follows a change of provider or address: it could be sent to the wrong place.
-        if (host.saveKey && (key || changed)) host.saveKey(key);
         const next: Settings = {
           id: 'settings',
           company: text(body.company, 80, 'Business name'),
@@ -640,7 +792,7 @@ export const createApp = (host: Host) => {
               }
             }),
           theme: ['light', 'dark'].includes(body.theme) ? body.theme : 'auto',
-          provider: { kind, baseUrl, model: text(p.model, 120, 'Model'), hasKey: key ? true : changed ? false : s.provider.hasKey },
+          models: s.models,
           dailyLimit: Math.min(100000, Math.max(0, Math.round(Number(body.dailyLimit) || 0))),
           own: s.own,
           notify: { on: wantsNotice, link: /^https?:\/\//.test(link) ? link.replace(/#.*$/, '') : '' },
@@ -652,8 +804,9 @@ export const createApp = (host: Host) => {
         return next;
       }
       if (id === 'test' && method === 'POST') {
-        const model = host.model(settings());
-        if (!model) throw new Refuse(400, 'Choose a provider, a model and a key first, then save.');
+        const pick = body.on ? readPick(body, 'owner') : settings().models.main;
+        const model = pick ? host.model(pick, connection(pick.on)) : host.model();
+        if (!model) throw new Refuse(400, 'This connection has no key yet.');
         // The same moves a real chat needs: look something up with a tool, then answer with a tool.
         const word = `lantern${Math.floor(1000 + Math.random() * 9000)}`;
         let looked = false;
@@ -670,9 +823,12 @@ export const createApp = (host: Host) => {
             maxSteps: 4,
           });
         } catch (e) {
-          throw new Refuse(502, e instanceof ModelError ? e.message : 'The provider did not answer. Check the address and the key.');
+          const said = e instanceof ModelError ? e.message : 'The provider did not answer. Check the address and the key.';
+          if (pick) trouble.set(pick.on, said);
+          throw new Refuse(502, said);
         }
         if (!looked || !told.includes(word)) throw new Refuse(502, 'The model answered, but it did not use its tools the way a bot has to. Pick a model that supports tools.');
+        if (pick) trouble.delete(pick.on);
         return { ok: true };
       }
       if (id === 'notice' && method === 'POST') {
@@ -684,14 +840,15 @@ export const createApp = (host: Host) => {
           throw new Refuse(502, `The notice did not go out. ${(e as Error).message}`);
         }
       }
-      if (id === 'models' && method === 'POST') {
-        try {
-          return { models: (await host.listModels?.(settings())) ?? [] };
-        } catch (e) {
-          throw new Refuse(502, e instanceof ModelError ? e.message : 'The provider did not send its list of models.');
-        }
-      }
     }
+    if (table === 'models' && method === 'PUT') {
+      const s = settings();
+      const models = { ...s.models, main: readPick(body.main, 'visitors'), backup: readPick(body.backup, 'visitors'), desk: readPick(body.desk, 'owner') };
+      store.put('settings', { ...s, models });
+      return models;
+    }
+    if (table === 'plans') return plans(method, id, home);
+    if (table === 'connections') return connections(method, id, verb, body, home);
     if (table === 'own' && id && method === 'PUT') {
       if (!isOwn(id)) throw new Refuse(404, 'That skill is not here.');
       const s = settings();
@@ -833,7 +990,7 @@ export const createApp = (host: Host) => {
       const body = obj(req.body);
       if (path[0] === 'owner') {
         if (!req.owner) throw new Refuse(401, 'Sign in first.');
-        return { status: 200, body: await owner(req.method, path.slice(1), body) };
+        return { status: 200, body: await owner(req.method, path.slice(1), body, req.home) };
       }
       return { status: 200, body: await visitor(req.method, path, body, req.token) };
     } catch (e) {
@@ -843,7 +1000,7 @@ export const createApp = (host: Host) => {
     }
   };
 
-  return { handle, settings, tidy, team: (c: Conversation) => team(store, c) };
+  return { handle, settings, tidy, connectPlan, team: (c: Conversation) => team(store, c) };
 };
 
 export type App = ReturnType<typeof createApp>;

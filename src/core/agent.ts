@@ -1,5 +1,5 @@
 import { lines } from './lines.ts';
-import { STOP, type Model, type Tool, type Turn } from './model.ts';
+import { STOP, type Model, type ModelRequest, type Tool, type Turn } from './model.ts';
 import { has, OWN } from './own.ts';
 import type { Store } from './store.ts';
 import { clip, covered, search, type Passage } from './text.ts';
@@ -132,7 +132,10 @@ const toSteps = (raw: unknown, page: PageMap | null): WalkStep[] => {
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
-export const runAgent = async (model: Model, input: TurnInput): Promise<Outcome> => {
+/** The models of a bot, best first. The next one steps in when one fails. */
+export type ModelsOf = (bot: Bot) => Model[];
+
+export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outcome> => {
   const { store, settings, conversation, page } = input;
   const { members } = team(store, conversation);
   const passed: string[] = [];
@@ -151,6 +154,20 @@ export const runAgent = async (model: Model, input: TurnInput): Promise<Outcome>
   let usedSkill = false;
   let answered = false;
   let consults = 0;
+  // Something happened in another system. A second model must not do it again.
+  let acted = false;
+  const run = async (bot: Bot, request: ModelRequest, again?: () => void) => {
+    const able = models(bot);
+    for (const [i, model] of able.entries()) {
+      try {
+        return await model.run(request);
+      } catch (e) {
+        if (acted || i === able.length - 1) throw e;
+        again?.();
+      }
+    }
+    throw new Error('No model is connected.');
+  };
 
   const latest = [
     block('knowledge_base', found.length ? describePassages(found) : 'Nothing matched these words.'),
@@ -325,6 +342,7 @@ export const runAgent = async (model: Model, input: TurnInput): Promise<Outcome>
             out.confirm = { skillId: skill.id, input: values };
             return 'The visitor has to approve this first. Call answer and tell them in one sentence what will happen. A button appears under your reply.';
           }
+          acted = true;
           return input.runAction(skill, values);
         },
       });
@@ -344,7 +362,7 @@ export const runAgent = async (model: Model, input: TurnInput): Promise<Outcome>
           // Each question to a teammate is another call to the provider, so there is a limit.
           if (++consults > 2) return 'You have asked enough. Answer with what you know.';
           const question = clip(str(i.question), 600);
-          const reply = await model.run({
+          const reply = await run(mate, {
             system: [
               `You are ${mate.name}, a support bot for ${settings.company || 'this business'}. ${mate.role}`,
               settings.about && `About the business:\n${settings.about}`,
@@ -380,11 +398,10 @@ export const runAgent = async (model: Model, input: TurnInput): Promise<Outcome>
       } else out.basis = usedSkill ? 'skill' : 'general';
     };
 
-    const text = await model.run({
-      system: systemPrompt(settings, bot, skills, teammates),
-      messages,
-      tools,
-      maxSteps: 8,
+    const text = await run(bot, { system: systemPrompt(settings, bot, skills, teammates), messages, tools, maxSteps: 8 }, () => {
+      // What the failed model had begun is not part of the answer.
+      out.guide = out.formSkillId = out.confirm = undefined;
+      usedSkill = false;
     });
 
     if (next) {

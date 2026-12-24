@@ -21,8 +21,39 @@ export interface Bot {
   guide: boolean;
   /** Skill ids this bot can use. Empty means every skill. */
   skillIds: Id[];
+  /** A model of its own. Without one it uses the same as the others. */
+  model?: ModelPick | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** How a model is reached. The last three run on the owner's own subscription. */
+export type Kind = 'anthropic' | 'openai' | 'chatgpt' | 'codex' | 'claude-code';
+
+export interface Connection {
+  id: Id;
+  kind: Kind;
+  name: string;
+  /** Empty for the provider's usual address. */
+  baseUrl: string;
+  /** The key itself is kept encrypted, and never comes back out. */
+  hasKey: boolean;
+}
+
+/** One model of one connection. An empty model means the one the connection picks itself. */
+export interface ModelPick {
+  on: Id;
+  model: string;
+}
+
+export interface Models {
+  connections: Connection[];
+  /** Answers visitors. */
+  main: ModelPick | null;
+  /** Steps in when the first one fails. */
+  backup: ModelPick | null;
+  /** Answers the owner in the dashboard. Without one, the same as visitors get. */
+  desk: ModelPick | null;
 }
 
 export interface Group {
@@ -129,6 +160,8 @@ export interface Message {
   confirm?: { skillId: Id; name: string; input: Record<string, string>; state: 'asking' | 'yes' | 'no' };
   /** Written by an AI model, so it counts toward the daily limit. */
   ai?: boolean;
+  /** Written on the owner's own subscription, which has its own limits. */
+  plan?: boolean;
   helped?: boolean;
   suggestionId?: Id;
 }
@@ -183,7 +216,7 @@ export interface Settings {
   /** Websites allowed to show the chat. */
   origins: string[];
   theme: 'auto' | 'light' | 'dark';
-  provider: { kind: 'none' | 'anthropic' | 'openai'; baseUrl: string; model: string; hasKey: boolean };
+  models: Models;
   /** Most AI replies in one day. Protects the owner's bill. */
   dailyLimit: number;
   /** Supportium's own skills the owner switched on or off. The rest are as they come. */

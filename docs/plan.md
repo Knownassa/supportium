@@ -2,7 +2,7 @@
 
 The goal is a support bot that is simple to start and strong enough to keep: one small app, one database file, one line on your website.
 
-## Works in 1.0
+## Works in 1.1
 
 - Single bots and groups that pass questions on, or work out an answer together
 - Knowledge base with articles, web page import and text files, searched before every answer
@@ -11,7 +11,8 @@ The goal is a support bot that is simple to start and strong enough to keep: one
 - Drafts for the knowledge base from solved questions, from unanswered questions and from your own replies
 - A dashboard laid out like a chat app, dark or light, where you ask a bot or teach it in its own chat
 - Replies to visitors from a person, with a notice in Slack, Discord or a webhook
-- Anthropic and OpenAI-style providers, a daily limit, and a mode without any model
+- Nine online providers and any OpenAI-style address, models on your own computer, a backup, a model for each bot, a daily limit, and a mode without any model
+- Your own ChatGPT plan, Codex or Claude Code, for your own chats in the dashboard
 - English and Bangla, also without a model
 - Works from a folder of an address, such as `https://example.com/support/`, for the chat on other websites
 
@@ -21,7 +22,9 @@ Every change runs the core, the server, and the whole website in a simulated pag
 
 Not tested yet:
 
-- Real AI providers. The provider code is tested against stand-ins that answer the way the real ones do. **Test the connection** in Settings tells you whether yours works
+- Real AI providers. The provider code is tested against stand-ins that answer the way the real ones do. **Test** in Settings tells you whether yours works
+- A real ChatGPT, Codex or Claude Code subscription. The real Codex and Claude Code apps were run against a stand-in, and the ChatGPT sign-in is tested against one too
+- Codex and Claude Code on Windows
 - A busy website
 - Safari and Firefox
 - Screen readers

@@ -31,3 +31,18 @@ export interface Model {
 
 /** An error whose message is safe to show the owner. */
 export class ModelError extends Error {}
+
+/** Checks what a model wants to give a tool, then runs it. */
+export const callTool = async (tool: Tool | undefined, input: unknown) => {
+  if (!tool) return 'There is no tool with that name.';
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return 'The input was not an object. Try again.';
+  const missing = tool.schema.required.filter((k) => !(k in input));
+  if (missing.length) return `Missing: ${missing.join(', ')}. Try again.`;
+  return tool.run(input as Record<string, unknown>);
+};
+
+/** One entry in a provider's list of models. */
+export interface ModelInfo {
+  id: string;
+  name: string;
+}

@@ -225,17 +225,14 @@ test('visitors cannot reach other chats, the owner side or bot instructions', as
 });
 
 test('a key never follows a change of provider address', async () => {
-  const saved: string[] = [];
-  const { owner } = setup(null, { saveKey: (k) => saved.push(k) });
-  const base = { company: 'x', dailyLimit: 5 };
-  let s = await owner('PUT', 'settings', { ...base, key: 'abc', provider: { kind: 'openai', baseUrl: 'https://one.example/v1', model: 'm' } });
-  assert.equal(s.provider.hasKey, true);
-  s = await owner('PUT', 'settings', { ...base, provider: { kind: 'openai', baseUrl: 'https://one.example/v1', model: 'm2' } });
-  assert.equal(s.provider.hasKey, true);
-  s = await owner('PUT', 'settings', { ...base, provider: { kind: 'openai', baseUrl: 'https://two.example/v1', model: 'm' } });
-  assert.equal(s.provider.hasKey, false);
-  assert.deepEqual(saved, ['abc', '']);
-  assert.ok(!JSON.stringify(s).includes('abc'));
+  const saved: [string, string][] = [];
+  const { owner } = setup(null, { saveKey: (id, k) => saved.push([id, k]) });
+  const made = await owner('POST', 'connections', { kind: 'openai', baseUrl: 'https://one.example/v1/', key: 'abc' });
+  assert.deepEqual([made.name, made.baseUrl, made.hasKey], ['one.example', 'https://one.example/v1', true]);
+  assert.equal((await owner('PUT', `connections/${made.id}`, { ...made, name: 'Mine' })).hasKey, true);
+  assert.equal((await owner('PUT', `connections/${made.id}`, { baseUrl: 'https://two.example/v1' })).hasKey, false);
+  assert.deepEqual(saved, [[made.id, 'abc'], [made.id, '']]);
+  assert.ok(!JSON.stringify(await owner('GET', 'state')).includes('abc'));
 });
 
 test('skill files round-trip, and rich text never yields markup', () => {

@@ -21,7 +21,7 @@ export const seed = (store: Store, now: string) => {
     about: 'Nouka Prints is a small photo lab. People upload photos and get prints, albums and framed pictures by post. Orders are printed in Dhaka and posted worldwide.',
     origins: [],
     theme: 'auto',
-    provider: { kind: 'none', baseUrl: '', model: '', hasKey: false },
+    models: { connections: [], main: null, backup: null, desk: null },
     dailyLimit: 300,
     // The example shows everything, also the skill that is off in a new workspace.
     own: { stuck: true },

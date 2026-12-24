@@ -6,7 +6,9 @@ import { HOSTED, REPO } from './landing.ts';
 const ARTICLES = [
   ['What Supportium is', 'Supportium is an open source support bot for websites. It answers from your knowledge base, guides visitors with a second cursor, and tells you what to write down next.'],
   ['What Supportium costs', `Supportium is free when you run it yourself. You pay for your server, and your AI provider if you connect one. ${HOSTED ? `There is also a paid one that we host: ${HOSTED}` : 'A paid one that we host for you opens soon.'}`],
-  ['Do I need an AI key or a model?', 'No. Without an AI model, Supportium quotes your articles, runs your skills and points at the page. That is how I am answering you right now.\n\nConnect a model and it understands any wording and solves new problems. It works with Anthropic and with providers that have an OpenAI-style address, including models on your own computer.'],
+  ['Do I need an AI key or a model?', 'No. Without an AI model, Supportium quotes your articles, runs your skills and points at the page. That is how I am answering you right now.\n\nConnect a model and it understands any wording and solves new problems.'],
+  ['Which AI models and providers work', 'Claude, OpenAI, OpenRouter, Gemini, Groq, Mistral, DeepSeek, Grok, Together, any other provider with an OpenAI-style address, and models on your own computer with Ollama or LM Studio. You choose the model from a list, each bot can have its own, and a backup steps in when one fails.'],
+  ['Can I use my ChatGPT, Codex or Claude Code subscription?', 'Yes, for yourself. When you run Supportium on your own server, your ChatGPT plan, Codex or Claude Code can answer you in the dashboard. Those plans are sold to one person, so your visitors get an online provider with a key, or a model on your own computer.'],
   ['How to put it on your website', 'Make a bot in the dashboard, copy its line of code, and paste it before the end of the body on every page. Add your site’s address in Settings first, so that other sites are turned away.'],
   ['What the bot can see on a page', 'It sees the page’s title, headings, and the names of buttons, links and fields. It knows whether a required field is still empty or wrong. It never sees what someone typed into your page. You can mark any part of a page as private.'],
   ['Where chats and data are stored', 'On your own server, in one database file, when you run it yourself. If you connect an AI provider, questions go to that provider together with the matching articles.'],
@@ -23,7 +25,7 @@ const ARTICLES = [
 export const seedGuide = (store: Store) => {
   const now = new Date().toISOString();
   const t = { createdAt: now, updatedAt: now };
-  store.put('settings', { id: 'settings', company: 'Supportium', about: 'Supportium is an open source support bot for websites.', origins: [], theme: 'dark', provider: { kind: 'none', baseUrl: '', model: '', hasKey: false }, dailyLimit: 300, own: { stuck: true } });
+  store.put('settings', { id: 'settings', company: 'Supportium', about: 'Supportium is an open source support bot for websites.', origins: [], theme: 'dark', models: { connections: [], main: null, backup: null, desk: null }, dailyLimit: 300, own: { stuck: true } });
   store.put('skills', {
     id: 'skl_tour', name: 'Show me around', when: 'Someone wants a tour, to look around the page or to see how it works.', on: true, form: [], action: null, ...t,
     steps: 'Follow my cursor. I will stop at five places.',

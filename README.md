@@ -93,9 +93,13 @@ Prefer Docker? Run `docker compose up --build`.
 
 Without a model, bots quote your articles, run your skills and point at the page. With one, they understand any wording and solve new problems.
 
-In **Settings**, choose a provider and paste your key. It is encrypted before it is stored and never shown again. Supportium speaks to Anthropic, and to any provider with an OpenAI-style address, such as OpenAI, OpenRouter, Gemini, Groq, or Ollama on your own computer. A daily limit on AI replies keeps the bill in check.
+In **Settings**, press a provider and pick a model from its list:
 
-**Test the connection** in Settings checks more than the key: the model has to look something up and answer with it, the way a bot does.
+- **Online, with your own key:** Claude, OpenAI, OpenRouter, Gemini, Groq, Mistral, DeepSeek, Grok, Together, or any OpenAI-style address
+- **On your own computer:** Ollama or LM Studio, with no key
+- **Your own subscription:** a ChatGPT plan, Codex or Claude Code. These answer you in the dashboard, and never your visitors, because the plans are for one person
+
+Each bot can have its own model, and a backup steps in when one fails. Keys are encrypted before they are stored, and a daily limit on AI replies keeps the bill in check. [More about models](docs/models.md).
 
 ## Work on it
 
@@ -121,7 +125,7 @@ While `npm run dev` is running, an example shop with the chat on it is at <http:
 
 </details>
 
-This is version 1.0. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
+This is version 1.1. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
 
 Read [SECURITY.md](SECURITY.md) before you put Supportium on a public address.
 
