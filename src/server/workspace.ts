@@ -5,8 +5,10 @@ import type { Connection } from '../core/types.ts';
 import { FIRST, isPlan } from '../core/connect.ts';
 import { openChatgpt } from './chatgpt.ts';
 import { cliModel, cliModels, cliState } from './cli.ts';
-import { anthropicModel, anthropicModels, openaiModel, openaiModels } from './models.ts';
+import { anthropicModel, anthropicModels, openaiHear, openaiModel, openaiModels } from './models.ts';
+import { openFiles } from './files.ts';
 import { openMail } from './mail.ts';
+import { openScanner } from './scan.ts';
 import { openSlack } from './slack.ts';
 import { SqliteStore } from './sqlite.ts';
 import { openVault } from './vault.ts';
@@ -45,6 +47,13 @@ export const openWorkspace = (dataDir: string, { keys = {}, plans = false, team,
     slack: slack.host,
     team: team?.(store),
     mail: openMail({ read: () => vault.open(store.secret('mail') ?? ''), write: (v) => store.setSecret('mail', v && vault.seal(v)), anywhere: plans }),
+    files: openFiles(dataDir, vault),
+    ...(process.env.CLAMAV && { scanner: openScanner(process.env.CLAMAV) }),
+    async hear(data, type, name) {
+      const s = store.get('settings', 'settings');
+      const on = s?.models.connections.find((c) => c.id === s.hears?.on);
+      return on?.kind === 'openai' ? openaiHear(key(on), s!.hears!.model, on.baseUrl, data, type, name) : '';
+    },
     mediaAt: (id) => `${at}/api/media/${id}`,
     ...(process.env.SUPPORTIUM_MAIL_WAIT && { mailWait: Number(process.env.SUPPORTIUM_MAIL_WAIT) }),
     serverKeys: [...(keys.anthropic ? ['anthropic' as const] : []), ...(keys.openai ? ['openai' as const] : [])],

@@ -242,6 +242,7 @@ export interface Message {
   plan?: boolean;
   helped?: boolean;
   suggestionId?: Id;
+  files?: Attached[];
   /** The visitor had left, so this went to their email. */
   mailed?: boolean;
 }
@@ -273,6 +274,43 @@ export interface Conversation {
   used?: { in: number; out: number; read: number; write: number };
   createdAt: string;
   updatedAt: string;
+}
+
+export type FileKind = 'picture' | 'voice' | 'document' | 'text';
+
+/** A file in a chat. What is in it is kept elsewhere, and only after it was checked. */
+export interface Attached {
+  id: Id;
+  kind: FileKind;
+  name: string;
+  /** Such as image/png. It comes from the bytes, not from the sender. */
+  type: string;
+  size: number;
+  width?: number;
+  height?: number;
+  /** How long a voice message is, in seconds. */
+  secs?: number;
+  /** A voice message as text. */
+  words?: string;
+}
+export interface ChatFile extends Attached {
+  conversationId: Id;
+  /** Sent by the visitor, or by someone on the team. */
+  by: 'visitor' | 'person';
+  /** It is on a message. Files that nobody sends are thrown away after a day. */
+  sent: boolean;
+  /** Who looked: the built-in checks, or a virus scanner as well. */
+  scanned: 'built-in' | 'scanner';
+  createdAt: string;
+}
+/** A file that was turned away. The file itself is not kept. */
+export interface Stopped {
+  id: Id;
+  name: string;
+  why: string;
+  conversationId: Id;
+  by: 'visitor' | 'person';
+  createdAt: string;
 }
 
 export interface Suggestion {
@@ -327,6 +365,12 @@ export interface Settings {
   eyes?: boolean;
   /** The page gets a little smaller while a bot guides, so that the frame covers nothing. On unless switched off. */
   shrink?: boolean;
+  /** What can be sent in a chat. All of it unless switched off, but documents only with a virus scanner. */
+  files?: { pictures: boolean; voice: boolean; documents: boolean };
+  /** Writes voice messages down, so that bots can answer them. */
+  hears?: ModelPick | null;
+  /** The business's own look, on its help center and its dashboard. */
+  brand?: Brand;
   /** Delete a chat this many days after its last message. 0 keeps every chat. */
   keepDays?: number;
   /** What each model costs, by its id. */
@@ -335,6 +379,20 @@ export interface Settings {
   onboarding?: { step: number; done: boolean; hidden?: boolean };
   /** The last website that opened the chat. */
   seen?: { origin: string; at: string };
+}
+
+export interface Brand {
+  /** As wide as it is, on a clear background. */
+  logo: string;
+  /** Square, for browser tabs. Made from the logo unless the owner gives another. */
+  icon: string;
+  color: string;
+  /** A few words about the business that anyone may read, at the end of the help center. */
+  line: string;
+  /** The logo is hard to see on the colour, so it stands on a light plate. */
+  plate?: boolean;
+  /** The logo has the name in it already, so the name is not written beside it. */
+  nameless?: boolean;
 }
 
 /** In dollars, for a million tokens. */
@@ -401,9 +459,9 @@ export interface Help {
   on: boolean;
   title: string;
   intro: string;
-  color: string;
-  /** A small picture as a data: address. */
-  logo: string;
+  /** Before 1.6 the look was kept here. Now it is in Brand. */
+  color?: string;
+  logo?: string;
   /** The bot or group whose chat is on these pages. Empty for none. */
   door: Id;
   /** Where this Supportium is reached, for links to articles. */
@@ -451,5 +509,7 @@ export interface Tables {
   media: Media;
   usage: Usage;
   counts: DayCount;
+  files: ChatFile;
+  stopped: Stopped;
 }
 export type Table = keyof Tables;

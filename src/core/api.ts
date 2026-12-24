@@ -3,6 +3,8 @@
 
 import { groupBots, runAgent, team, type Outcome, type TurnInput } from './agent.ts';
 import { addReply, addToChat, addTokens, analyse, keepCount, priceFor, type Call as Counted, type Listed } from './analytics.ts';
+import { createAttach, gist, inWords, saidIn, takes } from './attach.ts';
+import { brandOf } from './brand.ts';
 import { briefOf } from './brief.ts';
 import { list, markOf, obj, Refuse, text } from './check.ts';
 import { runBuiltin } from './builtin.ts';
@@ -18,7 +20,7 @@ import { parseSkill, printSkill } from './skillfile.ts';
 import { blank, seed } from './seed.ts';
 import { newId, newToken, type Store } from './store.ts';
 import { clip } from './text.ts';
-import { PROBLEMS, type Article, type Basis, type Bot, type Collection, type Connection, type Conversation, type FormField, type Group, type Help, type Mail, type Message, type ModelPick, type PageMap, type Person, type Pin, type Settings, type Skill, type Suggestion, type WalkStep } from './types.ts';
+import { PROBLEMS, type Article, type Attached, type Basis, type Bot, type Brand, type Collection, type Connection, type Conversation, type FormField, type Group, type Help, type Mail, type Message, type ModelPick, type PageMap, type Person, type Pin, type Settings, type Skill, type Suggestion, type WalkStep } from './types.ts';
 
 export interface Host {
   store: Store;
@@ -74,6 +76,20 @@ export interface Host {
   mailWait?: number;
   /** What a picture in an article is reached at. */
   mediaAt?(id: string, type: string, data: string): string;
+  /** Where the files of chats are kept, away from the database. */
+  files?: {
+    write(id: string, data: Uint8Array): void | Promise<void>;
+    read(id: string): Uint8Array | null | Promise<Uint8Array | null>;
+    remove(id: string): void;
+  };
+  /** A virus scanner. When there is one, no file goes through without it. */
+  scanner?: {
+    scan(data: Uint8Array): Promise<{ clean: boolean; found?: string }>;
+    /** Which one it is. Throws when it does not answer. */
+    about(): Promise<string>;
+  };
+  /** Writes a voice message down. Empty when nothing is set up for it. */
+  hear?(data: Uint8Array, type: string, name: string): Promise<string>;
   now?(): string;
   log?(message: string): void;
 }
@@ -100,6 +116,14 @@ export interface Notice {
   visitor?: string;
   link?: string;
 }
+
+/** A file on its way in, or the wish to open one. */
+export interface FileRequest extends Pick<Request, 'method' | 'path' | 'owner' | 'agent' | 'token'> {
+  data?: Uint8Array;
+  name?: string;
+  secs?: number;
+}
+export type FileResponse = { status: number; body: unknown } | { status: 200; type: string; name: string; data: Uint8Array };
 
 export interface Request {
   method: string;
@@ -221,6 +245,7 @@ export const createApp = (host: Host) => {
       stuck: has(s, 'stuck') && bot.guide,
       eyes: s.eyes === true && candidates(s, bot, false).length > 0,
       shrink: s.shrink !== false,
+      takes: host.files ? takes(s, !!host.scanner) : { pictures: false, voice: false, documents: false },
       lead: bot.id,
       bots: (group ? groupBots(store, group) : [bot]).map(face),
     };
@@ -242,6 +267,7 @@ export const createApp = (host: Host) => {
   const speak = (c: Conversation) => lines(c.messages.filter((m) => m.from === 'visitor').map((m) => m.text).join(' '));
   const save = (c: Conversation) => store.put('conversations', { ...c, updatedAt: now() });
 
+  const attach = createAttach({ host, now, settings });
   const live = createLive({ host, now, settings, say, save, speak });
 
   const act = async (skill: Skill, input: Record<string, string>) => {
@@ -289,7 +315,7 @@ export const createApp = (host: Host) => {
       ...(form && { form: { skillId: form.id, name: form.name, fields: form.form, sent: false } }),
       ...(confirm && { confirm: { skillId: confirm.id, name: confirm.name, input: o.confirm!.input, state: 'asking' as const } }),
     });
-    if (needsLearning(o.basis) && o.draft && !c.own) {
+    if (needsLearning(o.basis) && o.draft && (o.draft.question || asked) && !c.own) {
       const s = learn(store, now(), {
         kind: o.basis === 'none' ? 'gap' : 'answer',
         ...o.draft,
@@ -306,9 +332,9 @@ export const createApp = (host: Host) => {
     if (o.wantsPerson) live.handOver(c, message);
   };
 
-  const turn = async (c: Conversation, asked: string, page: PageMap | null, pin?: Message['pin']): Promise<Turned> => {
+  const turn = async (c: Conversation, asked: string, page: PageMap | null, pin?: Message['pin'], files?: Attached[]): Promise<Turned> => {
     const s = settings();
-    const input: TurnInput = { store, settings: s, conversation: c, text: asked, page, pin, runAction: act };
+    const input: TurnInput = { store, settings: s, conversation: c, text: asked, page, pin, files, openFile: async (id) => (await attach.open(c, id)).data, runAction: act };
     // The model that answered runs on the owner's own plan, so it is not on the daily limit.
     let paid = false;
     /** The model whose words the visitor reads. */
@@ -347,6 +373,8 @@ export const createApp = (host: Host) => {
         // The visitor still gets the best answer the knowledge base has.
       }
     }
+    // Without a model, nobody here can look at a file or listen.
+    if (files?.length && !asked) return { o: { text: files.some((f) => f.kind === 'voice') ? speak(c).cannotHear : speak(c).gotFile, basis: 'none', botId: c.botId, sourceIds: [], notes: [] }, ai: false, plan: false };
     return { o: runBuiltin(input), ai: false, plan: false };
   };
 
@@ -427,22 +455,25 @@ export const createApp = (host: Host) => {
   const step = async (c: Conversation, what: string, body: Record<string, any>) => {
     if (what === 'message') {
       if (c.messages.length > 400) throw new Refuse(429, 'This chat is very long. Please start a new one.');
-      const said = text(body.text, 2000, 'Your message', true);
+      const words = text(body.text, 2000, 'Your message', !(Array.isArray(body.files) && body.files.length));
+      const files = attach.attach(c, body.files, 'visitor');
       const page = cleanPage(body.page, settings().eyes);
       const pin = cleanPin(body.pin);
       const before = structuredClone(c);
-      say(c, { from: 'visitor', text: said, ...(pin && { pin }) });
+      const m = say(c, { from: 'visitor', text: words, ...(files.length && { files }), ...(pin && { pin }) });
+      const said = saidIn(m);
       if (page?.path) c.page = page.path;
       if (c.status === 'solved') c.status = 'bot';
       save(c);
-      live.tell(c, said);
+      live.tell(c, [words, inWords(files)].filter(Boolean).join('\n'));
       // While a person is in charge the bot stays quiet.
       if (c.status === 'person') return;
       const began = c.messages.length;
-      const done = await turn(before, said, page, pin);
+      const done = await turn(before, said, page, pin, files);
       finish(c, began, (fresh) => settle(fresh, done, said));
       return;
     }
+    if (what === 'drop') return attach.drop(c, String(body.id ?? ''), 'visitor');
     if (what === 'guided') {
       const m = c.messages.find((x) => x.id === body.messageId);
       if (!m?.guide) throw new Refuse(404, 'That guide is not here.');
@@ -684,6 +715,27 @@ export const createApp = (host: Host) => {
     updatedAt: now(),
   });
 
+  /** Name, logo and colour, saved together. */
+  const saveBrand = (body: Record<string, any>) => {
+    const s = settings();
+    const brand: Brand = {
+      logo: cleanPhoto(body.logo), icon: cleanPhoto(body.icon, 60_000),
+      color: /^#[0-9a-f]{6}$/i.test(body.color) ? body.color : brandOf(s).color,
+      line: text(body.line, 300, 'About you, for everyone'),
+      ...(body.plate === true && !!body.logo && { plate: true }),
+      ...(body.nameless === true && !!body.logo && { nameless: true }),
+    };
+    store.put('settings', { ...s, company: text(body.company, 80, 'Business name'), about: text(body.about, 4000, 'About'), brand });
+    return brand;
+  };
+
+  /** What looks at files here, and what was turned away. */
+  const safety = async () => ({
+    files: !!host.files, takes: takes(settings(), !!host.scanner), hears: !!host.hear,
+    scanner: host.scanner ? await host.scanner.about().then((name) => ({ name, ok: true }), (e) => ({ name: '', ok: false, why: (e as Error).message })) : null,
+    stopped: store.list('stopped').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20),
+  });
+
   const saveHelp = (body: Record<string, any>): Help => {
     const s = settings();
     const base = text(body.base, 300, 'Address');
@@ -692,12 +744,10 @@ export const createApp = (host: Host) => {
       on: body.on === true,
       title: text(body.title, 80, 'Title') || `${s.company || 'Our'} help center`,
       intro: text(body.intro, 200, 'Welcome line'),
-      color: /^#[0-9a-f]{6}$/i.test(body.color) ? body.color : '#c6de41',
-      logo: cleanPhoto(body.logo),
       door: store.get('bots', door) || store.get('groups', door) ? door : '',
       base: /^https?:\/\//.test(base) ? base.replace(/[#?].*$/, '').replace(/\/+$/, '') : '',
     };
-    store.put('settings', { ...s, help });
+    store.put('settings', { ...s, help, brand: brandOf(s) });
     return help;
   };
 
@@ -787,9 +837,9 @@ export const createApp = (host: Host) => {
   };
 
   const row = (c: Conversation) => {
-    const last = c.messages.findLast((m) => m.from !== 'note' && m.text && !m.ticket);
+    const last = c.messages.findLast((m) => m.from !== 'note' && gist(m) && !m.ticket);
     // Someone who waits is listed by what they need, until they write more.
-    const words = (c.status === 'waiting' && last?.from !== 'visitor' && c.ticket?.about) || last?.text;
+    const words = (c.status === 'waiting' && last?.from !== 'visitor' && c.ticket?.about) || (last && gist(last));
     return {
       id: c.id,
       visitor: c.visitor,
@@ -924,6 +974,7 @@ export const createApp = (host: Host) => {
       const still = (p?: ModelPick | null) => (p && p.on !== on.id ? p : null);
       // Nothing may keep pointing at a connection that is gone.
       for (const b of store.list('bots')) if (b.model?.on === on.id) store.put('bots', { ...b, model: null });
+      store.put('settings', { ...settings(), hears: still(settings().hears) });
       keep(m.connections.filter((c) => c.id !== on.id), { main: still(m.main), backup: still(m.backup), desk: still(m.desk) });
       trouble.delete(on.id);
       return {};
@@ -948,9 +999,9 @@ export const createApp = (host: Host) => {
     (table === 'state' && method === 'GET') || (table === 'me' && method === 'PUT') || (table === 'conversations' && !!id && (method === 'GET' || (method === 'POST' && !!verb)));
 
   const forAgent = (me: Person) => {
-    const { company, theme } = settings();
+    const { company, theme, brand } = settings();
     return {
-      settings: { ...DEFAULT_SETTINGS, company, theme },
+      settings: { ...DEFAULT_SETTINGS, company, theme, ...(brand && { brand }) },
       bots: store.list('bots').map((b) => ({ ...b, instructions: '', model: null })),
       groups: store.list('groups'), skills: [], articles: [], suggestions: [], collections: [], teams: store.list('teams').map(({ slack: _s, ...t }) => t), conversations: rows(live.sees(me)), own: [], report: null, aiToday: 0, trouble: {}, serverKeys: [], plans: false, tried: true, slack: false, mail: false,
       me,
@@ -971,6 +1022,14 @@ export const createApp = (host: Host) => {
     if (table === 'slack') return live.connectSlack(method, id, body);
     if (table === 'mail') return live.mail.manage(method, id, body);
     if (table === 'help' && method === 'PUT') return saveHelp(body);
+    if (table === 'brand' && method === 'PUT') return saveBrand(body);
+    if (table === 'safety' && method === 'GET') return safety();
+    if (table === 'hears' && method === 'PUT') {
+      const pick = readPick(body, 'visitors');
+      if (pick && connection(pick.on).kind !== 'openai') throw new Refuse(400, 'This provider cannot write voice messages down. OpenAI and Groq can.');
+      store.put('settings', { ...settings(), hears: pick });
+      return { hears: pick };
+    }
     if (table === 'media' && method === 'POST') return addMedia(body);
     if (table === 'state' && method === 'GET') {
       return {
@@ -1044,6 +1103,7 @@ export const createApp = (host: Host) => {
           asks: body.asks !== false,
           eyes: body.eyes === true,
           shrink: body.shrink !== false,
+          files: { pictures: obj(body.files).pictures !== false, voice: obj(body.files).voice !== false, documents: obj(body.files).documents !== false },
         };
         if (host.saveNotify && (address || !wantsNotice)) host.saveNotify(address);
         store.put('settings', next);
@@ -1127,10 +1187,17 @@ export const createApp = (host: Host) => {
       }
       if (method === 'DELETE') {
         keepCount(store, c);
+        attach.gone(id);
         store.remove('conversations', id);
         return {};
       }
-      if (verb === 'reply') live.answer(c, me, text(body.text, 4000, 'Your reply', true));
+      if (verb === 'reply') {
+        const words = text(body.text, 4000, 'Your reply', !(Array.isArray(body.files) && body.files.length));
+        live.answer(c, me, words, false, attach.attach(c, body.files, 'person'));
+      } else if (verb === 'drop') {
+        attach.drop(c, text(body.id, 40, 'File', true), 'person');
+        return {};
+      }
       else if (verb === 'join') {
         if (live.join(c, me)) save(c);
       } else if (verb === 'writing') {
@@ -1231,12 +1298,14 @@ export const createApp = (host: Host) => {
 
   /** Deletes chats that are older than the owner wants to keep. */
   const tidy = () => {
+    attach.tidy();
     const days = settings().keepDays;
     if (!days) return 0;
     const old = new Date(Date.parse(now()) - days * 864e5).toISOString();
     const gone = store.list('conversations').filter((c) => c.updatedAt < old && c.status !== 'waiting' && !busy.has(c.id));
     for (const c of gone) {
       keepCount(store, c);
+      attach.gone(c.id);
       store.remove('conversations', c.id);
     }
     return gone.length;
@@ -1259,7 +1328,36 @@ export const createApp = (host: Host) => {
     }
   };
 
-  return { handle, settings, tidy, refresh, begin, connectPlan, mail: live.mail, nameOwner: live.nameOwner, arrived: live.arrived, hear: live.hear, team: (c: Conversation) => team(store, c) };
+  /** One file, on its way in or out. */
+  const file = async (req: FileRequest): Promise<FileResponse> => {
+    try {
+      const [side, a, b, ...more] = req.path.replace(/^\/api\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+      let c: Conversation | undefined;
+      let by: 'visitor' | 'person' = 'visitor';
+      let rest = [b, ...more];
+      if (side === 'owner') {
+        const me = req.agent ? store.get('people', req.agent) : req.owner ? live.owner() : undefined;
+        if (!me) throw new Refuse(401, 'Sign in first.');
+        c = a === 'conversations' && b ? store.get('conversations', b) : undefined;
+        if (!c || !live.sees(me)(c)) throw new Refuse(404, 'That conversation is not here.');
+        by = 'person';
+        rest = more;
+      } else if (side === 'chat') c = mine(a, req.token);
+      if (!c || rest[0] !== 'file') throw new Refuse(404, 'Nothing here.');
+      if (req.method === 'POST' && req.data) return { status: 200, body: await attach.take(c, by, String(req.name ?? '').slice(0, 300), req.data, req.secs) };
+      if (req.method !== 'GET' || !rest[1]) throw new Refuse(405, 'Not possible.');
+      const { file: f, data } = await attach.open(c, rest[1]);
+      // A visitor sees what someone on the team has sent, not what they are still choosing.
+      if (by === 'visitor' && f.by === 'person' && !f.sent) throw new Refuse(404, 'That file is not here any more.');
+      return { status: 200, type: f.type, name: f.name, data };
+    } catch (e) {
+      if (e instanceof Refuse) return { status: e.status, body: { error: e.message } };
+      host.log?.(`${req.method} ${req.path}: ${(e as Error).stack ?? e}`);
+      return { status: 500, body: { error: 'Something went wrong here. Please try again.' } };
+    }
+  };
+
+  return { handle, file, settings, tidy, refresh, begin, connectPlan, mail: live.mail, nameOwner: live.nameOwner, arrived: live.arrived, hear: live.hear, team: (c: Conversation) => team(store, c) };
 };
 
 export type App = ReturnType<typeof createApp>;
@@ -1279,6 +1377,8 @@ export type Door = {
   eyes: boolean;
   /** The page steps back into a frame while a bot guides. */
   shrink: boolean;
+  /** What can be sent here. */
+  takes: { pictures: boolean; voice: boolean; documents: boolean };
   lead: string;
   bots: { id: string; name: string; role: string; color: string }[];
 };

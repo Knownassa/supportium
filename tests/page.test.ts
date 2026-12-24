@@ -58,6 +58,8 @@ before(async () => {
       // What a simulated page has no layout for.
       Object.assign(w, { structuredClone, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
       Object.defineProperty(w, 'crypto', { value: crypto });
+      let urls = 0;
+      Object.assign(w.URL, { createObjectURL: () => `blob:https://demo.example/${++urls}`, revokeObjectURL: () => {} });
       // Newer browsers answer with a promise here.
       Object.assign(w.Element.prototype, { scrollIntoView: () => Promise.resolve(), scrollTo: () => Promise.resolve() });
       Object.assign(w.Element.prototype, { checkVisibility(this: Element): boolean { const up = this.parentElement ?? (this.getRootNode() as ShadowRoot).host; return !this.hasAttribute('hidden') && (!up || up.checkVisibility()); } });
@@ -382,10 +384,9 @@ test('the owner adds a teammate, and Settings says how to answer from Slack', as
   await press(() => part().querySelector('.connect')!, 'Add the team');
   await until('the new team', () => /Night shift.*Tanim/.test(text(part().querySelector('.people'))));
   // Something half written follows along from one part to the next, and can be undone.
-  await open('General', /What every bot should know/);
-  const company = part().querySelector<HTMLInputElement>('input')!;
-  Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(company, 'Nouka Prints and Frames');
-  company.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  await open('Brand', /What every bot should know/);
+  await open('Files and safety', /Virus scanner: Example scanner.*None so far/);
+  part().querySelector<HTMLButtonElement>('[role=switch]')!.click();
   await open('Old chats', /not saved/);
   await press(() => part().querySelector('.unsaved')!, 'Undo');
   await until('nothing left to save', () => !part().querySelector('.unsaved'));
@@ -410,6 +411,37 @@ test('the owner tries the choice of AI models, and a subscription is only for th
   assert.match(text(fields[2]), /You, in this dashboard.*Its own choice/);
   await press(() => fields[0], 'example-large');
   assert.ok(!button(fields[0].querySelector('.picker .row')!, 'Claude Code'), 'visitors never get a subscription');
+  assert.deepEqual(errors, []);
+});
+
+test('a visitor pastes a picture, a bad file is stopped, and the owner sees both sides', async () => {
+  await visit('shop');
+  if (chat().querySelector<HTMLElement>('.panel')!.hidden) chat().querySelector<HTMLButtonElement>('.launch')!.click();
+  await until('an open chat', () => !chat().querySelector<HTMLElement>('.panel')!.hidden);
+  const { File, Event } = dom.window;
+  const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
+  const box = chat().querySelector('textarea')!;
+  const paste = (...files: File[]) => box.dispatchEvent(Object.assign(new Event('paste', { cancelable: true }), { clipboardData: { files, getData: () => '' } }));
+  paste(new File([PNG as BlobPart], 'broken frame.png', { type: 'image/png' }), new File(['<script>1</script>'], 'notes.txt', { type: 'text/plain' }));
+  await until('both files to be checked', () => chat().querySelector('.going.ready') && chat().querySelector('.going.bad'));
+  assert.match(text(chat().querySelector('.going.bad')), /notes\.txt.*(program|page|code|kind)/i);
+  const said = chat().querySelectorAll('.m.mine').length;
+  chat().querySelector('form.bar')!.dispatchEvent(new Event('submit', { cancelable: true }));
+  await until('the picture in the chat', () => chat().querySelectorAll('.m.mine').length > said && chat().querySelector('.m.mine:last-of-type .pictured, .m.mine .pictured'));
+  await until('an answer', () => !chat().querySelector('.think'));
+  assert.ok(!chat().querySelector('.going'), 'the tray is empty again');
+  await visit('demo');
+  await press(() => desk().querySelector('.rfoot')!, 'Settings');
+  await press(() => d.querySelector('.setnav')!, 'Files and safety');
+  await until('the file that was stopped', () => /notes\.txt/.test(text(d.querySelector('.stops'))));
+  await press(() => d.querySelector('.stops')!, 'See the chat');
+  await until('the picture on the other side', () => d.querySelector('.feed .pictured'));
+  const pick = d.querySelector<HTMLInputElement>('.compose input[type=file]')!;
+  Object.defineProperty(pick, 'files', { configurable: true, value: [new File(['12:01 it broke'], 'log.txt', { type: 'text/plain' })] });
+  pick.dispatchEvent(new Event('change', { bubbles: true }));
+  await until('the file to be checked', () => /Checked/.test(text(d.querySelector('.compose .tray'))));
+  d.querySelector('.compose form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await until('the file in the chat', () => /log\.txt/.test(text(d.querySelector('.feed .yours .filed'))));
   assert.deepEqual(errors, []);
 });
 

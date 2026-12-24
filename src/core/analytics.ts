@@ -1,5 +1,6 @@
 // Counts what the bots did, day by day: chats, who solved them, tokens and what those cost.
 
+import { gist } from './attach.ts';
 import type { Store } from './store.ts';
 import type { Basis, Conversation, DayCount, Price, Settings, Usage } from './types.ts';
 
@@ -137,7 +138,7 @@ export const analyse = (store: Store, s: Settings, length: number, now: string):
     add(m);
   }
   const top = store.list('conversations').filter((c) => counts(c) && c.used && c.createdAt.slice(0, 10) >= since)
-    .map((c) => ({ id: c.id, visitor: c.visitor, botId: c.botId, asked: (c.messages.find((m) => m.from === 'visitor')?.text ?? '').slice(0, 90), at: c.updatedAt, tokens: allTokens(c.used!) }))
+    .map((c) => ({ id: c.id, visitor: c.visitor, botId: c.botId, asked: gist(c.messages.find((m) => m.from === 'visitor')!).slice(0, 90), at: c.updatedAt, tokens: allTokens(c.used!) }))
     .sort((a, b) => b.tokens - a.tokens).slice(0, 5);
   const each = (n: number) => Math.round(n / mine.replies);
   return {

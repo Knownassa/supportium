@@ -1,19 +1,26 @@
 import type { Door, VisitorConversation, VisitorMessage } from '../core/api.ts';
 import type { FaceOf } from '../core/live.ts';
-import type { Pin } from '../core/types.ts';
+import type { Attached, Pin } from '../core/types.ts';
 import { faceSvg, initials, inkOn } from '../core/face.ts';
 import { HOME } from '../core/links.ts';
 import { h, ICONS, richText, svg } from './dom.ts';
 import { Guide, type GuideState } from './guide.ts';
 import { nameable, readPage } from './page.ts';
 import { forgetRecording, record, savedRecording } from './record.ts';
+import { canShoot, shoot } from './shot.ts';
 import { css } from './styles.ts';
+import { openTray, openViewer } from './tray.ts';
+import { canRecord, clock, startVoice, type Recording } from './voice.ts';
 import { watchStuck } from './watch.ts';
 import { speak } from './words.ts';
 
 export interface Transport {
   get(path: string, token?: string): Promise<any>;
   post(path: string, body: unknown, token?: string): Promise<any>;
+  /** Sends a file into a chat. */
+  file(path: string, data: Blob, about: { name: string; secs?: number }, token?: string): Promise<Attached>;
+  /** Opens a file of a chat. */
+  open(path: string, token?: string): Promise<Blob>;
 }
 export interface Options {
   door: string;
@@ -110,8 +117,29 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   const box = h('textarea', { rows: '1', placeholder: w.type, 'aria-label': w.type, maxlength: '2000' });
   const go = h('button', { class: 'go', type: 'submit', 'aria-label': w.send, disabled: true }, svg(ICONS.send));
   const held = h('div', { class: 'held', hidden: true });
+  const { takes } = door;
+  const tray = openTray({
+    w,
+    send: async (data, name) => {
+      await begin();
+      return transport.file(`/api/chat/${saved!.id}/file`, data, { name }, saved!.token);
+    },
+    drop: (id) => { if (saved) void transport.post(`/api/chat/${saved.id}/drop`, { id }, saved.token).catch(() => {}); },
+    changed: () => ready(),
+  });
+  const viewer = openViewer(root, w, (id) => transport.open(`/api/chat/${saved!.id}/file/${id}`, saved!.token));
+  const tool = (icon: string, label: string, press: () => void) => h('button', { class: 'tool', type: 'button', title: label, 'aria-label': label, onclick: press }, svg(icon));
+  const picker = h('input', { type: 'file', multiple: true, hidden: true, accept: `image/*,.txt,.log,.csv,.md${takes.documents ? ',.pdf,.docx,.xlsx,.pptx' : ''}`, onchange: () => { tray.add([...(picker.files ?? [])]); picker.value = ''; box.focus(); } });
+  const files = takes.pictures || takes.documents;
+  const mic = takes.voice && canRecord() && h('button', { class: 'go mic', type: 'button', title: w.voice, 'aria-label': w.voice, onclick: () => void speakUp() }, svg(ICONS.mic));
+  const talkbar = h('div', { class: 'talkbar', hidden: true });
   const bar = h('form', { class: 'bar', onsubmit: (e: Event) => { e.preventDefault(); void send(box.value); } },
-    door.guide && h('button', { class: 'tool', type: 'button', title: w.point, 'aria-label': w.point, onclick: () => aim() }, svg(ICONS.point)), box, go);
+    files && tray.el, box,
+    h('div', { class: 'tools' },
+      files && picker, files && tool(ICONS.clip, w.attach, () => picker.click()),
+      takes.pictures && canShoot() && tool(ICONS.shot, w.shot, () => void snap()),
+      door.guide && tool(ICONS.point, w.point, () => aim()), h('span', { class: 'gap' }), mic, go),
+    talkbar);
   const head = h('div', { class: 'headpic' }, svg(faceSvg(lead.color), 'pic'));
   const title = h('b', {}, door.name);
   const reach = h('button', { class: 'tool', type: 'button', title: w.person, 'aria-label': w.person, onclick: () => void call('person', {}) }, svg(ICONS.person));
@@ -127,17 +155,45 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
         reach, again,
         h('button', { class: 'tool', type: 'button', title: w.close, 'aria-label': w.close, onclick: () => show(false) }, svg(ICONS.close))),
       h('div', { class: `hello${welcome.length > 110 ? ' long' : ''}` }, h('div', {}, richText(welcome), h('div', { class: 'crew', 'aria-hidden': 'true' }, ...crew.map((c) => svg(faceSvg(c))))))),
-    h('div', { class: 'sheet' }, stub, log, held, bar,
+    h('div', { class: 'sheet' }, stub, log, held, bar, h('div', { class: 'drop', 'aria-hidden': 'true' }, svg(ICONS.file), w.dropHere),
       h('a', { class: 'foot', href: HOME, target: '_blank', rel: 'noopener', 'aria-label': `${w.by} ${w.site}` }, w.by, svg(faceSvg('#3fb6c9')), h('b', {}, 'Supportium'))));
   wrap.append(panel, launch);
   root.append(wrap);
   into.append(host);
 
+  /** Send is there when there is something to send. Until then, its place belongs to the microphone. */
+  const ready = () => {
+    const some = !!box.value.trim() || tray.any;
+    go.disabled = !some || sending;
+    if (mic) { mic.hidden = some; go.hidden = !some; }
+  };
+  ready();
   box.addEventListener('input', () => {
-    go.disabled = !box.value.trim() || sending;
-    box.style.height = '42px';
-    box.style.height = `${Math.min(120, box.scrollHeight)}px`;
+    ready();
+    box.style.height = '40px';
+    box.style.height = `${Math.min(140, box.scrollHeight)}px`;
   });
+  if (files) {
+    box.addEventListener('paste', (e) => {
+      const got = [...(e.clipboardData?.files ?? [])];
+      // Some programs copy a text and a picture of it. The text is what is meant.
+      if (!got.length || e.clipboardData!.getData('text/plain')) return;
+      e.preventDefault();
+      tray.add(got);
+    });
+    let over = 0;
+    const carries = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+    panel.addEventListener('dragenter', (e) => { if (carries(e)) { over++; panel.classList.add('over'); } });
+    panel.addEventListener('dragleave', (e) => { if (carries(e) && --over <= 0) { over = 0; panel.classList.remove('over'); } });
+    panel.addEventListener('dragover', (e) => { if (carries(e)) e.preventDefault(); });
+    panel.addEventListener('drop', (e) => {
+      if (!carries(e)) return;
+      e.preventDefault();
+      over = 0;
+      panel.classList.remove('over');
+      tray.add([...(e.dataTransfer?.files ?? [])]);
+    });
+  }
   box.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
@@ -314,23 +370,33 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       setTimeout(() => { if (!gone) ahead = { at: Date.now(), y: scrollY, page: readPage(scope, true) }; }, 60);
     }
   });
-  const send = async (words: string) => {
+  const send = async (words: string, voice?: Attached) => {
     const said = words.trim();
-    if (!said) return;
+    const typed = said === box.value.trim();
+    if (!said && !voice && !tray.any) return;
     if (sending) {
-      queued = said === box.value.trim() ? '' : said;
+      queued = typed ? '' : said;
       return;
     }
+    // What was picked goes along with what is typed, not with a question that was pressed.
+    if (typed && tray.busy) {
+      sending = true;
+      go.disabled = true;
+    }
+    const along: Attached[] = voice ? [voice] : typed ? await tray.collect() : [];
+    sending = false;
+    if (!said && !along.length) return void draw();
     const held = pin;
     pin = null;
     box.value = '';
     box.dispatchEvent(new Event('input'));
     talk = talk ?? { id: '', status: 'bot', botId: lead.id, messages: [] };
-    talk.messages.push({ id: 'now', from: 'visitor', text: said, at: '', unsure: false, ...(held && { pin: held }) });
-    const ok = await call('message', { text: said, page: look(), ...(held && { pin: held }) });
+    talk.messages.push({ id: 'now', from: 'visitor', text: said, at: '', unsure: false, ...(along.length && { files: along }), ...(held && { pin: held }) });
+    const ok = await call('message', { text: said, page: look(), ...(along.length && { files: along.map((f) => f.id) }), ...(held && { pin: held }) });
     if (!ok) {
       talk.messages = talk.messages.filter((m) => m.id !== 'now');
       if (!box.value) box.value = said;
+      tray.back(along);
       pin = held;
       box.dispatchEvent(new Event('input'));
       draw();
@@ -338,6 +404,9 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   };
   const fresh = () => {
     guide.stop(false);
+    hush();
+    tray.clear();
+    viewer.clear();
     saved = null;
     talk = null;
     pin = null;
@@ -347,6 +416,61 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     keep();
     draw();
     box.focus();
+  };
+
+  // ------------------------------------------------------------- pictures and voice
+  const snap = async () => {
+    const shot = await shoot(root, w, () => { wrap.style.visibility = 'hidden'; return () => { wrap.style.visibility = ''; }; });
+    if (shot && !gone) tray.add([new File([shot], 'screenshot.jpg', { type: 'image/jpeg' })]);
+    if (!gone) box.focus();
+  };
+  let recording: Recording | null = null;
+  /** Ends a recording without sending it. */
+  const hush = () => {
+    recording?.cancel();
+    recording = null;
+    talkbar.hidden = true;
+    bar.classList.remove('speaking');
+  };
+  const speakUp = async () => {
+    if (recording || sending) return;
+    problem = '';
+    const time = h('b', { role: 'timer' }, '0:00');
+    const wave = h('span', { class: 'wave', 'aria-hidden': 'true' });
+    const over = h('button', { class: 'go', type: 'button', title: w.voiceSend, 'aria-label': w.voiceSend, onclick: () => void done() }, svg(ICONS.send));
+    const done = async () => {
+      const r = recording;
+      if (!r) return;
+      recording = null;
+      over.disabled = true;
+      const said = await r.stop();
+      wave.replaceChildren(w.checking);
+      try {
+        await begin();
+        const file = await transport.file(`/api/chat/${saved!.id}/file`, said.data, { name: said.name, secs: said.secs }, saved!.token);
+        hush();
+        await send('', file);
+      } catch (e) {
+        hush();
+        problem = (e as { status?: number }).status ? (e as Error).message : w.offline;
+        draw();
+      }
+    };
+    try {
+      recording = await startVoice((secs, loud) => {
+        time.textContent = clock(secs);
+        wave.append(h('s', { style: `height:${Math.round(12 + loud * 88)}%` }));
+        while (wave.childElementCount > 44) wave.firstElementChild!.remove();
+      }, () => void done());
+    } catch {
+      problem = w.noMic;
+      return draw();
+    }
+    if (gone || !open) return hush();
+    talkbar.replaceChildren(tool(ICONS.bin, w.voiceStop, () => { hush(); box.focus(); }), h('i', { class: 'live' }), time, wave, over);
+    talkbar.hidden = false;
+    bar.classList.add('speaking');
+    over.focus();
   };
 
   // ------------------------------------------------------------- pointing
@@ -415,7 +539,10 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       draw();
       if (matchMedia('(hover: hover)').matches) box.focus();
       if (talk?.status === 'waiting' || talk?.status === 'person') void refresh();
-    } else if (!guide.running) launch.focus({ preventScroll: true });
+    } else {
+      hush();
+      if (!guide.running) launch.focus({ preventScroll: true });
+    }
   };
 
   /** The ticket a visitor fills in to reach a person. */
@@ -520,7 +647,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
         h('div', { class: `m${mine ? ' mine' : ''}${m.from === 'person' ? ' human' : ''}${isNew}` },
           m.from === 'bot' && first && h('div', { class: 'from' }, pic(m.botId), bot(m.botId).name),
           m.from === 'person' && first && h('div', { class: 'from' }, human(known(m.personId)), known(m.personId)?.name ?? w.withPerson),
-          h('div', { class: 'b' }, m.pin && h('span', { class: 'pin' }, svg(ICONS.point), m.pin.label), richText(m.text))),
+          h('div', { class: 'b' }, m.pin && h('span', { class: 'pin' }, svg(ICONS.point), m.pin.label), m.text && richText(m.text), ...(m.files ?? []).map(viewer.show))),
       );
       if (m.from !== 'bot') return;
       const more = extras(m, i === lastBot);
@@ -546,7 +673,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     status.textContent = talk?.status === 'person' ? (here ? door.company || w.online : w.withPerson) : talk?.status === 'waiting' ? w.waiting : door.company && door.company !== door.name ? door.company : w.online;
     held.hidden = !pin;
     if (pin) held.replaceChildren(svg(ICONS.point), h('b', {}, pin.label), ...(door.explain ? [h('button', { class: 'chip', type: 'button', onclick: () => void send(w.whatIs) }, w.whatIs)] : []), h('button', { class: 'tool', type: 'button', 'aria-label': w.close, onclick: () => { pin = null; draw(); } }, svg(ICONS.close)));
-    go.disabled = !box.value.trim() || sending;
+    ready();
   };
 
   // Pick up where the last page left off, including half-way through a guide.
@@ -577,6 +704,8 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       gone = true;
       unwatch();
       stopRecording();
+      hush();
+      viewer.clear();
       clearTimeout(poll);
       guide.destroy();
       removeEventListener('pointermove', watch);

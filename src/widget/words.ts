@@ -14,6 +14,9 @@ const en = {
   recordWords: 'This is what the cursor will say at each stop. Change it as you like.', recordSave: 'Save', recordStop: 'Stop without saving', recorded: 'Saved to the skill. You can close this page.',
   ticket: 'Your ticket', name: 'Your name', email: 'Email', need: 'What do you need?', makeTicket: 'Make a ticket', badEmail: 'That email does not look right.', waitingShort: 'Waiting', isSolved: 'Solved',
   withWho: (n: string) => `With ${n}`, writing: (n: string) => `${n} is writing`, undo: 'Undo', pressIt: (t: string) => `Press “${t}”.`, fillIn: (t: string) => `Fill in “${t}”.`,
+  attach: 'Add a file', shot: 'Take a screenshot', shotHint: 'Drag over the part you mean', shotAll: 'Use all of it', cancel: 'Cancel', voice: 'Record a voice message', voiceSend: 'Send the voice message', voiceStop: 'Throw it away',
+  checking: 'Checking it', checked: 'Checked', remove: 'Remove', dropHere: 'Drop it here', tooLarge: 'This file is too large. The most is 10 MB.', tooMany: 'Five files is the most for one message.', picture: 'Picture',
+  noMic: 'The microphone is not allowed. Your browser can allow it, beside the address of this page.', play: 'Play', pause: 'Pause', openIt: 'Open',
   guiding: (n: string) => `${n} is guiding`, askAbout: 'People often ask', site: 'Supportium, opens in a new tab',
 };
 const bn: typeof en = {
@@ -30,6 +33,9 @@ const bn: typeof en = {
   recordWords: 'প্রতিটি জায়গায় কার্সর এই কথাগুলো বলবে। ইচ্ছেমতো বদলে নিন।', recordSave: 'সেভ করুন', recordStop: 'সেভ না করে বন্ধ করুন', recorded: 'স্কিলে সেভ হয়েছে। এই পেজ বন্ধ করতে পারেন।',
   ticket: 'আপনার টিকেট', name: 'আপনার নাম', email: 'ইমেইল', need: 'আপনার কী দরকার?', makeTicket: 'টিকেট তৈরি করুন', badEmail: 'ইমেইলটা ঠিক মনে হচ্ছে না।', waitingShort: 'অপেক্ষায়', isSolved: 'সমাধান হয়েছে',
   withWho: (n) => `${n} সাথে আছেন`, writing: (n) => `${n} লিখছেন`, undo: 'বাদ দিন', pressIt: (t) => `“${t}” চাপুন।`, fillIn: (t) => `“${t}” পূরণ করুন।`,
+  attach: 'ফাইল যোগ করুন', shot: 'স্ক্রিনশট নিন', shotHint: 'যে অংশটা বোঝাতে চান, টেনে বেছে নিন', shotAll: 'পুরোটা নিন', cancel: 'বাতিল', voice: 'ভয়েস মেসেজ রেকর্ড করুন', voiceSend: 'ভয়েস মেসেজ পাঠান', voiceStop: 'ফেলে দিন',
+  checking: 'যাচাই হচ্ছে', checked: 'যাচাই হয়েছে', remove: 'সরিয়ে দিন', dropHere: 'এখানে ছেড়ে দিন', tooLarge: 'ফাইলটা বেশি বড়। সর্বোচ্চ ১০ MB।', tooMany: 'একটা মেসেজে সর্বোচ্চ পাঁচটা ফাইল।', picture: 'ছবি',
+  noMic: 'মাইক্রোফোনের অনুমতি নেই। এই পেজের ঠিকানার পাশে ব্রাউজার থেকে অনুমতি দিতে পারেন।', play: 'চালান', pause: 'থামান', openIt: 'খুলুন',
   guiding: (n) => `${n} পথ দেখাচ্ছে`, askAbout: 'সবাই যা জানতে চান', site: 'Supportium, নতুন ট্যাবে খুলবে',
 };
 export const speak = () => (document.documentElement.lang.startsWith('bn') ? bn : en);

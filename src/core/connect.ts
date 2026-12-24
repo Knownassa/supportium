@@ -78,3 +78,6 @@ export const candidates = (s: Settings, bot: Bot, own: boolean): Candidate[] => 
   }
   return out;
 };
+
+/** The model that writes voice messages down, at the providers known to have one. */
+export const ears = (c: Pick<Connection, 'kind' | 'baseUrl'>) => (c.kind === 'openai' ? ({ 'https://api.openai.com/v1': 'gpt-transcribe', 'https://api.groq.com/openai/v1': 'whisper-large-v3-turbo' } as Record<string, string>)[c.baseUrl] ?? '' : '');

@@ -1,6 +1,7 @@
 // When a person takes over: tickets, the people of the team, and replies from Slack.
 
 import type { Host } from './api.ts';
+import { gist, inWords } from './attach.ts';
 import { briefOf } from './brief.ts';
 import { isEmail, markOf, Refuse, text } from './check.ts';
 import { learn } from './learning.ts';
@@ -9,7 +10,7 @@ import { has } from './own.ts';
 import { newId } from './store.ts';
 import { clip } from './text.ts';
 import { createMail } from './mail.ts';
-import type { Conversation, Message, Person, Settings, Team, Ticket } from './types.ts';
+import type { Attached, Conversation, Message, Person, Settings, Team, Ticket } from './types.ts';
 
 /** What a visitor may know about someone from the team. */
 export interface FaceOf { id: string; name: string; color: string; /** Changes when the picture does. Empty when there is none. */ photo: string }
@@ -22,8 +23,8 @@ const COLORS = ['#3fb6c9', '#ff8a5c', '#c6de41', '#b79cf0', '#f2b63c', '#6fd3a2'
 const PHOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
 const WRITING = 6000;
 
-export const cleanPhoto = (v: unknown) => {
-  const photo = text(v, 120_000, 'Picture');
+export const cleanPhoto = (v: unknown, most = 120_000) => {
+  const photo = text(v, most, 'Picture');
   if (photo && !PHOTO.test(photo)) throw new Refuse(400, 'That picture could not be used. Try a JPG or a PNG.');
   return photo;
 };
@@ -313,7 +314,8 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
       const s = settings();
       const number = (s.tickets ?? 0) + 1;
       store.put('settings', { ...s, tickets: number });
-      const asked = c.messages.findLast((m) => m.from === 'visitor')?.text.replace(/\*\*/g, '') ?? '';
+      const last = c.messages.findLast((m) => m.from === 'visitor');
+      const asked = last ? gist(last).replace(/\*\*/g, '') : '';
       c.ticket = { number, about: clip(asked, 300), name: '', email: '', at: now() };
     }
     for (const k of ['about', 'name', 'email'] as const) if (t[k]) c.ticket[k] = t[k];
@@ -390,13 +392,13 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
     say(c, { from: 'note', personId: who.id, text: speak(c).joined(who.name) });
     return true;
   };
-  const answer = (c: Conversation, who: Person, words: string, inSlack = false) => {
+  const answer = (c: Conversation, who: Person, words: string, inSlack = false, files: Attached[] = []) => {
     join(c, who);
-    say(c, { from: 'person', personId: who.id, text: words });
+    say(c, { from: 'person', personId: who.id, text: words, ...(files.length && { files }) });
     writing.delete(c.id);
     save(c);
     mail.replied(c.id);
-    if (!inSlack) toSlack(c.id, `*${safe(who.name)}:* ${safe(words)}`);
+    if (!inSlack) toSlack(c.id, `*${safe(who.name)}:* ${safe([words, inWords(files)].filter(Boolean).join('\n'))}`);
   };
   /** Gives a chat to another team. */
   const move = (c: Conversation, id: string) => {
@@ -420,14 +422,15 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
     const replies = c.messages.filter((m) => m.from === 'person');
     const first = c.messages.findIndex((m) => m.from === 'person');
     const asked = c.messages.slice(0, first).filter((m) => m.from === 'visitor');
-    if (replies.length && asked.length && c.status !== 'solved') {
+    const kept = replies.map((m) => m.text).filter(Boolean).join('\n\n');
+    if (kept && asked.length && c.status !== 'solved') {
       const linked = c.messages.map((m) => m.suggestionId).findLast(Boolean);
       const known = linked ? store.get('suggestions', linked) : undefined;
       learn(store, now(), {
         kind: 'answer',
-        question: known?.question ?? asked.at(-1)!.text.replace(/\*\*/g, ''),
+        question: known?.question ?? gist(asked.at(-1)!).replace(/\*\*/g, ''),
         title: known?.title,
-        body: replies.map((m) => m.text).join('\n\n'),
+        body: kept,
         basis: 'person',
         botId: c.botId,
         conversationId: c.id,

@@ -87,6 +87,16 @@ export const Dashboard = ({ call, transport, base, hash, signOut, joinAt, notice
     return () => clearTimeout(t);
   }, [toast]);
 
+  // On the owner's own server, the browser tab wears the business's icon.
+  const icon = state?.settings.brand?.icon;
+  useEffect(() => {
+    if (!base) return;
+    const link = document.querySelector<HTMLLinkElement>('link[rel=icon]');
+    const was = link?.href;
+    if (link && icon) link.href = icon;
+    return () => { if (link && was) link.href = was; };
+  }, [icon, base]);
+
   const go = useCallback((p: PageName, to?: string) => {
     if (hash) location.hash = to ? `${p}/${to}` : p;
     setPlace([p, to]);

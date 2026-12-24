@@ -6,8 +6,20 @@ services:
     environment:
       SUPPORTIUM_SECRET: ${SUPPORTIUM_SECRET:-}
       TRUST_PROXY: ${TRUST_PROXY:-}
+      CLAMAV: ${CLAMAV:-}
     volumes:
       - supportium:/data
     restart: unless-stopped
+  # A virus scanner for files in chats. It needs about 3 GB of memory. To switch it on, put these
+  # two lines into a file named .env beside this one, and run docker compose up -d again:
+  #   COMPOSE_PROFILES=scan
+  #   CLAMAV=clamav:3310
+  clamav:
+    image: clamav/clamav:1.4
+    profiles: [scan]
+    volumes:
+      - clamav:/var/lib/clamav
+    restart: unless-stopped
 volumes:
   supportium:
+  clamav:

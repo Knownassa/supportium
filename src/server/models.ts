@@ -59,7 +59,7 @@ export const anthropicModel = (apiKey: string, model: string, baseURL?: string):
           if (result === STOP) return '';
           const block: Anthropic.ToolResultBlockParam = { type: 'tool_result', tool_use_id: b.id, content: wordsOf(result) };
           if (typeof result !== 'string') {
-            block.content = [{ type: 'text', text: result.text }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: result.image.slice(result.image.indexOf(',') + 1) } }];
+            block.content = [{ type: 'text', text: result.text }, { type: 'image', source: { type: 'base64', media_type: /^data:(image\/(?:jpeg|png|webp))/.exec(result.image)?.[1] as 'image/jpeg' ?? 'image/jpeg', data: result.image.slice(result.image.indexOf(',') + 1) } }];
             shown = { block, seen: result };
           }
           results.push(block);
@@ -148,6 +148,16 @@ export const openaiModel = (apiKey: string, model: string, baseUrl: string): Mod
     throw new ModelError('The model took too many steps.');
   },
 });
+
+/** Writes a voice message down, with any provider that has OpenAI's address for it. */
+export const openaiHear = async (apiKey: string, model: string, baseUrl: string, data: Uint8Array, type: string, name: string) => {
+  const form = new FormData();
+  form.set('file', new Blob([data as BlobPart], { type }), name);
+  form.set('model', model);
+  const res = await fetch(`${baseUrl}/audio/transcriptions`, { method: 'POST', signal: AbortSignal.timeout(TIMEOUT), headers: apiKey ? { authorization: `Bearer ${apiKey}` } : {}, body: form });
+  if (!res.ok) throw new ModelError(res.status === 404 ? 'This provider cannot write voice messages down, or does not know that model.' : explain(res.status));
+  return String(((await res.json()) as { text?: string }).text ?? '');
+};
 
 /** Kinds of model that cannot hold a conversation. */
 const NOT_CHAT = /embed|whisper|tts|audio|transcri|speech|image|dall-e|imagen|veo|sora|moderation|rerank|realtime|guard|ocr|lyria|aqa/i;

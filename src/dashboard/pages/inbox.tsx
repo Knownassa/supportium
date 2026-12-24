@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Brief } from '../../core/brief.ts';
 import { allTokens } from '../../core/analytics.ts';
 import type { Conversation } from '../../core/types.ts';
@@ -6,6 +6,7 @@ import { ago, useDesk } from '../client.ts';
 import { Bubble, Room, Said } from '../feed.tsx';
 import { Avatar, Button, Delete, Empty, Face, Field } from '../ui.tsx';
 import { Composer } from '../composer.tsx';
+import { FilesContext } from '../files.tsx';
 
 type Chat = Conversation & { notes: Brief | null };
 
@@ -27,7 +28,7 @@ const Notes = ({ b, chat }: { b: Brief; chat: Chat }) => {
 
 /** One visitor's chat, and a place to step in. */
 export const Inbox = () => {
-  const { state: s, call, act, go, id } = useDesk();
+  const { state: s, call, act, go, id, transport } = useDesk();
   const [chat, setChat] = useState<Chat | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const stamp = s.conversations.find((c) => c.id === id)?.updatedAt;
@@ -43,6 +44,8 @@ export const Inbox = () => {
   }, [id, stamp, call, live]);
   // In braces: newer browsers return a promise here, and React would take it for a cleanup.
   useEffect(() => { void end.current?.scrollIntoView({ block: 'nearest' }); }, [chat?.id, chat?.messages.length, chat?.status]);
+  const at = `/api/owner/conversations/${id}/file`;
+  const openFile = useCallback((file: string) => transport.open(`${at}/${file}`), [transport, at]);
   const agent = s.me.role !== 'owner';
   if (!chat || chat.id !== id) return <Empty title={s.conversations.length ? 'Pick a visitor to read their chat' : 'No visitors yet'}>{!s.conversations.length && (agent ? 'When someone asks for a person, their ticket shows up here.' : 'Add a bot to your website, and every chat shows up here.')}</Empty>;
   const bot = s.bots.find((b) => b.id === chat.botId);
@@ -66,9 +69,10 @@ export const Inbox = () => {
         {chat.messages.some((m) => m.from === 'person') && chat.status !== 'solved' && <p className="hint">Marking it as solved also turns the reply into a draft for the knowledge base.</p>}
         {!agent && <Delete what="chat" run={() => act(() => call('DELETE', `conversations/${id}`), 'Deleted').then(() => go('home'))} />}
       </div>}
-      foot={<Composer key={id} label={`Reply to ${chat.visitor}`} hint={joined ? (mine ? '' : `${who?.name ?? 'Someone'} is in this chat. You join it when you reply.`) : `${bot?.name} steps back once you reply.`} typing={() => joined && mine && void call('POST', `conversations/${id}/writing`).catch(() => {})} send={async (text) => !!(await change('reply', '', { text }))} />}>
+      foot={<Composer key={id} label={`Reply to ${chat.visitor}`} hint={joined ? (mine ? '' : `${who?.name ?? 'Someone'} is in this chat. You join it when you reply.`) : `${bot?.name} steps back once you reply.`} typing={() => joined && mine && void call('POST', `conversations/${id}/writing`).catch(() => {})} files={{ send: (data, name, secs) => transport.file(at, data, { name, secs }), drop: (file) => void call('POST', `conversations/${id}/drop`, { id: file }).catch(() => {}) }}
+        send={async (text, files) => !!(await change('reply', '', { text, files: files.map((f) => f.id) }))} />}>
       {t && <div className={`stub ${chat.status}`}><b>#{t.number}</b><span><strong>{t.about || 'They asked for a person'}</strong><i>{[t.name || chat.visitor, t.email].filter(Boolean).join(', ')}</i></span><time>{ago(t.at)}</time></div>}
-      {chat.messages.map((m) => <Bubble key={m.id} m={m} bots={s.bots} people={s.people} me={s.me.id} />)}
+      <FilesContext.Provider value={openFile}>{chat.messages.map((m) => <Bubble key={m.id} m={m} bots={s.bots} people={s.people} me={s.me.id} />)}</FilesContext.Provider>
       {chat.notes && chat.status === 'waiting' && <Notes b={chat.notes} chat={chat} />}
       <div ref={end} />
     </Room>

@@ -1,5 +1,6 @@
 // <script src="https://your-supportium/widget.js" data-bot="grp_front" defer></script>
 import { mountChat, type Chat, type Transport } from './chat.ts';
+import { getFile, putFile } from './post.ts';
 
 const tag = document.currentScript as HTMLScriptElement | null;
 // Supportium may live in a folder of its address, so the folder counts too.
@@ -19,6 +20,8 @@ const ask = async (method: string, path: string, token?: string, body?: unknown)
 const transport: Transport = {
   get: (path, token) => ask('GET', path, token),
   post: (path, body, token) => ask('POST', path, token, body),
+  file: (path, data, about, token) => putFile(base + path, data, about, token ? { 'x-supportium-chat': token } : {}, 'omit'),
+  open: (path, token) => getFile(base + path, token ? { 'x-supportium-chat': token } : {}, 'omit'),
 };
 
 const start = async () => {

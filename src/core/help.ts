@@ -1,6 +1,7 @@
 // The public help center: articles that the owner marked as public, as plain web pages.
 // It returns HTML text, so the server and the demo on the website show the same thing.
 
+import { brandOf } from './brand.ts';
 import { HOME } from './links.ts';
 import { faceSvg, inkOn } from './face.ts';
 import { plainText, rich, type Inline } from './rich.ts';
@@ -56,7 +57,7 @@ const STYLE = `
 .help{--bg:light-dark(#f6faf8,#071c21);--card:light-dark(#fff,#0f2a30);--ink:light-dark(#0b2328,#eaf4f1);--mute:light-dark(#50686c,#9db4b6);--line:light-dark(#d9e5e1,#1d3d45);--soft:light-dark(#e6f0ed,#143138);color-scheme:light dark;margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:17px/1.65 "Plus Jakarta Sans Variable","Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif}
 .help a{color:inherit}.help :focus-visible{outline:3px solid var(--brand);outline-offset:3px;border-radius:8px}
 .help .hero{background:var(--brand);color:var(--on);padding:22px 24px 26px;position:relative}.help .hero .in{position:relative}.help .peek{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none}.help .peek svg{position:absolute;right:max(24px,calc(50% - 540px));bottom:-46px;width:330px;height:330px}.help .hero.big{padding-bottom:68px;border-radius:0 0 56px 14px}.help .in{width:100%;max-width:1040px;margin:0 auto}
-.help .hbar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px}.help .home{display:flex;align-items:center;gap:11px;font-size:18px;font-weight:750;text-decoration:none;letter-spacing:-.01em}.help .home img{width:36px;height:36px;border-radius:11px;object-fit:cover}.help .site{padding:9px 16px;border-radius:22px;background:color-mix(in srgb,var(--on) 12%,transparent);font-size:15px;font-weight:650;text-decoration:none}
+.help .hbar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px}.help .home{display:flex;align-items:center;gap:11px;font-size:18px;font-weight:750;text-decoration:none;letter-spacing:-.01em}.help .home img{display:block;width:auto;height:auto;max-width:min(210px,52vw);max-height:42px;object-fit:contain}.help .home.pic img{padding:7px 13px;box-sizing:content-box;border-radius:16px 16px 5px 16px;background:#fff}.help .site{padding:9px 16px;border-radius:22px;background:color-mix(in srgb,var(--on) 12%,transparent);font-size:15px;font-weight:650;text-decoration:none}
 .help h1{margin:52px 0 0;max-width:17ch;font-size:clamp(34px,5.4vw,58px);line-height:1.06;letter-spacing:-.035em;font-weight:760;text-wrap:balance}.help .lead{margin:14px 0 0;max-width:52ch;font-size:19px;opacity:.86}
 .help .seek{position:relative;display:flex;align-items:center;margin-top:28px;max-width:640px;height:62px;padding:0 8px 0 22px;border-radius:31px 31px 10px 31px;background:light-dark(#fff,#0b2328);color:var(--ink)}.help .small .seek{margin:14px 0 0;height:50px;max-width:460px}
 .help .seek input{flex:1;min-width:0;height:100%;border:0;background:none;color:inherit;font:inherit;outline:none}.help .seek:focus-within{outline:3px solid color-mix(in srgb,var(--on) 55%,transparent);outline-offset:2px}.help .seek button{height:calc(100% - 16px);padding:0 20px;border:0;border-radius:24px 24px 7px 24px;background:var(--ink);color:var(--bg);font:inherit;font-weight:700;font-size:16px;cursor:pointer}
@@ -72,7 +73,7 @@ const STYLE = `
 .help blockquote,.help .call{margin:22px 0;padding:18px 22px;border-radius:22px 22px 22px 7px;background:var(--soft)}.help blockquote p:last-child,.help .call p:last-child{margin:0}.help .call{position:relative;padding-left:58px;background:light-dark(#dff1f5,#123741)}.help .call::before{content:"i";position:absolute;left:21px;top:21px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:light-dark(#2d6e7e,#3fb6c9);color:light-dark(#fff,#071c21);font-size:14px;font-weight:800;line-height:1}.help .call.tip::before{content:"✓";background:light-dark(#5d7410,#c6de41)}.help .call.warning::before{content:"!";background:light-dark(#b3470f,#ff8a5c)}.help .call.tip{background:light-dark(#edf6c4,#2c3a10)}.help .call.warning{background:light-dark(#ffe5d6,#43240f)}
 .help .toc{position:sticky;top:28px;align-self:start;font-size:15.5px}.help .toc b{display:block;margin-bottom:8px}.help .toc a{display:block;padding:6px 0;color:var(--mute);text-decoration:none;line-height:1.4}.help .toc a:hover{color:var(--ink)}
 .help .vote{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:48px;padding:20px 24px;border-radius:26px 26px 26px 8px;background:var(--card);border:1.5px solid var(--line)}.help .vote b{margin-right:auto}.help .vote button{min-width:76px;min-height:44px;padding:0 18px;border:1.5px solid var(--line);border-radius:22px;background:none;color:inherit;font:inherit;font-weight:650;cursor:pointer;transition:transform .16s,background .16s}.help .vote button:hover{background:var(--soft)}.help .vote button:active{transform:scale(.96)}
-.help .next{margin-top:48px}.help .next h2{margin:0 0 6px;font-size:20px}.help footer{padding:26px 24px 34px;color:var(--mute);font-size:15px}.help mark{background:color-mix(in srgb,var(--brand) 45%,transparent);color:inherit;border-radius:4px}
+.help .next{margin-top:48px}.help .next h2{margin:0 0 6px;font-size:20px}.help .us{display:flex;align-items:center;gap:20px;margin-bottom:26px;padding-top:26px;border-top:1.5px solid var(--line);color:var(--ink)}.help .us img{flex:none;max-width:120px;max-height:52px;object-fit:contain}.help .us p{margin:2px 0 0;max-width:62ch;color:var(--mute)}.help footer{padding:26px 24px 34px;color:var(--mute);font-size:15px}.help mark{background:color-mix(in srgb,var(--brand) 45%,transparent);color:inherit;border-radius:4px}
 @media (max-width:860px){.help .peek{display:none}.help .shelf .rows{margin-top:0}.help .read{grid-template-columns:minmax(0,1fr)}.help .toc{display:none}.help .shelf{grid-template-columns:1fr}.help h1{margin-top:34px}.help .hero.big{padding-bottom:44px;border-radius:0 0 38px 12px}}
 @media (prefers-reduced-motion:reduce){.help *{transition:none!important;scroll-behavior:auto!important}}
 `;
@@ -95,16 +96,17 @@ export interface HelpPage {
 export const helpPage = (store: Store, s: Settings, path: string, q = '', at = '/help'): HelpPage | null => {
   const h = s.help;
   if (!h?.on) return null;
+  const look = brandOf(s);
   const all = publicOnes(store);
   const shelves = store.list('collections').sort((a, b) => a.order - b.order).map((c) => ({ c, list: all.filter((a) => a.collectionId === c.id) })).filter((x) => x.list.length);
   const loose = all.filter((a) => !shelves.some((x) => x.c.id === a.collectionId));
   const site = s.origins[0] ?? '';
   const rows = (list: Article[]) => `<ul class="rows">${list.map((a) => `<li><a href="${at}/${articlePath(a)}"><span><b>${esc(a.title)}</b>${a.about ? `<small>${esc(a.about)}</small>` : ''}</span>${ARROW}</a></li>`).join('')}</ul>`;
-  const wrap = (hero: string, main: string, big = false) => `<div class="help" style="--brand:${h.color};--on:${inkOn(h.color)}">
-<header class="hero ${big ? 'big' : 'small'}">${big && h.door ? `<div class="peek">${faceSvg('#ffffff')}</div>` : ''}<div class="in"><div class="hbar"><a class="home" href="${at}">${h.logo ? `<img src="${esc(h.logo)}" alt="">` : ''}${esc(h.title)}</a>${site ? `<a class="site" href="${esc(site)}">${esc(new URL(site).hostname.replace(/^www\./, ''))}</a>` : ''}</div>
+  const wrap = (hero: string, main: string, big = false) => `<div class="help" style="--brand:${look.color};--on:${inkOn(look.color)}">
+<header class="hero ${big ? 'big' : 'small'}">${big && h.door ? `<div class="peek">${faceSvg('#ffffff')}</div>` : ''}<div class="in"><div class="hbar"><a class="home${look.plate && look.logo ? ' pic' : ''}" href="${at}"${look.nameless ? ` aria-label="${esc(h.title)}"` : ''}>${look.logo ? `<img src="${esc(look.logo)}" alt="">` : ''}${look.nameless ? '' : esc(h.title)}</a>${site ? `<a class="site" href="${esc(site)}">${esc(new URL(site).hostname.replace(/^www\./, ''))}</a>` : ''}</div>
 ${hero}<form class="seek" role="search" action="${at}"><input name="q" type="search" value="${esc(q)}" placeholder="Search for an answer" aria-label="Search for an answer" autocomplete="off"><button>Search</button><ul class="hits"></ul></form></div></header>
 <main><div class="in">${main}</div></main>
-<footer><div class="in">Powered by <a href="${HOME}">Supportium</a></div></footer></div>`;
+<footer><div class="in">${look.line || look.logo ? `<div class="us">${look.logo ? `<img src="${esc(look.logo)}" alt="">` : ''}<div><b>${esc(s.company || h.title)}</b>${look.line ? `<p>${esc(look.line)}</p>` : ''}</div></div>` : ''}Powered by <a href="${HOME}">Supportium</a></div></footer></div>`;
   const [kind, id] = path.replace(/^\/+/, '').split('/');
 
   if (q.trim() && !kind) {

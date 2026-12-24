@@ -136,6 +136,35 @@ test('other websites are turned away until the owner allows them, and never reac
   assert.equal(form.status, 415);
 });
 
+test('a file goes over the wire as plain bytes, and comes back as something a browser never runs', async () => {
+  const origin = 'https://nouka.example';
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const chat = (await send('POST', '/api/chat', { door: 'grp_front' }, { cookie: '' })).body;
+  const to = `${at}/api/chat/${chat.conversation.id}/file`;
+  const put = async (body: Uint8Array, headers: Record<string, string> = {}, where = to) => { const r = await fetch(where, { method: 'POST', body: body as BodyInit, headers: { 'content-type': 'application/octet-stream', 'x-supportium-chat': chat.token, 'x-supportium-name': encodeURIComponent('ছবি "1".png'), ...headers } }); return { status: r.status, body: (await r.json()) as any }; };
+  const ahead = await fetch(to, { method: 'OPTIONS', headers: { origin } });
+  assert.match(ahead.headers.get('access-control-allow-headers')!, /x-supportium-name/);
+  assert.equal((await put(PNG, { 'content-type': 'multipart/form-data' })).status, 415);
+  assert.equal((await put(PNG, { 'x-supportium-chat': 'guess' })).status, 404);
+  assert.equal((await put(new Uint8Array(10 * 1024 * 1024 + 1))).status, 413);
+  assert.equal((await put(Buffer.from('<script>alert(1)</script>'))).status, 422);
+  const up = await put(PNG, { origin });
+  assert.equal(up.status, 200);
+  assert.ok(!readFileSync(join(dir, 'files', up.body.id)).includes('PNG'), 'encrypted on the disk');
+  const down = await fetch(`${to}/${up.body.id}`, { headers: { 'x-supportium-chat': chat.token } });
+  assert.deepEqual([down.status, down.headers.get('content-type'), down.headers.get('x-content-type-options')], [200, 'image/png', 'nosniff']);
+  assert.match(down.headers.get('content-security-policy')!, /sandbox/);
+  assert.match(down.headers.get('content-disposition')!, /^inline; filename="[^"]+"; filename\*=UTF-8''%E0/);
+  assert.equal((await fetch(`${to}/${up.body.id}`)).status, 404);
+  const mine = `${at}/api/owner/conversations/${chat.conversation.id}/file`;
+  assert.equal((await fetch(`${mine}/${up.body.id}`)).status, 401);
+  assert.equal((await fetch(`${mine}/${up.body.id}`, { headers: { cookie } })).status, 200);
+  const log = await put(Buffer.from('12:01 it broke'), { cookie, 'x-supportium-name': 'log.txt' }, mine);
+  const text = await fetch(`${mine}/${log.body.id}`, { headers: { cookie } });
+  assert.deepEqual([text.headers.get('content-type'), text.headers.get('content-disposition')!.split(';')[0]], ['application/octet-stream', 'attachment']);
+  assert.equal((await send('GET', '/api/owner/safety')).body.stopped.length, 1);
+});
+
 for (const kind of ['openai', 'anthropic'] as const)
   test(`a ${kind} model runs the tool loop, and its key is stored encrypted`, async () => {
     heard.length = 0;
@@ -250,6 +279,17 @@ test('the help center is a public page of its own, and only once the owner switc
   assert.match((await get('/help/sitemap.xml')).text, /help\.example\/help\/a\/paper/);
   assert.equal((await send('POST', '/help/vote', { id: 'art_paper', yes: true }, { cookie: '' })).status, 200);
   assert.deepEqual((await send('GET', '/api/owner/state')).body.articles.find((a: any) => a.id === 'art_paper').votes, { yes: 1, no: 0 });
+  // The brand gives these pages their logo, their colour and an icon of their own.
+  assert.match((await get('/help/icon')).text, /<svg[\s\S]*>N<\/text>/, 'a letter until there is a logo');
+  const icon = 'data:image/png;base64,iVBORw0KGgo=';
+  assert.equal((await send('PUT', '/api/owner/brand', { company: 'Nouka Prints', about: 'Prints.', line: 'A small <lab> in Dhaka.', logo: icon, icon, color: '#1f3fd1', nameless: true })).status, 200);
+  assert.equal((await send('PUT', '/api/owner/brand', { company: 'x', logo: 'data:image/svg+xml;base64,PHN2Zz4=' })).status, 400);
+  const looks = (await get('/help')).text;
+  assert.match(looks, /<link rel="icon" type="image\/png" href="\/help\/icon\?[\w:]+">/);
+  assert.match(looks, /--brand:#1f3fd1;--on:#/);
+  assert.match(looks, /A small &lt;lab&gt; in Dhaka\./);
+  assert.match(looks, /class="home" href="\/help" aria-label="Nouka help"><img/);
+  assert.equal((await get('/help/icon')).type, 'image/png');
   // A picture that the owner put into an article is public too.
   const { url } = (await send('POST', '/api/owner/media', { data: 'data:image/png;base64,iVBORw0KGgo=' })).body;
   const pic = await get(url);

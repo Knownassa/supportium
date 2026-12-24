@@ -37,6 +37,8 @@ const en = {
   joined: (who: string) => `${who} joined`,
   back: (bot: string) => `${bot} is back`,
   moved: (team: string) => `${team} will take it from here`,
+  gotFile: 'Thank you, I have it. I cannot look at files myself, so tell me in a few words what it is about, or a person can take a look.',
+  cannotHear: 'Thank you. I cannot listen to voice messages, so write it in a few words, or a person can listen to it.',
   thing: (label: string) => `You are pointing at “${label}”. I have no more on it yet, so I have noted it for the team. Would you like a person to help?`,
 };
 const bn: typeof en = {
@@ -73,6 +75,8 @@ const bn: typeof en = {
   joined: (who) => `${who} যোগ দিয়েছেন`,
   back: (bot) => `${bot} আবার এসেছে`,
   moved: (team) => `এখন থেকে ${team} দেখবে`,
+  gotFile: 'ধন্যবাদ, ফাইলটা পেয়েছি। আমি নিজে ফাইল দেখতে পারি না। এটা কী নিয়ে, অল্প কথায় লিখুন, নইলে একজন মানুষ দেখে দিতে পারেন।',
+  cannotHear: 'ধন্যবাদ। আমি ভয়েস মেসেজ শুনতে পারি না। অল্প কথায় লিখুন, নইলে একজন মানুষ শুনে নিতে পারেন।',
   thing: (label) => `আপনি “${label}” দেখাচ্ছেন। এটা নিয়ে আমার কাছে এখনও আর কিছু নেই, তাই দলের জন্য লিখে রাখলাম। একজন মানুষের সাথে কথা বলতে চান?`,
 };
 

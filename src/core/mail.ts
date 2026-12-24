@@ -168,7 +168,7 @@ export const createMail = ({ host, settings, now, owner }: Tools) => {
     const who = store.get('people', missed.at(-1)!.personId ?? '')?.name ?? company();
     try {
       await send(letter(c.ticket.email, `${who} replied to your ticket #${c.ticket.number}`, {
-        title: `${who} replied`, words: [`This is about “${c.ticket.about || 'your question'}”.`], quote: missed.map((x) => x.text),
+        title: `${who} replied`, words: [`This is about “${c.ticket.about || 'your question'}”.`], quote: missed.map((x) => [x.text, x.files?.length && `Files in the chat: ${x.files.map((f) => f.name).join(', ')}`].filter(Boolean).join('\n')),
         foot: 'Answer in the chat on our website, on the same device, or reply to this email.', company: company(), replyTo: m.replyTo || m.from,
       }));
     } catch (e) {

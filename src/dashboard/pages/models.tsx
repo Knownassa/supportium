@@ -46,9 +46,9 @@ const ModelList = ({ on, value, set }: { on: Connection; value?: string; set: (m
 };
 
 /** Shows which model is picked, and opens the list to pick another. */
-export const ModelField = ({ label, hint, none, value, set, plans, test }: { label: string; hint: string; none: string; value?: ModelPick | null; set: (p: ModelPick | null) => void; plans?: boolean; test?: boolean }) => {
+export const ModelField = ({ label, hint, none, value, set, plans, test, only = () => true }: { /** Which connections can do this. */ only?: (c: Connection) => boolean; label: string; hint: string; none: string; value?: ModelPick | null; set: (p: ModelPick | null) => void; plans?: boolean; test?: boolean }) => {
   const { state: s, call, act } = useDesk();
-  const able = s.settings.models.connections.filter((c) => plans || !isPlan(c.kind));
+  const able = s.settings.models.connections.filter((c) => (plans || !isPlan(c.kind)) && only(c));
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState('');
   const [busy, setBusy] = useState(false);

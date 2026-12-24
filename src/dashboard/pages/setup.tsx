@@ -5,9 +5,11 @@ import { ask } from '../ask.ts';
 import { count, DOCS, useDesk } from '../client.ts';
 import { Button, Choice, Field, Icon, Switch, Text, Top, useDraft, useGlide } from '../ui.tsx';
 import { ScriptLine } from '../feed.tsx';
+import { BrandPart } from './brand.tsx';
 import { HelpPart } from './helpcenter.tsx';
 import { MailPart } from './mail.tsx';
 import { ModelsPart } from './models.tsx';
+import { SafetyPart } from './safety.tsx';
 import { AsksPart, MePart, SlackPart, TeamPart, TeamsPart } from './team.tsx';
 
 const Account = () => {
@@ -58,10 +60,10 @@ export const Setup = () => (useDesk().state.me.role === 'owner' ? <Everything />
 interface Part { id: string; icon: string; name: string; now: string; on?: boolean; body: ReactNode }
 
 const Everything = () => {
-  const { state, call, act, go, id, base, signOut, account } = useDesk();
+  const { state, call, act, go, id, base, signOut, account, look } = useDesk();
   // Models, mail, Slack and the help center save themselves. Changing one must not throw away what is half written here.
-  const { models: _, mail: _m, help: _h, slack: _s, seen: _n, ...saved } = state.settings;
-  const { draft: d, set, setDraft, changed } = useDraft<Omit<Settings, 'models' | 'mail' | 'help' | 'slack' | 'seen'>>(saved, JSON.stringify(saved));
+  const { models: _, mail: _m, help: _h, slack: _s, seen: _n, brand: _b, hears: _r, ...saved } = state.settings;
+  const { draft: d, set, setDraft, changed } = useDraft<Omit<Settings, 'models' | 'mail' | 'help' | 'slack' | 'seen' | 'brand' | 'hears'>>(saved, JSON.stringify(saved));
   const [notifyAddress, setAddress] = useState('');
   const [busy, setBusy] = useState('');
   const demo = !base;
@@ -73,18 +75,14 @@ const Everything = () => {
 
   const groups: [string, Part[]][] = [
     ['Your business', [
-      { id: 'business', icon: 'home', name: 'General', now: s.company || 'Add your name', body: <section className="form">
-        <h2>General</h2>
-        <Text label="Name" value={d.company} set={set('company')} max={80} />
-        <Text label="What every bot should know" hint="A few lines: what you sell, to whom, and from where." value={d.about} set={set('about')} rows={3} max={4000} />
-        <Look />
-      </section> },
+      { id: 'brand', icon: 'home', name: 'Brand', now: s.company || 'Add your name and logo', body: <BrandPart /> },
       { id: 'chat', icon: 'inbox', name: 'Chat on your website', now: s.origins.length ? count(s.origins.filter(Boolean).length, 'website') : 'No website yet', body: <><OnSite /><section className="form">
         <h2>Where and how it shows</h2>
         <Text label="Websites that can show the chat" hint="One on each line, such as https://nouka.example. Other sites are turned away." value={d.origins.join('\n')} set={(v) => set('origins')(v.split('\n'))} rows={3} />
         <Choice label="Chat colours" value={d.theme} set={set('theme')} options={[['auto', 'Follow the visitor'], ['light', 'Light'], ['dark', 'Dark']]} />
         <Switch label="Shrink the page while a bot guides" hint="The page gets a little smaller, so that the thin border around it covers nothing. Switched off, the border lies on the edge of your page." on={d.shrink !== false} set={set('shrink')} />
       </section></> },
+      { id: 'files', icon: 'shield', name: 'Files and safety', now: 'Every file is checked', on: true, body: <SafetyPart on={d.files ?? { pictures: true, voice: true, documents: true }} set={set('files')} /> },
       { id: 'help', icon: 'knowledge', name: 'Help center', now: s.help?.on ? 'Public' : 'Off', on: !!s.help?.on, body: <HelpPart /> },
     ]],
     ['People', [
@@ -109,6 +107,7 @@ const Everything = () => {
         <ModelsPart limit={<Field label="Most AI replies in a day" hint="After this, bots go on without the model until midnight UTC, so a busy day cannot run up your bill. Your own subscription is not counted.">{(x) => <input id={x} type="number" min={0} className="short" value={d.dailyLimit} onChange={(e) => set('dailyLimit')(Number(e.target.value))} />}</Field>} />
         <EyesPart on={d.eyes === true} set={set('eyes')} />
       </> },
+      { id: 'look', icon: 'eye', name: 'Look', now: { dark: 'Dark', light: 'Light', auto: 'Matches your device' }[look], body: <section className="form"><h2>This dashboard</h2><Look /></section> },
       { id: 'data', icon: 'copy', name: 'Old chats', now: d.keepDays ? `Deleted after ${d.keepDays} days` : 'Kept', body: <section className="form">
         <h2>Old chats</h2>
         <Choice label="Delete a chat" hint="Counted from its last message. A visitor who is waiting is never deleted, and your articles stay." value={String(d.keepDays ?? 0)} set={(v) => set('keepDays')(Number(v))} options={[['0', 'Never'], ['30', 'After 30 days'], ['90', 'After 90 days'], ['365', 'After a year']]} />

@@ -1,6 +1,9 @@
 import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
+import { brandOf, letterIcon } from '../core/brand.ts';
+import { markOf } from '../core/check.ts';
+import { MAX_FILE } from '../core/files.ts';
 import { helpHits, helpPage, helpScript, helpStyle, helpVote } from '../core/help.ts';
 import type { Workspace } from './workspace.ts';
 
@@ -11,16 +14,18 @@ export const send = (res: ServerResponse, status: number, body: unknown) => {
   res.end(JSON.stringify(body));
 };
 
-const readRaw = async (req: IncomingMessage) => {
+const readBytes = async (req: IncomingMessage, most: number) => {
+  if (Number(req.headers['content-length']) > most) throw new Error('too big');
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > 512 * 1024) throw new Error('too big');
+    if (size > most) throw new Error('too big');
     chunks.push(c);
   }
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
 };
+const readRaw = async (req: IncomingMessage) => (await readBytes(req, 512 * 1024)).toString('utf8');
 export const readBody = async (req: IncomingMessage) => JSON.parse((await readRaw(req)) || '{}');
 
 const rate = new Map<string, { n: number; until: number }>();
@@ -65,6 +70,38 @@ export interface Door {
   auth?: (what: string, body: Record<string, unknown>) => unknown;
 }
 
+/** A file goes in as plain bytes and comes out as something a browser will never run. */
+const serveFile = async (req: IncomingMessage, res: ServerResponse, path: string, app: Workspace['app'], me: Who) => {
+  const by = { method: req.method ?? 'GET', path, owner: me === 'owner', ...(me && me !== 'owner' && me), token: String(req.headers['x-supportium-chat'] ?? '') };
+  if (req.method === 'POST') {
+    // No form can send this type, so another website cannot send files in someone's name.
+    if (req.headers['content-type'] !== 'application/octet-stream') return send(res, 415, { error: 'Send the file itself.' });
+    if (!me && limited(`file:${ip(req)}`, 20, 10 * 60_000)) return send(res, 429, { error: 'That is a lot of files. Wait a few minutes.' });
+    let data: Buffer;
+    let name: string;
+    try {
+      name = decodeURIComponent(String(req.headers['x-supportium-name'] ?? ''));
+      data = await readBytes(req, MAX_FILE);
+    } catch {
+      // Read to the end what is only a little too large. Otherwise the browser sees a broken line and not the reason.
+      if (Number(req.headers['content-length']) < 4 * MAX_FILE) for await (const _ of req.iterator({ destroyOnReturn: false })) continue;
+      else res.setHeader('connection', 'close');
+      return send(res, 413, { error: 'This file is too large. The most is 10 MB.' });
+    }
+    const r = await app.file({ ...by, data, name, secs: Number(req.headers['x-supportium-secs']) || 0 });
+    return send(res, r.status, 'body' in r ? r.body : {});
+  }
+  const r = await app.file(by);
+  if ('body' in r) return send(res, r.status, r.body);
+  const show = /^(image|audio)\//.test(r.type);
+  res.writeHead(200, {
+    'content-type': show ? r.type : 'application/octet-stream', 'content-length': r.data.length,
+    'content-disposition': `${show ? 'inline' : 'attachment'}; filename="${r.name.replace(/[^\x20-\x7e]|["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(r.name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`,
+    'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'cache-control': 'private, max-age=3600', 'referrer-policy': 'no-referrer',
+  });
+  return res.end(r.data);
+};
+
 /** One request to a workspace, from its owner's dashboard or from a visitor's chat. */
 export const serveApi = async (req: IncomingMessage, res: ServerResponse, path: string, { workspace: { app, store, slackEvent }, who, auth }: Door) => {
   const inside = path.startsWith('/api/owner') || path.startsWith('/api/auth');
@@ -77,7 +114,7 @@ export const serveApi = async (req: IncomingMessage, res: ServerResponse, path: 
     res.setHeader('access-control-allow-origin', origin);
     res.setHeader('vary', 'origin');
     if (req.method === 'OPTIONS') {
-      res.writeHead(204, { 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type, x-supportium-chat', 'access-control-max-age': '600' });
+      res.writeHead(204, { 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type, x-supportium-chat, x-supportium-name, x-supportium-secs', 'access-control-max-age': '600' });
       return res.end();
     }
   }
@@ -93,6 +130,7 @@ export const serveApi = async (req: IncomingMessage, res: ServerResponse, path: 
     const r = slackEvent(await readRaw(req).catch(() => ''), req.headers);
     return send(res, r.status, r.body);
   }
+  if (/^\/api\/(?:chat|owner\/conversations)\/[\w-]+\/file(?:\/[\w-]+)?$/.test(path)) return serveFile(req, res, path, app, inside ? await who() : null);
   // A form on another site cannot send JSON, so this stops forged requests.
   if (req.method !== 'GET' && !/^application\/json/.test(req.headers['content-type'] ?? '')) return send(res, 415, { error: 'Send JSON.' });
   let body: Record<string, unknown> = {};
@@ -114,7 +152,7 @@ const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.map': 'application/json',
 };
-export const POLICY = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
+export const POLICY = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
 
 /** Serves the built files in a folder. Any other address gets the fallback page. */
 export const servePage = (req: IncomingMessage, res: ServerResponse, path: string, dist: string, { fallback = 'index.html', policy = POLICY } = {}) => {
@@ -158,6 +196,14 @@ export const serveHelp = async (req: IncomingMessage, res: ServerResponse, url: 
   if (path === '/find') return limited(`find:${ip(req)}`, 120, 60_000) ? send(res, 429, { error: 'Wait a moment.' }) : send(res, 200, { hits: helpHits(store, s, url.searchParams.get('q') ?? '', root) });
   if (path === '/help.js')
     return text('text/javascript', `(${helpScript})(document, async (q) => (await (await fetch('${root}/find?q=' + encodeURIComponent(q))).json()).hits, (id, yes) => void fetch('${root}/vote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, yes }) }));`, 200, { 'cache-control': 'public, max-age=3600' });
+  const look = brandOf(s);
+  const icon = /^data:(image\/\w+);base64,(.+)$/.exec(look.icon);
+  // At an address of its own, so that search engines can show it too.
+  if (path === '/icon') {
+    const data = icon ? Buffer.from(icon[2], 'base64') : Buffer.from(letterIcon(s.company || s.help.title, look.color));
+    res.writeHead(200, { 'content-type': icon?.[1] ?? 'image/svg+xml', 'content-length': data.length, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
+    return res.end(req.method === 'HEAD' ? undefined : data);
+  }
   if (path === '/font.woff2') {
     font ??= existsSync(join(dist, 'assets')) ? readdirSync(join(dist, 'assets')).find((f) => /latin-wght-normal.*\.woff2$/.test(f) && !/ext/.test(f)) ?? '' : '';
     if (!font) return send(res, 404, { error: 'Nothing here.' });
@@ -180,10 +226,10 @@ export const serveHelp = async (req: IncomingMessage, res: ServerResponse, url: 
   const here = attr(`${base}/help${p.path && `/${p.path}`}`);
   return text('text/html', `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${attr(p.title)}</title>${p.about ? `<meta name="description" content="${attr(p.about)}"><meta property="og:description" content="${attr(p.about)}">` : ''}<meta property="og:title" content="${attr(p.title)}"><meta property="og:type" content="${p.data ? 'article' : 'website'}">
-${p.status === 200 && !q ? `<link rel="canonical" href="${here}">` : '<meta name="robots" content="noindex">'}${s.help.logo ? `<link rel="icon" href="${attr(s.help.logo)}">` : ''}<meta name="theme-color" content="${s.help.color}">
+${p.status === 200 && !q ? `<link rel="canonical" href="${here}">` : '<meta name="robots" content="noindex">'}<link rel="icon" type="${icon?.[1] ?? 'image/svg+xml'}" href="${root}/icon?${markOf(look.icon || look.color)}">${icon ? `<link rel="apple-touch-icon" href="${root}/icon?${markOf(look.icon)}">` : ''}<meta name="theme-color" content="${look.color}">
 <style>@font-face{font-family:"Plus Jakarta Sans";src:url("${root}/font.woff2") format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0-24F,U+2000-206F,U+20A0-20BF}body{margin:0}${helpStyle}</style>
 ${p.data ? `<script type="application/ld+json">${JSON.stringify(p.data).replace(/</g, '\\u003c')}</script>` : ''}</head>
 <body>${p.html}<script src="${root}/help.js" defer></script>${s.help.door ? `<script src="${at}/widget.js" data-bot="${attr(s.help.door)}" defer></script>` : ''}</body></html>`, p.status, {
-    'cache-control': 'no-cache', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'",
+    'cache-control': 'no-cache', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'",
   });
 };

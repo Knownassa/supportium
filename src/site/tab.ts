@@ -5,6 +5,7 @@ import { helpHits, helpPage, helpVote } from '../core/help.ts';
 import type { Model } from '../core/model.ts';
 import { MemoryStore } from '../core/store.ts';
 import type { Store } from '../core/store.ts';
+import type { Attached } from '../core/types.ts';
 import type { Transport } from '../widget/chat.ts';
 
 /** The website that the demo reads instead of a real one. */
@@ -24,8 +25,12 @@ export const openTab = (fill: (store: Store) => void, model: () => Model | null 
   fill(store);
   // In the demo, choosing a model works, but nothing is really connected.
   const example = { found: true, signedIn: true, note: 'Nothing is really signed in here' };
+  const kept = new Map<string, Uint8Array>();
   const app = createApp({
     store, model,
+    files: { write: (id, data) => void kept.set(id, data), read: (id) => kept.get(id) ?? null, remove: (id) => void kept.delete(id) },
+    // The real checks run here too. Only the virus scanner is an example.
+    scanner: { scan: async () => (await pause(500), { clean: true }), about: async () => 'Example scanner' },
     findPages: async () => (await pause(700), Object.keys(EXAMPLE).map((p) => SITE + p)),
     async readPage(url) {
       const page = EXAMPLE[url.replace(SITE, '')];
@@ -44,11 +49,19 @@ export const openTab = (fill: (store: Store) => void, model: () => Model | null 
     if (r.status >= 400) throw Object.assign(new Error((r.body as { error: string }).error), { status: r.status });
     return structuredClone(r.body) as any;
   };
-  const transport: Transport = {
-    get: (path, token) => call('GET', path, undefined, token),
+  const transport = {
+    get: (path: string, token?: string) => call('GET', path, undefined, token),
     // A short pause, so an answer does not land in the same instant as the question.
-    post: async (path, body, token) => (await Promise.all([call('POST', path, body, token), new Promise((ok) => setTimeout(ok, 380))]))[0],
+    post: async (path: string, body: unknown, token?: string) => (await Promise.all([call('POST', path, body, token), new Promise((ok) => setTimeout(ok, 380))]))[0],
+  } as Transport;
+  const file = async (method: string, path: string, token?: string, more: object = {}) => {
+    // Whoever has no chat of their own here is the owner.
+    const r = await app.file({ method, path, token, owner: path.startsWith('/api/owner/'), ...more });
+    if ('body' in r && r.status >= 400) throw Object.assign(new Error((r.body as { error: string }).error), { status: r.status });
+    return r;
   };
+  transport.file = async (path, data, { name, secs }, token) => ((await file('POST', path, token, { name, secs, data: new Uint8Array(await data.arrayBuffer()) })) as { body: Attached }).body;
+  transport.open = async (path, token) => { const r = (await file('GET', path, token)) as { type: string; data: Uint8Array }; return new Blob([r.data as BlobPart], { type: r.type }); };
   const help = {
     page: (path: string, q: string) => helpPage(store, app.settings(), path, q, '#help'),
     hits: async (q: string) => helpHits(store, app.settings(), q, '#help'),
