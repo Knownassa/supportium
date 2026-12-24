@@ -38,7 +38,8 @@ export const Inbox = () => {
     call('GET', `conversations/${id}`).then((c) => !off && setChat(c)).catch(() => !off && setChat(null));
     return () => { off = true; };
   }, [id, stamp, call]);
-  useEffect(() => end.current?.scrollIntoView({ block: 'nearest' }), [chat?.id, chat?.messages.length, chat?.status]);
+  // In braces: newer browsers return a promise here, and React would take it for a cleanup.
+  useEffect(() => { void end.current?.scrollIntoView({ block: 'nearest' }); }, [chat?.id, chat?.messages.length, chat?.status]);
   if (!chat || chat.id !== id) return <Empty title={s.conversations.length ? 'Pick a visitor to read their chat' : 'No visitors yet'}>{!s.conversations.length && 'Add a bot to your website, and every chat shows up here.'}</Empty>;
   const bot = s.bots.find((b) => b.id === chat.botId);
   const change = (verb: string, said: string, body?: unknown) => act(async () => setChat(await call('POST', `conversations/${id}/${verb}`, body ?? {})), said);

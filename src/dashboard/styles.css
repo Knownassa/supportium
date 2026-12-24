@@ -86,7 +86,7 @@ body{margin:0}
 .mode{display:flex;flex:none;padding:3px;border-radius:21px;background:light-dark(#dfe8e4,#0c2126)}.mode button{min-height:36px;padding:0 13px;border:0;border-radius:18px;background:none;color:var(--mute);font-weight:600;font-size:14.5px}.mode [aria-pressed=true]{background:light-dark(#fff,#24505a);color:var(--ink)}
 .room aside{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;border-left:1px solid var(--line);scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .asidetop{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;min-height:66px;padding:10px 12px 10px 22px;background:var(--sheet)}
-aside dl{display:grid;gap:12px}aside dt{font-size:14px;color:var(--mute)}aside dd{font-weight:600;overflow-wrap:anywhere}
+aside section .btn{margin-top:12px}aside dl{display:grid;gap:12px}aside dt{font-size:14px;color:var(--mute)}aside dd{font-weight:600;overflow-wrap:anywhere}
 .savebar{position:sticky;bottom:0;z-index:3;display:none;margin:0 -22px -26px;padding:14px 22px 18px;background:linear-gradient(transparent,var(--sheet) 26%)}.savebar.on{display:block}.savebar .btn{width:100%}
 
 .page{max-width:900px;padding:30px clamp(18px,3.2vw,44px) 90px}

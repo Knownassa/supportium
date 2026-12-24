@@ -39,7 +39,7 @@ const Channel = ({ bot, group }: { bot?: Bot; group?: Group }) => {
     call('GET', `desk/${door.id}`).then((r) => !off && setOwn(r.messages)).catch(() => {});
     return () => { off = true; };
   }, [call, door.id]);
-  useEffect(() => { if (own.length || saying) end.current?.scrollIntoView({ block: 'end' }); }, [own.length, saying]);
+  useEffect(() => { if (own.length || saying) void end.current?.scrollIntoView({ block: 'end' }); }, [own.length, saying]);
 
   const visits = s.conversations.filter((c) => (group ? c.door === group.id : c.botId === bot!.id));
   const calm = visits.filter((c) => c.status !== 'waiting');

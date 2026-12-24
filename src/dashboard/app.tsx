@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DeskContext, ago, broken, count, type Call, type Desk, type Look, type PageName, type State } from './client.ts';
 import type { Bot } from '../core/types.ts';
-import { Button, Face, Faces, Icon } from './ui.tsx';
+import { Button, Empty, Face, Faces, Icon } from './ui.tsx';
 import { mountChat, type Chat, type Transport } from '../widget/chat.ts';
 import { Home } from './pages/home.tsx';
 import { Inbox } from './pages/inbox.tsx';
@@ -28,6 +28,13 @@ export interface DashboardProps {
   /** Changes when something outside the dashboard changed the data. */
   tick?: number;
   start?: PageName;
+}
+
+/** When one page fails, the rest of the dashboard stays. */
+class Safe extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError = () => ({ failed: true });
+  render = () => (this.state.failed ? <Empty title="This page could not be shown"><Button onClick={() => this.setState({ failed: false })}>Try again</Button></Empty> : this.props.children);
 }
 
 const LOOK = 'supportium:look';
@@ -127,7 +134,7 @@ export const Dashboard = ({ call, transport, base, hash, signOut, notice, accoun
     <DeskContext.Provider value={desk}>
       <div className={`desk ${look} ${inside ? 'inside' : ''}`}>
         <Roster state={state} go={go} page={page} id={id} />
-        <main ref={sheet}><View key={page} /></main>
+        <main ref={sheet}><Safe key={page}><View /></Safe></main>
         {toast && <div className={`toast ${toast.bad ? 'bad' : ''}`} role={toast.bad ? 'alert' : 'status'}><Icon name={toast.bad ? 'x' : 'check'} />{toast.text}</div>}
       </div>
     </DeskContext.Provider>

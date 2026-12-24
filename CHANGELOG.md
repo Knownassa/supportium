@@ -27,6 +27,7 @@
 
 ### Fixed
 
+- The dashboard could go blank when you left a visitor's chat, in newer browsers
 - A question asked while an answer was under way could be lost
 - A draft you dismissed came back when someone asked the same thing again
 

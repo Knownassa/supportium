@@ -100,7 +100,7 @@ html[data-view=home]{scroll-behavior:smooth;scroll-padding-top:84px;background:#
 .b-list dt{font-size:clamp(18px,1.5vw,22px);line-height:1.25;font-weight:720;letter-spacing:-.015em;text-wrap:balance}.b-list dd{margin:0;line-height:1.5}
 .b-try{position:sticky;top:96px;display:grid;gap:16px;padding:clamp(24px,2.6vw,38px);border-radius:44px 44px 14px 44px;background:#fff;box-shadow:0 26px 60px rgba(90,30,8,.28)}
 .b-try>p{color:#4c6469}.b-try label{display:grid;gap:5px;font-weight:650}
-.b-try input,.b-try select{width:100%;min-height:50px;padding:0 15px;border:2px solid #d5dfdc;border-radius:16px;background:#fff;color:inherit;font:400 17px/1.4 inherit;font-family:inherit;color-scheme:light}
+.b-try input,.b-try select{width:100%;min-height:50px;padding:0 15px;border:2px solid #d5dfdc;border-radius:16px;background:#fff;color:inherit;font-family:inherit;font-size:17px;font-weight:400;color-scheme:light}
 .b-acts{display:flex;flex-wrap:wrap;gap:10px}#landing .b-try .l-key{background:var(--ink);color:#fff}#landing .b-try .l-key:hover{background:#1b4954}
 .b-ask{min-height:54px;padding:0 22px;border:0;border-radius:27px;background:#eef3f1;font-weight:700}#landing .b-ask:hover{background:#dbe6e2}
 #landing .b-done{color:#13603a;font-weight:650}#landing .built :focus-visible{outline-color:var(--ink)}

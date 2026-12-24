@@ -58,8 +58,8 @@ before(async () => {
       // What a simulated page has no layout for.
       Object.assign(w, { structuredClone, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
       Object.defineProperty(w, 'crypto', { value: crypto });
-      w.Element.prototype.scrollIntoView = () => {};
-      w.Element.prototype.scrollTo = () => {};
+      // Newer browsers answer with a promise here.
+      Object.assign(w.Element.prototype, { scrollIntoView: () => Promise.resolve(), scrollTo: () => Promise.resolve() });
       w.scrollTo = () => {};
       const box = { x: 100, y: 200, left: 100, top: 200, right: 220, bottom: 240, width: 120, height: 40 };
       w.Element.prototype.getBoundingClientRect = () => ({ ...box, toJSON: () => box });
@@ -211,6 +211,18 @@ const type = async (words: string) => {
   await until(`an answer to “${words}”`, () => !desk().querySelector('.thinking') && desk().querySelectorAll('.said').length > heard);
   return text([...desk().querySelectorAll('.said')].at(-1));
 };
+
+test('the brief for a waiting visitor, then every other page from there', async () => {
+  await visit('dashboard');
+  await press(() => desk().querySelector('.tabs')!, 'Visitors');
+  await press(() => desk().querySelector('.lines')!, 'Visitor');
+  await until('the brief', () => /Before you answer.*They asked/.test(text(desk().querySelector('main'))));
+  for (const [name, seen] of [['Skills', /Built in/], ['Settings', /Old chats/], ['Knowledge', /Matte/]] as const) {
+    await press(() => desk().querySelector('.rfoot')!, name);
+    await until(`the ${name} page`, () => seen.test(text(d.querySelector('.desk main'))));
+  }
+  await press(() => desk().querySelector('.tabs')!, 'Bots');
+});
 
 test('the owner asks a bot, teaches it the answer, and it knows', async () => {
   await visit('dashboard');

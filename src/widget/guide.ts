@@ -187,9 +187,11 @@ export class Guide {
 
   /** Puts the comment where it covers neither the target nor the edge of the screen. */
   private place(r: DOMRect | null) {
+    // Without the scroll bar, which would cover the end of the comment.
+    const wide = document.documentElement.clientWidth || innerWidth;
     const w = this.note.offsetWidth;
     const hgt = this.note.offsetHeight;
-    let x = innerWidth - w - 20;
+    let x = wide - w - 20;
     let y = innerHeight - hgt - 96;
     if (r) {
       const spots = [
@@ -199,7 +201,7 @@ export class Guide {
         { x: r.left - w - 20, y: r.top + r.height / 2 - 10 },
       ];
       const clear = spots
-        .map((s) => ({ x: Math.min(Math.max(12, s.x), innerWidth - w - 12), y: Math.min(Math.max(12, s.y), innerHeight - hgt - 12) }))
+        .map((s) => ({ x: Math.min(Math.max(12, s.x), wide - w - 12), y: Math.min(Math.max(12, s.y), innerHeight - hgt - 12) }))
         .find((s) => s.x + w < r.left - 4 || s.x > r.right + 4 || s.y + hgt < r.top - 4 || s.y > r.bottom + 4);
       if (clear) ({ x, y } = clear);
     }
