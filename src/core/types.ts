@@ -225,6 +225,10 @@ export interface Settings {
   notify?: { on: boolean; link: string };
   /** Delete a chat this many days after its last message. 0 keeps every chat. */
   keepDays?: number;
+  /** Where the owner is in the first steps. A Supportium from before 1.2 has none, and is not asked. */
+  onboarding?: { step: number; done: boolean; hidden?: boolean };
+  /** The last website that opened the chat. */
+  seen?: { origin: string; at: string };
 }
 
 /** What a field still needs. Never what is in it. */

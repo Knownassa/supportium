@@ -22,7 +22,7 @@ const until = async <T>(what: string, look: () => T | null | undefined | false) 
 };
 const at = () => d.documentElement.dataset.view;
 const chat = () => d.querySelector(at() === 'home' ? '#landing supportium-chat' : '#app supportium-chat')!.shadowRoot!;
-const visit = async (where: 'home' | 'shop' | 'demo') => {
+const visit = async (where: 'home' | 'shop' | 'demo' | 'start') => {
   dom.window.location.hash = where === 'home' ? '' : where;
   await until(`the ${where} page`, () => at() === where);
 };
@@ -289,5 +289,58 @@ test('the owner tries the choice of AI models, and a subscription is only for th
   assert.match(text(fields[2]), /You, in this dashboard.*Its own choice/);
   await press(() => fields[0], 'example-large');
   assert.ok(!button(fields[0].querySelector('.picker .row')!, 'Claude Code'), 'visitors never get a subscription');
+  assert.deepEqual(errors, []);
+});
+
+test('a new owner signs up and goes through every step to a bot that knows something', async () => {
+  await visit('start');
+  const gate = () => d.querySelector('.gate')!;
+  await until('the sign-up', () => /Make your account/.test(text(d.querySelector('.gate'))));
+  assert.ok([...gate().querySelectorAll('input')].every((i) => i.readOnly), 'the example takes no real details');
+  gate().querySelector('form')!.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
+  const start = () => d.querySelector('.start')!;
+  const step = (title: string) => until(`the step “${title}”`, () => text(d.querySelector('.start h1')) === title);
+  const fill = (label: string, value: string) => {
+    const id = [...start().querySelectorAll('label')].find((l) => text(l) === label)!.htmlFor;
+    const box = d.getElementById(id) as HTMLInputElement;
+    const kind = box.tagName === 'TEXTAREA' ? dom.window.HTMLTextAreaElement : dom.window.HTMLInputElement;
+    Object.getOwnPropertyDescriptor(kind.prototype, 'value')!.set!.call(box, value);
+    box.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  };
+  const next = () => start().querySelector('.step>form')!.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
+
+  await step('What is your business called?');
+  fill('Business name', 'Rupa Books');
+  fill('Your website', 'rupa books');
+  next();
+  await until('the wrong address', () => /does not look like a website/.test(text(start())));
+  fill('Your website', 'rupabooks.example');
+  next();
+  await step('Now make your first bot');
+  fill('Its name', 'Boi');
+  assert.match(text(start().querySelector('.look')), /Rupa Books.*Boi/);
+  await press(start, 'To the point');
+  next();
+  await step('What should Boi know?');
+  fill('A question your visitors ask', 'Do you buy old books?');
+  fill('Your answer', 'Yes, on Saturdays.');
+  await press(start, 'Add it and go on');
+  await step('Give it an AI model');
+  await press(start, 'Go on without AI');
+  await step('Ask Boi something');
+  await press(start, 'Do you buy old books?');
+  await until('the answer', () => /on Saturdays/.test(text(start().querySelector('.trial'))));
+  await press(start, 'Next');
+  await step('Put it on your website');
+  assert.match(text(start().querySelector('pre')), /data-bot="bot_first"/);
+  assert.match(text(start().querySelector('.seen')), /once someone opens rupabooks\.example/);
+  await press(start, 'Open my dashboard');
+  const mine = () => [...d.querySelectorAll('.desk')].at(-1)!;
+  await until('what is still open', () => /4 of 6 steps are done.*ai model, your website/i.test(text(mine())));
+  await press(mine, 'Go on');
+  await step('Give it an AI model');
+  await press(start, 'Do the rest later');
+  await press(mine, 'Hide this');
+  await until('a calm home page', () => !/steps are done/.test(text(mine())));
   assert.deepEqual(errors, []);
 });

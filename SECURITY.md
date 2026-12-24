@@ -13,7 +13,8 @@ Please report it privately, through **Report a vulnerability** on the repository
 
 ## What is in place
 
-- A setup code in the server's terminal, so a stranger cannot claim a new install
+- A setup code in the server's terminal, so a stranger cannot sign up on a new install. Sign-up closes after the first owner
+- One answer for a wrong email and a wrong password, and a limit on wrong tries
 - Passwords stored with scrypt, sessions stored as hashes, and an HttpOnly cookie
 - A list of websites that may show the chat, and limits on how often anyone can write
 - Provider keys and the address for notices encrypted at rest. A provider key is dropped when the provider's address changes

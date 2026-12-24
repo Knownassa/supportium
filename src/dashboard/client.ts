@@ -23,6 +23,8 @@ export interface State {
   serverKeys: ('anthropic' | 'openai')[];
   /** The owner's own subscription can be used here. */
   plans: boolean;
+  /** The owner has asked a bot something already. */
+  tried: boolean;
 }
 export type Call = (method: string, path: string, body?: unknown) => Promise<any>;
 export type PageName = 'home' | 'inbox' | 'knowledge' | 'bots' | 'skills' | 'setup';
@@ -58,6 +60,9 @@ export interface Desk {
 }
 export const DeskContext = createContext<Desk>(null as unknown as Desk);
 export const useDesk = () => useContext(DeskContext);
+
+/** The guide for owners, on the website. */
+export const DOCS = 'https://supportium.vercel.app/docs/';
 
 export const ago = (iso: string) => {
   const s = (Date.now() - Date.parse(iso)) / 1000;

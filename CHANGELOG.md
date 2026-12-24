@@ -1,5 +1,30 @@
 # What changed
 
+## 1.2.0, 24 December 2026
+
+### Sign up, and set it up in six steps
+
+- **Sign-up and login:** the owner has a name, an email and a password. The setup code still guards a new install, and it is already in the link that the terminal prints
+- **First steps:** your business, your first bot, what it knows, an AI model, a try, and your website, one thing at a time. Every step can be skipped, and the home page says what is still open
+- **Teach while you try:** when the bot does not know something in the fifth step, you teach it right there
+- **A sign that it works:** Supportium tells you when your website opens the chat for the first time
+- **Your account in Settings:** change your name, email and password, or go through the first steps again
+- **With and without www:** the website you name in the first steps is allowed both ways
+- Only wrong passwords count toward the limit on tries
+
+You logged in with only a password before? That still works, until you add an email in Settings. Your bots, articles and chats stay as they are.
+
+### On the website
+
+- The first steps can be tried with an example at [supportium.vercel.app/#start](https://supportium.vercel.app/#start)
+- New [docs](https://supportium.vercel.app/docs/) explain every part
+
+### For developers
+
+- `POST /api/auth/setup` needs an `email`, and `POST /api/auth/login` needs it once the owner has one
+- `POST /api/auth/account` takes the place of `/api/auth/password`
+- `PUT /api/owner/onboarding` moves the first steps
+
 ## 1.1.0, 24 December 2026
 
 ### Choose your AI model

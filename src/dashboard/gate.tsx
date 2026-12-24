@@ -1,0 +1,66 @@
+import { useState, type FormEvent } from 'react';
+import { Button, Face } from './ui.tsx';
+
+export interface Me {
+  /** Someone has signed up here already. */
+  ready: boolean;
+  signedIn: boolean;
+  /** The password was reset, and the bots are still here. */
+  kept: boolean;
+  /** The owner logs in with an email. Without one, the password alone is enough. */
+  byEmail: boolean;
+}
+interface GateProps {
+  me: Me;
+  /** From the address that the terminal prints. */
+  code?: string;
+  send: (what: 'setup' | 'login', body: Record<string, string>) => Promise<unknown>;
+  done: () => void;
+  /** Shows the form with these details, and takes no real ones. */
+  sample?: { name: string; email: string; password: string };
+}
+
+/** Sign-up for the first person here, and login after that. */
+export const Gate = ({ me, code = '', send, done, sample }: GateProps) => {
+  const first = !me.ready;
+  const [f, setF] = useState({ name: '', email: '', password: '', code, ...sample });
+  const [show, setShow] = useState(false);
+  const [bad, setBad] = useState('');
+  const [busy, setBusy] = useState(false);
+  const put = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBad('');
+    setBusy(true);
+    try {
+      await send(first ? 'setup' : 'login', f);
+      done();
+    } catch (x) {
+      setBad((x as Error).message);
+      setBusy(false);
+    }
+  };
+  const [title, about, press] = me.kept
+    ? ['Choose a new password', 'Your bots, articles and chats are all still here.', 'Save and log in']
+    : first ? ['Make your account', 'You will be the owner of this Supportium. Then we set it up together.', 'Sign up'] : ['Welcome back', 'Log in to see what your visitors asked.', 'Log in'];
+  const read = !!sample;
+  return (
+    <div className="gate">
+      <div className="hello"><Face color="#c6de41" size={210} /><p>{first && !me.kept ? 'Hi! I answer your visitors, and I ask you when I don’t know.' : 'There you are. I kept notes.'}</p></div>
+      <form onSubmit={submit}>
+        <div><h1>{title}</h1><p>{about}</p></div>
+        {first && !me.kept && <label>Your name<input id="name" value={f.name} onChange={put('name')} autoComplete="name" maxLength={80} required readOnly={read} autoFocus={!read} /></label>}
+        {(first || me.byEmail) && <label>Email<input id="email" type="email" value={f.email} onChange={put('email')} autoComplete="username" maxLength={200} required readOnly={read} autoFocus={!read && (!first || me.kept)} /></label>}
+        <label>{me.kept ? 'New password' : 'Password'}
+          <span className="secret"><input id="password" type={show ? 'text' : 'password'} value={f.password} onChange={put('password')} autoComplete={first ? 'new-password' : 'current-password'} required minLength={first ? 10 : undefined} readOnly={read} autoFocus={!read && !first && !me.byEmail} />
+            <button type="button" aria-pressed={show} onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button></span>
+          {first && <small>At least 10 characters.</small>}</label>
+        {first && !code && !read && <label>Setup code<input id="code" value={f.code} onChange={put('code')} autoComplete="off" required /><small>Printed where you started Supportium. It proves that this one is yours.</small></label>}
+        {bad && <p className="bad" role="alert">{bad}</p>}
+        <Button look="main" type="submit" disabled={busy}>{press}</Button>
+        {read && <small>This is an example. Nothing is sent or saved.</small>}
+        {!first && <details><summary>I forgot my password</summary><p>On the computer that runs Supportium, stop it and run <code>npm run reset-password</code>. Start it again and open the link it prints. Nothing else changes.</p></details>}
+      </form>
+    </div>
+  );
+};

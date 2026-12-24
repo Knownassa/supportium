@@ -10,6 +10,7 @@ import { lines } from './lines.ts';
 import { ModelError, STOP, type Model, type ModelInfo } from './model.ts';
 import { has, isOwn, OWN } from './own.ts';
 import { parseSkill, printSkill } from './skillfile.ts';
+import { blank, seed } from './seed.ts';
 import { newId, newToken, type Store } from './store.ts';
 import { clip } from './text.ts';
 import { PROBLEMS, type Article, type Basis, type Bot, type Connection, type Conversation, type Group, type Message, type ModelPick, type PageMap, type Pin, type Settings, type Skill, type Suggestion, type WalkStep } from './types.ts';
@@ -70,6 +71,8 @@ export interface Request {
   token?: string;
   /** Set when the dashboard is open on the computer that runs Supportium: where it was opened. */
   home?: string;
+  /** The website that opened the chat, once the server has checked that it may. */
+  origin?: string;
 }
 export interface Response {
   status: number;
@@ -332,11 +335,22 @@ export const createApp = (host: Host) => {
     return c;
   };
 
+  /** Remembers which website opened the chat, at most once an hour. */
+  const saw = (origin: string) => {
+    const s = settings();
+    if (s.seen?.origin === origin && Date.parse(now()) - Date.parse(s.seen.at) < 3600e3) return;
+    store.put('settings', { ...s, seen: { origin, at: now() } });
+  };
+
   // One turn at a time per conversation, so two quick messages cannot overwrite each other.
   const busy = new Set<string>();
 
-  const visitor = async (method: string, path: string[], body: Record<string, any>, token?: string) => {
-    if (path[0] === 'door' && method === 'GET') return publicDoor(path[1]);
+  const visitor = async (method: string, path: string[], body: Record<string, any>, token?: string, origin?: string) => {
+    if (path[0] === 'door' && method === 'GET') {
+      const found = publicDoor(path[1]);
+      if (origin) saw(origin);
+      return found;
+    }
     if (path[0] === 'record' && path[1]) {
       const skill = recorder(path[1]);
       if (method === 'GET') return { name: skill.name };
@@ -768,7 +782,28 @@ export const createApp = (host: Host) => {
         trouble: Object.fromEntries(trouble),
         serverKeys: host.serverKeys ?? [],
         plans: !!host.plans,
+        tried: store.list('conversations').some((c) => c.own && c.messages.length),
       };
+    }
+    if (table === 'onboarding') {
+      const s = settings();
+      if (id === 'example' && method === 'POST') {
+        // Only over an untouched start, so nobody loses their own work to the example.
+        const first = store.get('bots', 'bot_first');
+        if (!first || store.list('bots').length > 1 || (['groups', 'skills', 'articles'] as const).some((t) => store.list(t).length)) throw new Refuse(409, 'You have made things of your own already, so the example shop cannot be added.');
+        for (const c of store.list('conversations')) if (c.own) store.remove('conversations', c.id);
+        store.remove('bots', first.id);
+        seed(store, now());
+        store.put('settings', { ...settings(), models: s.models, dailyLimit: s.dailyLimit, onboarding: { step: 0, done: true } });
+        return {};
+      }
+      if (method === 'PUT') {
+        const old = s.onboarding ?? { step: 0, done: true };
+        const step = Math.min(9, Math.max(0, Math.round(Number(body.step ?? old.step) || 0)));
+        const onboarding = { step, done: body.done === undefined ? old.done : body.done === true, ...((body.hidden ?? old.hidden) === true && { hidden: true }) };
+        store.put('settings', { ...s, onboarding });
+        return onboarding;
+      }
     }
     if (table === 'settings') {
       if (method === 'PUT') {
@@ -797,6 +832,8 @@ export const createApp = (host: Host) => {
           own: s.own,
           notify: { on: wantsNotice, link: /^https?:\/\//.test(link) ? link.replace(/#.*$/, '') : '' },
           keepDays: Math.min(3650, Math.max(0, Math.round(Number(body.keepDays) || 0))),
+          ...(s.onboarding && { onboarding: s.onboarding }),
+          ...(s.seen && { seen: s.seen }),
         };
         if (host.saveNotify && (address || !wantsNotice)) host.saveNotify(address);
         store.put('settings', next);
@@ -974,6 +1011,12 @@ export const createApp = (host: Host) => {
     throw new Refuse(404, 'Nothing here.');
   };
 
+  /** The first things in a new Supportium: the example shop, or one bot and the steps that set up the rest. */
+  const begin = ({ example = false, company = '' }: { example?: boolean; company?: string }) => {
+    if (example) seed(store, now());
+    else blank(store, now(), { ...settings(), company: company.trim().slice(0, 80) });
+  };
+
   /** Deletes chats that are older than the owner wants to keep. */
   const tidy = () => {
     const days = settings().keepDays;
@@ -992,7 +1035,7 @@ export const createApp = (host: Host) => {
         if (!req.owner) throw new Refuse(401, 'Sign in first.');
         return { status: 200, body: await owner(req.method, path.slice(1), body, req.home) };
       }
-      return { status: 200, body: await visitor(req.method, path, body, req.token) };
+      return { status: 200, body: await visitor(req.method, path, body, req.token, req.origin) };
     } catch (e) {
       if (e instanceof Refuse) return { status: e.status, body: { error: e.message } };
       host.log?.(`${req.method} ${req.path}: ${(e as Error).stack ?? e}`);
@@ -1000,7 +1043,7 @@ export const createApp = (host: Host) => {
     }
   };
 
-  return { handle, settings, tidy, connectPlan, team: (c: Conversation) => team(store, c) };
+  return { handle, settings, tidy, begin, connectPlan, team: (c: Conversation) => team(store, c) };
 };
 
 export type App = ReturnType<typeof createApp>;

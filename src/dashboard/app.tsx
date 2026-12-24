@@ -9,6 +9,7 @@ import { Knowledge } from './pages/knowledge.tsx';
 import { Bots } from './pages/bots.tsx';
 import { Skills } from './pages/skills.tsx';
 import { Setup } from './pages/setup.tsx';
+import { Start } from './pages/start.tsx';
 
 const VIEWS = { home: Home, inbox: Inbox, knowledge: Knowledge, bots: Bots, skills: Skills, setup: Setup };
 
@@ -130,11 +131,14 @@ export const Dashboard = ({ call, transport, base, hash, signOut, notice, accoun
 
   if (!desk || !state) return <div className="boot">{toast ? toast.text : <Face color="#c6de41" size={72} />}</div>;
   const View = VIEWS[page];
+  const first = state.settings.onboarding?.done === false;
   return (
     <DeskContext.Provider value={desk}>
       <div className={`desk ${look} ${inside ? 'inside' : ''}`}>
-        <Roster state={state} go={go} page={page} id={id} />
-        <main ref={sheet}><Safe key={page}><View /></Safe></main>
+        {first ? <Start /> : <>
+          <Roster state={state} go={go} page={page} id={id} />
+          <main ref={sheet}><Safe key={page}><View /></Safe></main>
+        </>}
         {toast && <div className={`toast ${toast.bad ? 'bad' : ''}`} role={toast.bad ? 'alert' : 'status'}><Icon name={toast.bad ? 'x' : 'check'} />{toast.text}</div>}
       </div>
     </DeskContext.Provider>

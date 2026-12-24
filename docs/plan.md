@@ -2,8 +2,9 @@
 
 The goal is a support bot that is simple to start and strong enough to keep: one small app, one database file, one line on your website.
 
-## Works in 1.1
+## Works in 1.2
 
+- Sign-up and login for the owner with an email and a password, and six first steps that set up everything
 - Single bots and groups that pass questions on, or work out an answer together
 - Knowledge base with articles, web page import and text files, searched before every answer
 - Nine built in skills, and your own with walkthroughs, forms and calls to an address of yours
@@ -32,7 +33,7 @@ Not tested yet:
 
 ## Planned
 
-1. More than one person on the team, each with their own sign-in
+1. More than one person on the team, each with their own login
 2. PDF and Word files in the knowledge base
 3. Search by meaning beside search by words
 4. Whole-site import that keeps itself up to date

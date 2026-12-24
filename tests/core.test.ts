@@ -4,6 +4,7 @@ import { createApp, type VisitorConversation } from '../src/core/api.ts';
 import { STOP, type Model, type ModelRequest } from '../src/core/model.ts';
 import { rich } from '../src/core/rich.ts';
 import { seed } from '../src/core/seed.ts';
+import { bothOrigins } from '../src/core/sites.ts';
 import { parseSkill, printSkill } from '../src/core/skillfile.ts';
 import { MemoryStore } from '../src/core/store.ts';
 import { scrub, search, words } from '../src/core/text.ts';
@@ -261,4 +262,45 @@ test('the owner’s own chat with a bot stays out of visitors, reports and draft
   assert.equal(after.articles.length, before.articles.length + 1);
   await owner('DELETE', 'desk/bot_dak');
   assert.equal(store.get('conversations', 'own_bot_dak'), undefined);
+});
+
+test('a new Supportium starts with one bot and the first steps, and remembers how far they are', async () => {
+  const store = new MemoryStore();
+  const app = createApp({ store, model: () => null });
+  const owner = async (method: string, path: string, body?: unknown) => (await app.handle({ method, path: `/api/owner/${path}`, body, owner: true })) as { status: number; body: any };
+  app.begin({ company: ' Nouka ' });
+  const { settings, bots, tried } = (await owner('GET', 'state')).body;
+  assert.deepEqual([settings.company, settings.onboarding, bots.length, tried], ['Nouka', { step: 0, done: false }, 1, false]);
+  await owner('PUT', 'onboarding', { step: 2 });
+  // Saving the settings from a page that is older must not start the steps over.
+  await owner('PUT', 'settings', { ...settings, about: 'Prints' });
+  assert.deepEqual(app.settings().onboarding, { step: 2, done: false });
+  await owner('POST', 'desk/bot_first/ask', { text: 'Do you print on wood?' });
+  assert.equal((await owner('GET', 'state')).body.tried, true);
+  // The example only goes over an untouched start.
+  assert.equal((await owner('POST', 'onboarding/example')).status, 200);
+  assert.deepEqual([store.list('bots').length, store.get('bots', 'bot_first'), app.settings().onboarding?.done], [3, undefined, true]);
+  assert.equal((await owner('POST', 'onboarding/example')).status, 409);
+  await owner('PUT', 'onboarding', { hidden: true });
+  assert.deepEqual(app.settings().onboarding, { step: 0, done: true, hidden: true });
+  await owner('PUT', 'onboarding', { step: 0, done: false, hidden: false });
+  assert.deepEqual(app.settings().onboarding, { step: 0, done: false });
+});
+
+test('the owner sees which website opened the chat, and a website counts with and without www', async () => {
+  let clock = Date.parse('2026-12-24T10:00:00Z');
+  const { app } = setup(null, { now: () => new Date(clock).toISOString() });
+  const open = (origin?: string) => app.handle({ method: 'GET', path: '/api/door/grp_front', owner: false, origin });
+  await open();
+  assert.equal(app.settings().seen, undefined, 'the dashboard itself does not count');
+  await open('https://nouka.example');
+  clock += 60_000;
+  await open('https://nouka.example');
+  assert.deepEqual(app.settings().seen, { origin: 'https://nouka.example', at: '2026-12-24T10:00:00.000Z' });
+  assert.deepEqual(bothOrigins('nouka.com/shop'), ['https://nouka.com', 'https://www.nouka.com']);
+  assert.deepEqual(bothOrigins('https://www.nouka.com.bd'), ['https://www.nouka.com.bd', 'https://nouka.com.bd']);
+  assert.deepEqual(bothOrigins('nouka.com.bd'), ['https://nouka.com.bd', 'https://www.nouka.com.bd']);
+  assert.deepEqual(bothOrigins('shop.nouka.com'), ['https://shop.nouka.com']);
+  assert.deepEqual(bothOrigins('http://localhost:3000'), ['http://localhost:3000']);
+  for (const no of ['', 'my shop', 'nouka']) assert.deepEqual(bothOrigins(no), [], no);
 });

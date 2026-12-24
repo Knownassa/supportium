@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { isPlan } from '../../core/connect.ts';
 import { BOT_COLORS } from '../../core/seed.ts';
-import type { Bot, Group, Message } from '../../core/types.ts';
+import type { Bot, Group } from '../../core/types.ts';
 import { ago, count, useDesk } from '../client.ts';
 import { Composer } from '../composer.tsx';
-import { Bubble, Draft, Room, Said, Waiting, Yours } from '../feed.tsx';
+import { Bubble, Draft, Room, Said, ScriptLine, useTalk, Waiting, Yours } from '../feed.tsx';
 import { Button, Choice, Delete, Empty, Face, Faces, Icon, Switch, Text, useDraft } from '../ui.tsx';
 import { ModelField } from './models.tsx';
 
@@ -28,37 +28,16 @@ const Fresh = ({ title, children }: { title: string; children: React.ReactNode }
 
 /** A bot or a group as a chat: what it did, what it needs, and a place to ask or teach it. */
 const Channel = ({ bot, group }: { bot?: Bot; group?: Group }) => {
-  const { state: s, call, act, go, tryBot } = useDesk();
+  const { state: s, go, tryBot } = useDesk();
   const door = (group ?? bot)!;
   const members = group ? group.memberIds.map((m) => s.bots.find((b) => b.id === m)!).filter(Boolean) : [bot!];
-  const [own, setOwn] = useState<Message[]>([]);
-  const [saying, setSaying] = useState('');
-  const [mode, setMode] = useState<'ask' | 'teach'>('ask');
-  const [question, setQuestion] = useState('');
+  const { own, saying, mode, setMode, question, setQuestion, send, teach, unsure, clear } = useTalk(door.id);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    let off = false;
-    call('GET', `desk/${door.id}`).then((r) => !off && setOwn(r.messages)).catch(() => {});
-    return () => { off = true; };
-  }, [call, door.id]);
   useEffect(() => { if (own.length || saying) void end.current?.scrollIntoView({ block: 'end' }); }, [own.length, saying]);
 
   const visits = s.conversations.filter((c) => (group ? c.door === group.id : c.botId === bot!.id));
   const calm = visits.filter((c) => c.status !== 'waiting');
   const drafts = s.suggestions.filter((d) => members.some((m) => m.id === d.botId));
-  const send = async (text: string) => {
-    setSaying(text);
-    const r = await act(() => call('POST', `desk/${door.id}/${mode}`, { text, ...(mode === 'teach' && { question }) }));
-    setSaying('');
-    if (!r) return false;
-    setOwn(r.messages);
-    setQuestion('');
-    if (mode === 'teach') setMode('ask');
-    return true;
-  };
-  const teach = (q: string) => { setMode('teach'); setQuestion(q); document.getElementById('say')?.focus(); };
-  const last = own.at(-1);
-  const unsure = last?.from === 'bot' && last.basis === 'none' ? own.findLast((m) => m.from === 'visitor')?.text.slice(0, 160) : '';
   const skills = bot?.skillIds.length ? bot.skillIds.length : s.skills.length;
   const color = members[0]?.color;
   return (
@@ -80,9 +59,9 @@ const Channel = ({ bot, group }: { bot?: Bot; group?: Group }) => {
       </Said>}
       {visits.filter((c) => c.status === 'waiting').map((c) => <Waiting key={c.id} c={c} />)}
       {drafts.map((d) => <Draft key={d.id} s={d} />)}
-      {!!own.length && <p className="note">Between you and {door.name} <button type="button" className="link" onClick={() => act(() => call('DELETE', `desk/${door.id}`)).then((r) => r && setOwn([]))}>Clear</button></p>}
+      {!!own.length && <p className="note">Between you and {door.name} <button type="button" className="link" onClick={clear}>Clear</button></p>}
       {own.map((m) => <Bubble key={m.id} m={m} bots={s.bots} mine />)}
-      {unsure && !saying && <div className="row under"><Button look="main" onClick={() => teach(unsure)}>Teach the answer</Button></div>}
+      {unsure && !saying && <div className="row under"><Button look="main" onClick={() => { teach(unsure); document.getElementById('say')?.focus(); }}>Teach the answer</Button></div>}
       {saying && <><Yours color={color}>{saying}</Yours><div className="thinking" role="status"><Face color={color ?? '#c6de41'} size={30} />Looking</div></>}
       <div ref={end} />
     </Room>
@@ -95,24 +74,11 @@ const SaveBar = ({ save, ok, isNew }: { save: () => void; ok: boolean; isNew: bo
 
 const Install = ({ door }: { door: string }) => {
   const { base, state, go } = useDesk();
-  const [done, setDone] = useState(false);
-  const code = `<script src="${base || 'https://your-server'}/widget.js" data-bot="${door}" defer></script>`;
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setDone(true);
-      setTimeout(() => setDone(false), 2000);
-    } catch {
-      // The code stays selectable.
-    }
-  };
   return (
     <section className="install">
       <h3>Add to your website</h3>
       <p className="hint">Paste this before the end of the body on every page.{base ? '' : ' The address becomes your own once Supportium runs on your server.'}</p>
-      <pre tabIndex={0}>{code}</pre>
-      <div className="row"><Button icon={done ? 'check' : 'copy'} onClick={copy}>{done ? 'Copied' : 'Copy'}</Button>
-        {!state.settings.origins.length && <Button look="quiet" onClick={() => go('setup')}>Allow your website first</Button>}</div>
+      <ScriptLine door={door}>{!state.settings.origins.length && <Button look="quiet" onClick={() => go('setup')}>Allow your website first</Button>}</ScriptLine>
     </section>
   );
 };

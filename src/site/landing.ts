@@ -7,9 +7,11 @@ import { printSkill } from '../core/skillfile.ts';
 import { MemoryStore } from '../core/store.ts';
 
 /** The version in package.json. A test keeps the two the same. */
-export const VERSION = '1.1';
+export const VERSION = '1.2';
 /** Where the code lives. The page and its bot link to it. */
 export const REPO = 'https://github.com/Knownassa/supportium';
+/** The guide for owners. */
+export const DOCS = 'https://supportium.vercel.app/docs/';
 /** Where people sign up for the hosted Supportium. While it is empty, the page says it opens soon. */
 export const HOSTED = '';
 
@@ -47,8 +49,8 @@ export const team = [
 
 const run = [
   ['Start it', 'You need Node.js 22.18 or newer. There is no database to set up: everything lives in one file.', `${REPO ? `git clone ${REPO}\ncd supportium\n` : ''}npm install\nnpm run build\nnpm start`],
-  ['Open the dashboard and make a bot', 'The terminal prints a setup code that makes you the owner. Then write a few articles, or import a page you already have.', 'http://localhost:4100'],
-  ['Paste one line into your website', 'Copy it from the bot’s details. The chat keeps its styles to itself, so it can’t upset your page.', '<script src="https://support.example.com/widget.js"\n  data-bot="bot_..." defer></script>'],
+  ['Sign up and follow the six steps', 'Open the link that the terminal prints. You make your account, then your business, your first bot, what it knows and its AI model, one thing at a time.', 'http://localhost:4100/?setup=...'],
+  ['Paste one line into your website', 'The last step gives it to you, and tells you once it works. The chat keeps its styles to itself, so it can’t upset your page.', '<script src="https://support.example.com/widget.js"\n  data-bot="bot_..." defer></script>'],
 ];
 
 const questions = [
@@ -65,7 +67,7 @@ const questions = [
 const hero = `
 <header class="nav">
   <a class="brand" href="#">${face(LIME)}Supportium</a>
-  <nav aria-label="On this page"><a href="#how">How it works</a><a href="#team">Teams</a><a href="#built">Skills</a><a href="#get">Get it</a></nav>
+  <nav aria-label="On this page"><a href="#how">How it works</a><a href="#team">Teams</a><a href="#built">Skills</a><a href="#get">Get it</a><a href="${DOCS}">Docs</a></nav>
   ${REPO ? `<a class="l-star" href="${REPO}" aria-label="Star Supportium on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1-5.4-3-5.4 3 1.1-6.1-4.5-4.3 6.1-.8Z"/></svg><span>GitHub</span><b hidden></b></a>` : ''}
   <a class="l-key small" href="#demo" aria-label="Try the demo"><span class="l-long">Try the </span><span class="l-word">demo</span></a>
 </header>
@@ -178,11 +180,11 @@ const get = `
 const setup = `
 <section class="run" id="run">
   <div class="l-lead"><h2>Run it on your own server</h2>
-    <p>One small app, one database file, one line on your website. ${REPO ? `The code is on <a href="${REPO}">GitHub</a> under the Apache 2.0 licence.` : 'The licence is Apache 2.0. The code isn’t public yet.'}</p></div>
+    <p>One small app, one database file, one line on your website. ${REPO ? `The code is on <a href="${REPO}">GitHub</a> under the Apache 2.0 licence.` : 'The licence is Apache 2.0. The code isn’t public yet.'} The <a href="${DOCS}">docs</a> explain every part, and you can <a href="#start">try the first steps here</a>.</p></div>
   <ol>${run.map(([t, p, c]) => `<li><h3>${t}</h3><p>${p}</p><div class="code"><pre tabindex="0"><code>${esc(c)}</code></pre><button type="button" data-copy aria-label="Copy: ${t}">Copy</button></div></li>`).join('')}</ol>
 </section>
 <section class="faq"><h2>Good to know</h2><div>${questions.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>
 <footer>${face(LIME)}<p>Ask the bot in the corner.<br>It knows this page.</p>
-  <nav aria-label="More"><a href="#shop">Example shop</a><a href="#demo">Demo</a><a href="#get">Free or hosted</a>${REPO ? `<a href="${REPO}">GitHub</a>` : ''}</nav><small>Supportium ${VERSION}, Apache 2.0</small></footer>`;
+  <nav aria-label="More"><a href="#shop">Example shop</a><a href="#demo">Demo</a><a href="#start">First steps</a><a href="${DOCS}">Docs</a><a href="#get">Free or hosted</a>${REPO ? `<a href="${REPO}">GitHub</a>` : ''}</nav><small>Supportium ${VERSION}, Apache 2.0</small></footer>`;
 
 export const landing = `${hero}<main>${how}${teams}${skills}${builtIn}${doors}${get}${setup}</main>`.replace(/>\n\s*</g, '><');

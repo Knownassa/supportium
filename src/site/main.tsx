@@ -7,17 +7,20 @@ import '@fontsource-variable/plus-jakarta-sans/index.css';
 import '../dashboard/styles.css';
 import './site.css';
 import './landing.css';
+import { DEFAULT_SETTINGS } from '../core/api.ts';
 import type { Model } from '../core/model.ts';
+import { blank } from '../core/seed.ts';
 import { Dashboard } from '../dashboard/app.tsx';
+import { Gate } from '../dashboard/gate.tsx';
 import { mountChat, type Chat } from '../widget/chat.ts';
 import { openExample } from './example-data.ts';
 import { startLanding } from './landing-live.ts';
 import { findSample, sampleModel, type Sample } from './sample.ts';
 import { mountShop, shopCss } from './shop.ts';
-import type { Tab } from './tab.ts';
+import { openTab, type Tab } from './tab.ts';
 
-type View = 'home' | 'shop' | 'demo';
-const view = (): View => (location.hash === '#shop' ? 'shop' : location.hash === '#demo' ? 'demo' : 'home');
+type View = 'home' | 'shop' | 'demo' | 'start';
+const view = (): View => (['shop', 'demo', 'start'] as const).find((v) => location.hash === `#${v}`) ?? 'home';
 // The demo was at #dashboard until 1.1. Links from then still work.
 const moved = () => { if (location.hash === '#dashboard') location.replace('#demo'); };
 moved();
@@ -38,6 +41,20 @@ const forget = () => {
 const Example = () => {
   const [round, setRound] = useState(0);
   return <Stage key={round} again={() => { forget(); setRound(round + 1); }} />;
+};
+
+const SAID: Record<View, string> = {
+  home: '', shop: 'An example shop, the way its customers see it.', demo: 'The shop owner’s side, with sample data.', start: 'What a new owner sees first.',
+};
+const NOBODY = { name: 'Rupa Akter', email: 'rupa@nouka.example', password: 'an example password' };
+
+/** A Supportium that nobody has used yet: sign up, then the first steps. */
+const Fresh = () => {
+  const [tab] = useState(() => openTab((store) => blank(store, new Date().toISOString(), DEFAULT_SETTINGS)));
+  const [inside, setInside] = useState(false);
+  const owner = useCallback((method: string, path: string, body?: unknown) => tab.call(method, `/api/owner/${path}`, body, undefined, true), [tab]);
+  if (!inside) return <Gate me={{ ready: false, signedIn: false, kept: false, byEmail: false }} sample={NOBODY} send={async () => {}} done={() => setInside(true)} />;
+  return <Dashboard call={owner} transport={tab.transport} base="" />;
 };
 
 const Stage = ({ again }: { again: () => void }) => {
@@ -83,12 +100,15 @@ const Stage = ({ again }: { again: () => void }) => {
       <div className="strip">
         <a className="back" href="#"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m14.5 5-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>Supportium</a>
         <b className="tag">Demo</b>
-        <p>{at === 'shop' ? 'An example shop, the way its customers see it.' : 'The shop owner’s side, with sample data.'} Nothing is saved.</p>
-        {sample && <button type="button" className="ai" aria-pressed={ai} onClick={() => setAi(!ai)}><i />{ai ? 'AI answers on' : 'Turn on AI answers'}</button>}
+        <p>{SAID[at]} Nothing is saved.</p>
+        {at !== 'start' && sample && <button type="button" className="ai" aria-pressed={ai} onClick={() => setAi(!ai)}><i />{ai ? 'AI answers on' : 'Turn on AI answers'}</button>}
+        {at === 'demo' && <a href="#start">See the first steps</a>}
+        {at === 'start' && <a href="#demo">See a full one</a>}
         <button type="button" onClick={again}>Start over</button>
       </div>
-      <div className="side" hidden={at === 'demo'} ref={shop} />
+      <div className="side" hidden={at !== 'shop'} ref={shop} />
       <div className="side" hidden={at !== 'demo'}>{tab && owner && <Dashboard call={owner} transport={tab.transport} base="" tick={tick} record={record} />}</div>
+      <div className="side" hidden={at !== 'start'}><Fresh /></div>
     </div>
   );
 };
@@ -106,7 +126,7 @@ const show = () => {
   landing.hidden = now !== 'home';
   app.hidden = now === 'home';
   document.documentElement.dataset.view = now;
-  document.title = now === 'shop' ? 'Example shop, Supportium' : now === 'demo' ? 'Demo, Supportium' : 'Supportium';
+  document.title = now === 'shop' ? 'Example shop, Supportium' : now === 'demo' ? 'Demo, Supportium' : now === 'start' ? 'First steps, Supportium' : 'Supportium';
   if (now !== 'home' && !root) {
     root = createRoot(app);
     root.render(<StrictMode><Example /></StrictMode>);

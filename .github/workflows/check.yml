@@ -28,7 +28,7 @@ jobs:
           set -e
           code=$(docker compose logs supportium | grep -o 'setup=[0-9a-f]*' | cut -d= -f2)
           post() { curl -fsS -H 'content-type: application/json' "$@"; }
-          post -d "{\"code\":\"$code\",\"password\":\"a long password\",\"example\":true}" http://localhost:4100/api/auth/setup
+          post -d "{\"code\":\"$code\",\"name\":\"Rupa\",\"email\":\"rupa@example.com\",\"password\":\"a long password\",\"example\":true}" http://localhost:4100/api/auth/setup
           chat=$(post -d '{"door":"grp_front"}' http://localhost:4100/api/chat)
           id=$(jq -r .conversation.id <<<"$chat"); token=$(jq -r .token <<<"$chat")
           post -H "x-supportium-chat: $token" -d '{"text":"How long does delivery take?"}' "http://localhost:4100/api/chat/$id/message" | grep -q '2 working days'

@@ -1,20 +1,30 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Settings } from '../../core/types.ts';
 import { ask } from '../ask.ts';
-import { useDesk } from '../client.ts';
+import { DOCS, useDesk } from '../client.ts';
 import { Button, Choice, Field, Text, Top, useDraft } from '../ui.tsx';
 import { ModelsPart } from './models.tsx';
 
-const Password = () => {
+const Account = () => {
   const { act } = useDesk();
-  const [f, setF] = useState({ now: '', password: '' });
-  const save = () => act(() => ask('POST', '/api/auth/password', f), 'Password changed. Other devices are signed out').then((r) => r && setF({ now: '', password: '' }));
+  const blank = { name: '', email: '', now: '', password: '' };
+  const [saved, setSaved] = useState(blank);
+  const [f, setF] = useState(blank);
+  useEffect(() => {
+    let off = false;
+    ask('GET', '/api/auth/me').then((me) => { if (!off) { const was = { ...blank, name: me.name ?? '', email: me.email ?? '' }; setSaved(was); setF(was); } }, () => {});
+    return () => { off = true; };
+  }, []);
+  const save = () => act(() => ask('POST', '/api/auth/account', f), f.password ? 'Saved. Other devices are logged out' : 'Saved').then((r) => { if (r) { const was = { ...f, now: '', password: '' }; setSaved(was); setF(was); } });
+  const changed = f.name !== saved.name || f.email !== saved.email || !!f.password;
   return (
     <section className="form">
-      <h2>Password</h2>
-      <Text label="Current password" type="password" value={f.now} set={(now) => setF({ ...f, now })} />
-      <Text label="New password" type="password" hint="At least 10 characters." value={f.password} set={(password) => setF({ ...f, password })} />
-      <div><Button disabled={!f.now || f.password.length < 10} onClick={save}>Change password</Button></div>
+      <h2>Your account</h2>
+      <Text label="Name" value={f.name} set={(name) => setF({ ...f, name })} max={80} />
+      <Text label="Email" type="email" hint={saved.email ? 'You log in with it. Supportium sends no mail to it.' : 'Add one, and you log in with it from then on.'} value={f.email} set={(email) => setF({ ...f, email })} max={200} />
+      <Text label="New password" type="password" hint="At least 10 characters. Leave it empty to keep the one you have." value={f.password} set={(password) => setF({ ...f, password })} />
+      {changed && <Text label="Current password" type="password" value={f.now} set={(now) => setF({ ...f, now })} />}
+      <div><Button disabled={!changed || !f.now || !f.email.trim() || (!!f.password && f.password.length < 10)} onClick={save}>Save my account</Button></div>
     </section>
   );
 };
@@ -56,9 +66,13 @@ export const Setup = () => {
         <h2>Old chats</h2>
         <Choice label="Delete a chat" hint="Counted from its last message. A visitor who is waiting is never deleted, and your articles stay." value={String(d.keepDays ?? 0)} set={(v) => set('keepDays')(Number(v))} options={[['0', 'Never'], ['30', 'After 30 days'], ['90', 'After 90 days'], ['365', 'After a year']]} />
       </section>
-      {signOut && base === location.origin && <Password />}
+      {signOut && base === location.origin && <Account />}
       {account}
-      {signOut && <Button icon="out" onClick={signOut}>Sign out</Button>}
+      <div className="row">
+        <Button onClick={() => act(() => call('PUT', 'onboarding', { step: 0, done: false, hidden: false }))}>Go through the setup again</Button>
+        <a className="btn plain" href={DOCS} target="_blank" rel="noopener noreferrer">Read the docs</a>
+        {signOut && <Button icon="out" onClick={signOut}>Log out</Button>}
+      </div>
     </div>
   );
 };

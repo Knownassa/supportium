@@ -1,5 +1,5 @@
 // The pieces every chat in the dashboard is made of.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Bot, Message, Suggestion } from '../core/types.ts';
 import { ago, count, owns, useDesk, type Row } from './client.ts';
 import { Area, Button, Face, Icon, Rich } from './ui.tsx';
@@ -90,4 +90,53 @@ export const Bubble = ({ m, bots, mine }: { m: Message; bots: Bot[]; mine?: bool
   if (m.from === 'note') return <p className="note">{m.text}</p>;
   if (m.from === 'bot') return <Said bot={bot} after={basisLine(m) && <p className="hint">{basisLine(m)}</p>}>{inside}</Said>;
   return mine || m.from === 'person' ? <Yours>{inside}</Yours> : <div className="said visitor"><div className="bubble">{inside}</div></div>;
+};
+
+/** The owner's own chat with a bot or group: ask it something, or teach it the answer. */
+export const useTalk = (door: string) => {
+  const { call, act } = useDesk();
+  const [own, setOwn] = useState<Message[]>([]);
+  const [saying, setSaying] = useState('');
+  const [mode, setMode] = useState<'ask' | 'teach'>('ask');
+  const [question, setQuestion] = useState('');
+  useEffect(() => {
+    let off = false;
+    call('GET', `desk/${door}`).then((r) => !off && setOwn(r.messages)).catch(() => {});
+    return () => { off = true; };
+  }, [call, door]);
+  const send = async (text: string) => {
+    setSaying(text);
+    const r = await act(() => call('POST', `desk/${door}/${mode}`, { text, ...(mode === 'teach' && { question }) }));
+    setSaying('');
+    if (!r) return false;
+    setOwn(r.messages);
+    setQuestion('');
+    if (mode === 'teach') setMode('ask');
+    return true;
+  };
+  const last = own.at(-1);
+  return {
+    own, saying, mode, setMode, question, setQuestion, send,
+    teach: (q: string) => { setMode('teach'); setQuestion(q); },
+    /** The question the bot could not answer just now. */
+    unsure: last?.from === 'bot' && last.basis === 'none' ? (own.findLast((m) => m.from === 'visitor')?.text.slice(0, 160) ?? '') : '',
+    clear: () => act(() => call('DELETE', `desk/${door}`)).then((r) => r && setOwn([])),
+  };
+};
+
+/** The line that puts a bot or group on a website, ready to copy. */
+export const ScriptLine = ({ door, children }: { door: string; children?: ReactNode }) => {
+  const { base } = useDesk();
+  const [done, setDone] = useState(false);
+  const code = `<script src="${base || 'https://your-server'}/widget.js" data-bot="${door}" defer></script>`;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setDone(true);
+      setTimeout(() => setDone(false), 2000);
+    } catch {
+      // The code stays selectable.
+    }
+  };
+  return <><pre tabIndex={0}>{code}</pre><div className="row"><Button icon={done ? 'check' : 'copy'} onClick={copy}>{done ? 'Copied' : 'Copy'}</Button>{children}</div></>;
 };

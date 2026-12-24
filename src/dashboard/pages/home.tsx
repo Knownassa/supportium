@@ -2,6 +2,7 @@ import type { Basis } from '../../core/types.ts';
 import { broken, count, useDesk } from '../client.ts';
 import { Draft, Room, Said, Waiting } from '../feed.tsx';
 import { Button, Face } from '../ui.tsx';
+import { STEPS } from './start.tsx';
 
 const SOURCES: [Basis | 'person', string][] = [
   ['knowledge', 'Your knowledge base'], ['skill', 'Your skills'], ['page', 'What was on the page'], ['general', 'General knowledge'], ['person', 'Your team'], ['none', 'No answer yet'],
@@ -13,6 +14,7 @@ export const Home = () => {
   const paths = broken(s);
   const waiting = s.conversations.filter((c) => c.status === 'waiting');
   const drafts = [...s.suggestions].sort((a, b) => b.confirmed - a.confirmed || b.asked - a.asked);
+  const left = s.settings.onboarding && !s.settings.onboarding.hidden ? STEPS.filter((x) => !x.done(s)) : [];
   const need = waiting.length + drafts.length + paths.length;
   return (
     <Room picture={<Face color="#c6de41" size={34} />} title="Supportium" side={<Report />}>
@@ -30,7 +32,11 @@ export const Home = () => {
         </Said>
       ))}
       {drafts.map((d) => <Draft key={d.id} s={d} />)}
-      {s.articles.length < 3 && <Said><p>Three short articles cover most questions. Want to write the first one?</p><div className="row"><Button look="main" onClick={() => go('knowledge', 'new')}>Write an article</Button></div></Said>}
+      {!!left.length && <Said wide>
+        <p>{left.length === STEPS.length ? 'Let’s set things up.' : `${STEPS.length - left.length} of ${STEPS.length} steps are done.`} Still open: {left.map((x) => x.name.toLowerCase()).join(', ')}.</p>
+        <div className="row"><Button look="main" onClick={() => act(() => call('PUT', 'onboarding', { step: STEPS.indexOf(left[0]), done: false }))}>Go on</Button><Button look="quiet" onClick={() => act(() => call('PUT', 'onboarding', { hidden: true }), 'You can start it again in Settings')}>Hide this</Button></div>
+      </Said>}
+      {!left.length && s.articles.length < 3 && <Said><p>Three short articles cover most questions. Want to write the first one?</p><div className="row"><Button look="main" onClick={() => go('knowledge', 'new')}>Write an article</Button></div></Said>}
     </Room>
   );
 };

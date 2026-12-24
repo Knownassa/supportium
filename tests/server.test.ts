@@ -5,6 +5,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { after, before, test } from 'node:test';
 import { assertPublic, htmlToText, noticeBody, privateIp } from '../src/server/web.ts';
 
@@ -60,16 +61,29 @@ const send = async (method: string, path: string, body?: unknown, headers: Recor
   return { status: res.status, headers: res.headers, body: (await res.json().catch(() => ({}))) as any };
 };
 
-test('only the person with the setup code can become the owner, once', async () => {
+const rupa = { name: 'Rupa', email: 'rupa@nouka.example' };
+
+test('only the person with the setup code can sign up, once', async () => {
   assert.equal((await send('GET', '/api/owner/state')).status, 401);
-  assert.equal((await send('POST', '/api/auth/setup', { code: 'guess', password: 'long enough 1' })).status, 403);
-  assert.equal((await send('POST', '/api/auth/setup', { code, password: 'short' })).status, 400);
-  const ok = await send('POST', '/api/auth/setup', { code, password: 'long enough 1', example: true });
+  assert.equal((await send('POST', '/api/auth/setup', { ...rupa, code: 'guess', password: 'long enough 1' })).status, 403);
+  assert.equal((await send('POST', '/api/auth/setup', { ...rupa, code, password: 'short' })).status, 400);
+  assert.equal((await send('POST', '/api/auth/setup', { name: 'Rupa', code, password: 'long enough 1' })).status, 400);
+  const ok = await send('POST', '/api/auth/setup', { ...rupa, code, password: 'long enough 1', example: true });
   assert.equal(ok.status, 200);
   cookie = ok.headers.get('set-cookie')!.split(';')[0];
   assert.match(ok.headers.get('set-cookie')!, /HttpOnly; SameSite=Lax/);
-  assert.equal((await send('POST', '/api/auth/setup', { code, password: 'long enough 2' })).status, 409);
+  assert.equal((await send('POST', '/api/auth/setup', { ...rupa, code, password: 'long enough 2' })).status, 409);
   assert.equal((await send('GET', '/api/owner/state')).body.bots.length, 3);
+});
+
+test('login needs the right email and the right password, and says nothing about which was wrong', async () => {
+  const log = (body: unknown) => send('POST', '/api/auth/login', body, { cookie: '' });
+  const wrong = [await log({ email: rupa.email, password: 'not this one' }), await log({ email: 'else@nouka.example', password: 'long enough 1' }), await log({ password: 'long enough 1' })];
+  for (const r of wrong) assert.deepEqual([r.status, r.body.error], [401, 'That email and password do not match.']);
+  assert.equal((await log({ email: ' Rupa@Nouka.example ', password: 'long enough 1' })).status, 200);
+  // A stranger learns that an email is needed, and not which one.
+  assert.deepEqual((await send('GET', '/api/auth/me', undefined, { cookie: '' })).body, { ready: true, signedIn: false, kept: false, byEmail: true });
+  assert.equal((await send('GET', '/api/auth/me')).body.email, rupa.email);
 });
 
 test('other websites are turned away until the owner allows them, and never reach the owner side', async () => {
@@ -80,6 +94,7 @@ test('other websites are turned away until the owner allows them, and never reac
   const ok = await send('GET', '/api/door/grp_front', undefined, { origin });
   assert.equal(ok.status, 200);
   assert.equal(ok.headers.get('access-control-allow-origin'), origin);
+  assert.equal((await send('GET', '/api/owner/state')).body.settings.seen.origin, origin, 'the owner sees where the chat was opened');
   assert.equal((await send('GET', '/api/owner/state', undefined, { origin })).status, 403);
   const form = await fetch(`${at}/api/owner/bots`, { method: 'POST', headers: { cookie, 'content-type': 'text/plain' }, body: '{}' });
   assert.equal(form.status, 415);
@@ -139,16 +154,32 @@ test('a notice goes out when a visitor waits, and its address is stored encrypte
   assert.deepEqual(noticeBody('https://hooks.slack.com/services/x', { event: 'test', text: '<!channel>' }), { text: '&lt;!channel&gt;' });
 });
 
-test('changing the password needs the old one, and signs every other device out', async () => {
+test('changing the account needs the password, and a new password signs every other device out', async () => {
   const here = cookie;
-  const other = (await send('POST', '/api/auth/login', { password: 'long enough 1' }, { cookie: '' })).headers.get('set-cookie')!.split(';')[0];
-  assert.equal((await send('POST', '/api/auth/password', { now: 'long enough 1', password: 'another long one' }, { cookie: '' })).status, 401);
-  assert.equal((await send('POST', '/api/auth/password', { now: 'wrong', password: 'another long one' })).status, 403);
-  const ok = await send('POST', '/api/auth/password', { now: 'long enough 1', password: 'another long one' });
+  const next = { name: 'Rupa A', email: 'new@nouka.example' };
+  const other = (await send('POST', '/api/auth/login', { ...rupa, password: 'long enough 1' }, { cookie: '' })).headers.get('set-cookie')!.split(';')[0];
+  assert.equal((await send('POST', '/api/auth/account', { ...next, now: 'long enough 1' }, { cookie: '' })).status, 401);
+  assert.equal((await send('POST', '/api/auth/account', { ...next, now: 'wrong' })).status, 403);
+  assert.equal((await send('POST', '/api/auth/account', { ...next, now: 'long enough 1', password: 'short' })).status, 400);
+  assert.equal((await send('POST', '/api/auth/account', { ...next, now: 'long enough 1' })).status, 200);
+  assert.equal((await send('GET', '/api/owner/state', undefined, { cookie: other })).status, 200, 'a new name or email signs nobody out');
+  const ok = await send('POST', '/api/auth/account', { ...next, now: 'long enough 1', password: 'another long one' });
   assert.equal(ok.status, 200);
   cookie = ok.headers.get('set-cookie')!.split(';')[0];
   for (const old of [here, other]) assert.equal((await send('GET', '/api/owner/state', undefined, { cookie: old })).status, 401);
   assert.equal((await send('GET', '/api/owner/state')).status, 200);
+  assert.equal((await send('POST', '/api/auth/login', { ...next, password: 'another long one' }, { cookie: '' })).status, 200);
+});
+
+test('an owner from before 1.2 logs in with the password alone, until they add an email', async () => {
+  const db = new DatabaseSync(join(dir, 'supportium.sqlite'));
+  const was = db.prepare("SELECT value FROM vault WHERE name = 'account'").get()!.value;
+  db.prepare("UPDATE vault SET value = '' WHERE name = 'account'").run();
+  assert.equal((await send('GET', '/api/auth/me', undefined, { cookie: '' })).body.byEmail, false);
+  assert.equal((await send('POST', '/api/auth/login', { password: 'another long one' }, { cookie: '' })).status, 200);
+  assert.equal((await send('POST', '/api/auth/login', { password: 'wrong' }, { cookie: '' })).body.error, 'That password is not right.');
+  db.prepare("UPDATE vault SET value = ? WHERE name = 'account'").run(was);
+  db.close();
 });
 
 test('an owner who is locked out can reset the password on the server, and keeps everything', async () => {
@@ -158,10 +189,12 @@ test('an owner who is locked out can reset the password on the server, and keeps
   const done = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server/reset.ts'], { env, encoding: 'utf8' });
   assert.equal(done.status, 0, done.stderr);
   await start(env);
-  assert.deepEqual((await send('GET', '/api/auth/me')).body, { ready: false, signedIn: false, kept: true });
-  const ok = await send('POST', '/api/auth/setup', { code, password: 'a third password', example: true });
+  const me = (await send('GET', '/api/auth/me')).body;
+  assert.deepEqual([me.ready, me.signedIn, me.kept], [false, false, true]);
+  const ok = await send('POST', '/api/auth/setup', { code, email: 'again@nouka.example', password: 'a third password', example: true });
   assert.equal(ok.status, 200);
   cookie = ok.headers.get('set-cookie')!.split(';')[0];
+  assert.equal((await send('GET', '/api/auth/me')).body.name, 'Rupa A', 'the name stays');
   const { bots, settings } = (await send('GET', '/api/owner/state')).body;
   assert.equal(bots.length, 3);
   assert.deepEqual(settings.models.connections.map((c: any) => c.kind), ['openai', 'anthropic'], 'the settings are the same as before');

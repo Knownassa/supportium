@@ -1,6 +1,8 @@
 // Packs the website into one HTML file: the landing page, the example shop and its
 // dashboard. dist-site/index.html can be put on any static host.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { build } from 'vite';
 import { landing } from '../src/site/landing.ts';
@@ -41,3 +43,6 @@ const html = `<!DOCTYPE html>
 mkdirSync('dist-site', { recursive: true });
 writeFileSync('dist-site/index.html', html);
 console.log(`dist-site/index.html, ${Math.round(html.length / 1024)} KB`);
+// The official website has more pages than this repository holds.
+const more = resolve('website-docs/build.ts');
+if (existsSync(more)) await (await import(pathToFileURL(more).href)).buildDocs({ out: 'dist-site/docs', icon });

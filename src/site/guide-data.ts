@@ -1,7 +1,7 @@
 // The bot on the landing page. It is a real Supportium bot that knows about Supportium.
 
 import type { Store } from '../core/store.ts';
-import { HOSTED, REPO, VERSION } from './landing.ts';
+import { DOCS, HOSTED, REPO, VERSION } from './landing.ts';
 
 const ARTICLES = [
   ['What Supportium is', 'Supportium is an open source support bot for websites. It answers from your knowledge base, guides visitors with a second cursor, and tells you what to write down next.'],
@@ -9,7 +9,9 @@ const ARTICLES = [
   ['Do I need an AI key or a model?', 'No. Without an AI model, Supportium quotes your articles, runs your skills and points at the page. That is how I am answering you right now.\n\nConnect a model and it understands any wording and solves new problems.'],
   ['Which AI models and providers work', 'Claude, OpenAI, OpenRouter, Gemini, Groq, Mistral, DeepSeek, Grok, Together, any other provider with an OpenAI-style address, and models on your own computer with Ollama or LM Studio. You choose the model from a list, each bot can have its own, and a backup steps in when one fails.'],
   ['Can I use my ChatGPT, Codex or Claude Code subscription?', 'Yes, for yourself. When you run Supportium on your own server, your ChatGPT plan, Codex or Claude Code can answer you in the dashboard. Those plans are sold to one person, so your visitors get an online provider with a key, or a model on your own computer.'],
-  ['How to put it on your website', 'Make a bot in the dashboard, copy its line of code, and paste it before the end of the body on every page. Add your site’s address in Settings first, so that other sites are turned away.'],
+  ['How do I sign up and set it up?', 'Start Supportium, open the link it prints, and sign up with your name, your email and a password. Six short steps follow: your business, your first bot, what it knows, an AI model, a try, and your website. You can skip any of them and come back later.\n\nPress **First steps** at the bottom of this page to try it with an example.'],
+  ['Where are the docs?', `The docs explain every part, from the first start to backups: ${DOCS}`],
+  ['How to put it on your website', 'The last of the first steps gives you one line of code. Paste it before the end of the body on every page. Add your site’s address in Settings first, so that other sites are turned away.'],
   ['What the bot can see on a page', 'It sees the page’s title, headings, and the names of buttons, links and fields. It knows whether a required field is still empty or wrong. It never sees what someone typed into your page. You can mark any part of a page as private.'],
   ['Where chats and data are stored', 'On your own server, in one database file, when you run it yourself. If you connect an AI provider, questions go to that provider together with the matching articles.'],
   ['Hosted or self-hosted?', `Both have the same bots, skills, guide and dashboard. Self-hosted is free and runs on your server. Hosted is paid, and we keep it running for you. ${HOSTED ? `Sign up at ${HOSTED}` : 'Hosted is not open yet.'}`],

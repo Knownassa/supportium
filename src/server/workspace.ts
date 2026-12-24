@@ -1,7 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createApp } from '../core/api.ts';
-import { seed } from '../core/seed.ts';
 import type { Connection } from '../core/types.ts';
 import { FIRST, isPlan } from '../core/connect.ts';
 import { openChatgpt } from './chatgpt.ts';
@@ -72,16 +71,6 @@ export const openWorkspace = (dataDir: string, { keys = {}, plans = false }: Wor
     log: (m) => console.error(m),
   });
   app.tidy();
-  /** The first things in a new workspace: the example shop, or one bot to start from. */
-  const begin = ({ example, company }: { example: boolean; company: string }) => {
-    const now = new Date().toISOString();
-    if (example) return seed(store, now);
-    store.put('bots', {
-      id: 'bot_first', name: 'Sunny', role: 'Answers questions about our business.', instructions: '', color: '#c6de41',
-      welcome: 'Hi! What can I help you with?', quickReplies: [], beyond: 'careful', guide: true, skillIds: [], createdAt: now, updatedAt: now,
-    });
-    store.put('settings', { ...app.settings(), company: company.trim().slice(0, 80) });
-  };
-  return { store, app, begin, chatgpt };
+  return { store, app, begin: app.begin, chatgpt };
 };
 export type Workspace = ReturnType<typeof openWorkspace>;

@@ -6,6 +6,19 @@ import { Button, Delete, Empty, Switch, Text, Top, useDraft } from '../ui.tsx';
 const BLANK = { id: 'new', title: '', body: '', url: '', live: true, source: 'written' } as Article;
 const SOURCE = { written: 'Written by you', imported: 'Imported', learned: 'Learned from a chat' };
 
+/** Text files become articles, each named by its first heading. */
+export const Files = () => {
+  const { call, act } = useDesk();
+  const upload = async (files: File[]) => {
+    for (const f of files.slice(0, 30)) {
+      const text = await f.text();
+      const head = text.match(/^#\s+(.+)$/m);
+      await act(() => call('POST', 'articles', { title: (head?.[1] ?? f.name.replace(/\.\w+$/, '')).slice(0, 160), body: head ? text.replace(head[0], '').trim() : text, source: 'imported' }), `${f.name} added`);
+    }
+  };
+  return <label className="btn plain">Files<input type="file" id="files" accept=".md,.txt,text/plain,text/markdown" multiple hidden onChange={(e) => { void upload([...(e.target.files ?? [])]); e.target.value = ''; }} /></label>;
+};
+
 export const Knowledge = () => {
   const { state: s, call, act, go, id } = useDesk();
   const [q, setQ] = useState('');
@@ -13,13 +26,6 @@ export const Knowledge = () => {
   const [busy, setBusy] = useState(false);
   const rows = s.articles.filter((a) => `${a.title} ${a.body}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const picked = id === 'new' ? BLANK : s.articles.find((a) => a.id === id);
-  const upload = async (files: FileList | null) => {
-    for (const f of [...(files ?? [])].slice(0, 30)) {
-      const text = await f.text();
-      const head = text.match(/^#\s+(.+)$/m);
-      await act(() => call('POST', 'articles', { title: (head?.[1] ?? f.name.replace(/\.\w+$/, '')).slice(0, 160), body: head ? text.replace(head[0], '').trim() : text, source: 'imported' }), `${f.name} added`);
-    }
-  };
   return (
     <div className={`panes two ${picked ? 'picked' : ''}`}>
       <section className="list" aria-label="Articles">
@@ -27,7 +33,7 @@ export const Knowledge = () => {
         <div className="row tools">
           <Button look="main" icon="plus" onClick={() => go('knowledge', 'new')}>Write</Button>
           <Button icon="link" onClick={() => setLink(link === null ? '' : null)}>Web page</Button>
-          <label className="btn plain">Files<input type="file" id="files" accept=".md,.txt,text/plain,text/markdown" multiple hidden onChange={(e) => { void upload(e.target.files); e.target.value = ''; }} /></label>
+          <Files />
         </div>
         {link !== null && <form className="row inline" onSubmit={async (e) => { e.preventDefault(); setBusy(true); const a = await act(() => call('POST', 'articles/import', { url: link }), 'Page imported. Read it once before you rely on it'); setBusy(false); if (a) { setLink(null); go('knowledge', a.id); } }}>
           <input id="import" aria-label="Address of the page" type="url" placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} autoFocus /><Button type="submit" look="main" disabled={!link || busy}>{busy ? 'Reading' : 'Import'}</Button></form>}

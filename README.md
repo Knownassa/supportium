@@ -73,11 +73,22 @@ npm run build
 npm start
 ```
 
-Open <http://localhost:4100>. The terminal prints a setup code, which you enter once to create the owner's password.
+The terminal prints a link. Open it and sign up with your name, your email and a password. Six short steps follow:
+
+1. **Your business:** its name, what you do, and your website
+2. **Your bot:** its name, its colour and how it talks
+3. **What it knows:** write an answer, add text files, or read a page you already have
+4. **AI model:** pick one, or go on without
+5. **Try it:** ask it something, and teach it what it did not know
+6. **Your website:** one line to paste, and a sign that it works
+
+Skip what you like and come back to it later. [Try the first steps with an example](https://supportium.vercel.app/#start), or read [the docs](https://supportium.vercel.app/docs/).
 
 Prefer Docker? Run `docker compose up --build`.
 
 ## Put it on your website
+
+The last of the six steps does this with you. For another bot or website later:
 
 1. In **Settings**, add your website's address to the list of sites that can show the chat.
 2. Open a bot or group and copy its line of code from **Details**.
@@ -125,7 +136,7 @@ While `npm run dev` is running, an example shop with the chat on it is at <http:
 
 </details>
 
-This is version 1.1. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
+This is version 1.2. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
 
 Read [SECURITY.md](SECURITY.md) before you put Supportium on a public address.
 

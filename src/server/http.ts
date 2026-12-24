@@ -33,6 +33,8 @@ export const limited = (name: string, max: number, ms: number) => {
   }
   return ++r.n > max;
 };
+/** Starts counting this name again. */
+export const forgive = (name: string) => rate.delete(name);
 
 export const ip = (req: IncomingMessage) =>
   (env.TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)?.trim()) || req.socket.remoteAddress || '';
@@ -61,7 +63,8 @@ export interface Door {
 /** One request to a workspace, from its owner's dashboard or from a visitor's chat. */
 export const serveApi = async (req: IncomingMessage, res: ServerResponse, path: string, { workspace: { app }, owner, auth }: Door) => {
   const inside = path.startsWith('/api/owner') || path.startsWith('/api/auth');
-  if (!sameSite(req)) {
+  const elsewhere = !sameSite(req);
+  if (elsewhere) {
     const origin = req.headers.origin!;
     if (inside || !app.settings().origins.includes(origin)) {
       return send(res, 403, { error: 'This website is not on the allowed list. Add it in Supportium under Settings.' });
@@ -86,7 +89,7 @@ export const serveApi = async (req: IncomingMessage, res: ServerResponse, path: 
   }
   if (path.startsWith('/api/auth/')) return auth ? auth(path.slice(10), body ?? {}) : send(res, 404, { error: 'Nothing here.' });
   if (!inside && req.method === 'POST' && limited(`chat:${ip(req)}`, 40, 60_000)) return send(res, 429, { error: 'That is a lot of messages. Wait a minute.' });
-  const r = await app.handle({ method: req.method ?? 'GET', path, body, owner: inside && (await owner()), token: String(req.headers['x-supportium-chat'] ?? ''), home: nearby(req) });
+  const r = await app.handle({ method: req.method ?? 'GET', path, body, owner: inside && (await owner()), token: String(req.headers['x-supportium-chat'] ?? ''), home: nearby(req), ...(elsewhere && { origin: req.headers.origin }) });
   return send(res, r.status, r.body);
 };
 

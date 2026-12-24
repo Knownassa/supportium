@@ -1,10 +1,19 @@
-// The example shop. New installs can start from it, and the demo runs on it.
+// What a new Supportium starts with: one bot and the first steps, or the example shop.
 
 import type { Store } from './store.ts';
-import type { Article, Bot, Group, Skill } from './types.ts';
+import type { Article, Bot, Group, Settings, Skill } from './types.ts';
 
 export const LIME = '#c6de41';
 export const BOT_COLORS = ['#c6de41', '#3fb6c9', '#ff8a5c', '#b48cff', '#ffc83d', '#ff7fae'];
+
+/** One bot to start from, and the steps that set up the rest. */
+export const blank = (store: Store, now: string, settings: Settings) => {
+  store.put('bots', {
+    id: 'bot_first', name: 'Sunny', role: 'Answers questions about our business.', instructions: '', color: LIME,
+    welcome: 'Hi! What can I help you with?', quickReplies: [], beyond: 'careful', guide: true, skillIds: [], createdAt: now, updatedAt: now,
+  });
+  store.put('settings', { ...settings, onboarding: { step: 0, done: false } });
+};
 
 export const seed = (store: Store, now: string) => {
   const t = { createdAt: now, updatedAt: now };
