@@ -7,7 +7,7 @@ import { Button, Empty, Face, Field, Icon, Top } from '../ui.tsx';
 type Shown = Numbers & { look: boolean };
 
 export const money = (n: number) => (n === 0 ? '$0' : n < 0.01 ? `$${n.toPrecision(1)}` : n >= 1000 ? `$${Math.round(n).toLocaleString('en')}` : `$${n.toFixed(2)}`);
-export const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1000 ? `${(n / 1000).toFixed(n >= 1e4 ? 0 : 1)}K` : String(Math.round(n)));
+export const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1000 ? `${(n / 1000).toFixed(n >= 9950 ? 0 : 1)}K` : String(Math.round(n)));
 const part = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const dayName = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
@@ -32,7 +32,7 @@ const roof = (n: number) => {
   return [1, 2, 4, 5, 10].map((k) => k * p).find((k) => k >= n)!;
 };
 
-const Chart = ({ days, metric }: { days: Numbers['days']; metric: Metric }) => {
+const Chart = ({ days, metric, named }: { days: Numbers['days']; metric: Metric; /** The colours are explained above it already. */ named?: boolean }) => {
   const { name, parts, say } = METRICS[metric];
   const [at, setAt] = useState<number | null>(null);
   const [table, setTable] = useState(false);
@@ -51,7 +51,7 @@ const Chart = ({ days, metric }: { days: Numbers['days']; metric: Metric }) => {
       <div className="when" aria-hidden="true">{days.map((d, i) => <span key={d.day}>{i % every === 0 && <i>{dayName(d.day)}</i>}</span>)}</div>
       {now && <div className="tipbox" role="status" style={{ left: `clamp(96px, ${((at! + 0.5) / days.length) * 100}%, calc(100% - 96px))` }}><b>{dayName(now.day)}</b>{parts.map((p, k) => <span key={k}>{many && <i className={`key ${p.look}`} />}{p.name}<em>{say(values[at!][k])}</em></span>).reverse()}{parts.length > 2 && <span>Together<em>{say(sums[at!])}</em></span>}</div>}
     </figure>
-    <div className="legend">{many && parts.map((p) => <span key={p.name}><i className={`key ${p.look}`} />{p.name}</span>)}<button type="button" onClick={() => setTable(true)}>As a table</button></div>
+    <div className="legend">{many && !named && parts.map((p) => <span key={p.name}><i className={`key ${p.look}`} />{p.name}</span>)}<button type="button" onClick={() => setTable(true)}>As a table</button></div>
   </>;
 };
 
@@ -79,7 +79,7 @@ const Usage = ({ a }: { a: Shown }) => {
           <div className="split" aria-hidden="true">{KINDS.map((k) => !!k.of(a.total) && <i key={k.name} className={k.look} style={{ flexGrow: k.of(a.total) }} />)}</div>
           <ul>{KINDS.map((k) => <li key={k.name}><span><i className={`key ${k.look}`} />{k.name}</span><b>{short(k.of(a.total))}</b><em>{part(k.of(a.total), all)}%</em></li>)}</ul>
         </div>
-        <Chart days={a.days} metric={metric} />
+        <Chart days={a.days} metric={metric} named />
         <dl className="facts">{facts.map(([name, value, note]) => <div key={name}><dt>{name}</dt><dd>{value}</dd><dd>{note}</dd></div>)}</dl>
       </> : <p className="hint">No AI model has answered in this time. Without one, your bots use no tokens and cost nothing.</p>}
     </section>
