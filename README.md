@@ -27,6 +27,8 @@ Supportium works without an AI model: it then quotes your articles, runs your sk
 You need [Node.js](https://nodejs.org) 22.18 or newer.
 
 ```sh
+git clone https://github.com/Knownassa/supportium.git
+cd supportium
 npm install
 npm run build
 npm start
@@ -77,7 +79,7 @@ npm run test:page   # the website, the chat, the guide and the dashboard in a si
 npm run build:site  # the website as one file, dist-site/index.html, for any static host
 ```
 
-The website's words are in `src/site/landing.ts`. Set `REPO` there once the code is public, and the page links to it.
+The website's words are in `src/site/landing.ts`. `REPO` there is the link to the code.
 
 ## Safety
 

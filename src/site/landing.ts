@@ -6,8 +6,8 @@ import { seed } from '../core/seed.ts';
 import { printSkill } from '../core/skillfile.ts';
 import { MemoryStore } from '../core/store.ts';
 
-/** Set this once the code is public, and the page links to it. */
-export const REPO = '';
+/** Where the code lives. The page and its bot link to it. */
+export const REPO = 'https://github.com/Knownassa/supportium';
 
 const LIME = '#c6de41';
 const BLUE = '#3fb6c9';
@@ -42,7 +42,7 @@ export const team = [
 ];
 
 const run = [
-  ['Start it', 'You need Node.js 22.18 or newer. There is no database to set up: everything lives in one file.', 'npm install\nnpm run build\nnpm start'],
+  ['Start it', 'You need Node.js 22.18 or newer. There is no database to set up: everything lives in one file.', `${REPO ? `git clone ${REPO}\ncd supportium\n` : ''}npm install\nnpm run build\nnpm start`],
   ['Open the dashboard and make a bot', 'The terminal prints a setup code that makes you the owner. Then write a few articles, or import a page you already have.', 'http://localhost:4100'],
   ['Paste one line into your website', 'Copy it from the bot’s details. The chat keeps its styles to itself, so it can’t upset your page.', '<script src="https://support.example.com/widget.js"\n  data-bot="bot_..." defer></script>'],
 ];
