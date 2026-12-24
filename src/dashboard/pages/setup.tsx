@@ -4,6 +4,7 @@ import { readPage } from '../../widget/page.ts';
 import { ask } from '../ask.ts';
 import { count, DOCS, useDesk } from '../client.ts';
 import { Button, Choice, Field, Icon, Switch, Text, Top, useDraft, useGlide } from '../ui.tsx';
+import { ScriptLine } from '../feed.tsx';
 import { HelpPart } from './helpcenter.tsx';
 import { MailPart } from './mail.tsx';
 import { ModelsPart } from './models.tsx';
@@ -78,13 +79,12 @@ const Everything = () => {
         <Text label="What every bot should know" hint="A few lines: what you sell, to whom, and from where." value={d.about} set={set('about')} rows={3} max={4000} />
         <Look />
       </section> },
-      { id: 'chat', icon: 'inbox', name: 'Chat on your website', now: s.origins.length ? count(s.origins.filter(Boolean).length, 'website') : 'No website yet', body: <section className="form">
-        <h2>Chat on your website</h2>
+      { id: 'chat', icon: 'inbox', name: 'Chat on your website', now: s.origins.length ? count(s.origins.filter(Boolean).length, 'website') : 'No website yet', body: <><OnSite /><section className="form">
+        <h2>Where and how it shows</h2>
         <Text label="Websites that can show the chat" hint="One on each line, such as https://nouka.example. Other sites are turned away." value={d.origins.join('\n')} set={(v) => set('origins')(v.split('\n'))} rows={3} />
         <Choice label="Chat colours" value={d.theme} set={set('theme')} options={[['auto', 'Follow the visitor'], ['light', 'Light'], ['dark', 'Dark']]} />
         <Switch label="Shrink the page while a bot guides" hint="The page gets a little smaller, so that the thin border around it covers nothing. Switched off, the border lies on the edge of your page." on={d.shrink !== false} set={set('shrink')} />
-        <p className="hint">The line for your website is on each bot’s page, under <b>Add to your website</b>.</p>
-      </section> },
+      </section></> },
       { id: 'help', icon: 'knowledge', name: 'Help center', now: s.help?.on ? 'Public' : 'Off', on: !!s.help?.on, body: <HelpPart /> },
     ]],
     ['People', [
@@ -139,6 +139,22 @@ const Everything = () => {
         {dirty && <div className="unsaved" role="status"><span>You have changes that are not saved</span><Button look="quiet" onClick={() => { setDraft(saved); setAddress(''); }}>Undo</Button><Button look="main" onClick={save}>Save</Button></div>}
       </section>
     </div>
+  );
+};
+
+/** The line for the website, for whichever bot or group should open. */
+const OnSite = () => {
+  const { state: s, tryBot, base } = useDesk();
+  const doors = [...s.groups, ...s.bots];
+  const [door, setDoor] = useState(doors[0]?.id ?? '');
+  return (
+    <section className="form">
+      <h2>Chat on your website</h2>
+      <p className="hint under-title">Paste this line into your website, just before <b>&lt;/body&gt;</b>. The chat shows up on every page that has it.</p>
+      {doors.length > 1 && <Field label="Who opens">{(x) => <select id={x} value={door} onChange={(e) => setDoor(e.target.value)}>{!!s.groups.length && <optgroup label="Groups">{s.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</optgroup>}<optgroup label="Bots">{s.bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</optgroup></select>}</Field>}
+      {door ? <ScriptLine door={door}><Button look="quiet" icon="inbox" onClick={() => tryBot(door)}>Try it here</Button></ScriptLine> : <p className="hint">Make a bot first.</p>}
+      {!base && <p className="hint">Your own server’s address stands here once you run Supportium.</p>}
+    </section>
   );
 };
 

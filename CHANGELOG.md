@@ -34,6 +34,7 @@
 ### Settings
 
 - A panel at the side, with a part for each thing, in place of the shortcuts at the top
+- **Chat on your website** has the line to copy, for whichever bot or group should open
 
 ### When you update
 
