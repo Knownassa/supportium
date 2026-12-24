@@ -1,14 +1,18 @@
 import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 import type { Skill } from '../core/types.ts';
 
-const privateIp = (ip: string) => {
-  const v4 = ip.replace(/^::ffff:/i, '');
-  if (isIP(v4) === 4) {
-    const [a, b] = v4.split('.').map(Number);
-    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || a >= 224;
-  }
-  return /^(::1?$|f[cd]|fe[89ab]|ff)/i.test(ip);
+// Two lists, because a rule for wrapped IPv4 addresses would also match every plain one.
+const closed4 = new BlockList();
+const closed6 = new BlockList();
+for (const [net, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3]] as const) closed4.addSubnet(net, bits, 'ipv4');
+// Loopback, addresses that wrap an IPv4 address, private, link-local and multicast.
+for (const [net, bits] of [['::', 96], ['::ffff:0:0', 96], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['2002::', 16], ['fc00::', 7], ['fe80::', 9], ['ff00::', 8]] as const) closed6.addSubnet(net, bits, 'ipv6');
+
+/** True for an address that is not on the public internet. */
+export const privateIp = (ip: string) => {
+  const v4 = ip.replace(/^::ffff:(?=\d+\.)/i, '');
+  return isIP(v4) === 4 ? closed4.check(v4, 'ipv4') : closed6.check(ip.replace(/%.*$/, ''), 'ipv6');
 };
 
 /** Only public web pages can be imported, also after a redirect. */

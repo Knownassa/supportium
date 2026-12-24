@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { assertPublic, htmlToText } from '../src/server/web.ts';
+import { assertPublic, htmlToText, privateIp } from '../src/server/web.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'supportium-'));
 const port = 20000 + Math.floor(Math.random() * 20000);
@@ -99,7 +99,8 @@ for (const kind of ['openai', 'anthropic'] as const)
   });
 
 test('private addresses cannot be imported', async () => {
-  for (const u of ['http://127.0.0.1/', 'http://169.254.169.254/latest', 'http://[::1]/', 'http://10.1.2.3', 'file:///etc/passwd', 'http://localhost:1/']) await assert.rejects(assertPublic(u));
+  for (const u of ['http://127.0.0.1/', 'http://169.254.169.254/latest', 'http://[::1]/', 'http://[::ffff:127.0.0.1]/', 'http://[64:ff9b::7f00:1]/', 'http://[fe80::1]/', 'http://10.1.2.3', 'file:///etc/passwd', 'http://localhost:1/']) await assert.rejects(assertPublic(u));
+  for (const ip of ['8.8.8.8', '2606:4700::1111', '::ffff:8.8.8.8']) assert.equal(privateIp(ip), false);
   const r = await send('POST', '/api/owner/articles/import', { url: `http://localhost:${port}/` });
   assert.equal(r.status, 400);
 });

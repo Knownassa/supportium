@@ -43,7 +43,7 @@ export const Setup = () => {
             <Text label="Address" value={p.baseUrl} set={(baseUrl) => provider({ baseUrl })} placeholder="https://" />
           </>}
           {p.kind !== 'none' && <>
-            <Text label="Key" type="password" hint={state.settings.provider.hasKey && state.settings.provider.kind === p.kind ? 'A key is saved. Leave this empty to keep it.' : 'Kept encrypted on your server and never shown again.'} value={key} set={setKey} />
+            <Text label="Key" type="password" hint={state.settings.provider.hasKey && state.settings.provider.kind === p.kind ? 'A key is saved. Leave this empty to keep it.' : 'Kept encrypted and never shown again.'} value={key} set={setKey} />
             <Field label="Model" hint="It has to support tools.">{(id) => <div className="rowline"><input id={id} list="models" value={p.model} onChange={(e) => provider({ model: e.target.value })} autoComplete="off" /><datalist id="models">{models.map((m) => <option key={m} value={m} />)}</datalist>
               <Button disabled={dirty || !!busy} onClick={() => run('models', () => act(async () => { const r = await call('POST', 'settings/models'); setModels(r.models); return r; }, 'Models loaded. Start typing to pick one'))}>{busy === 'models' ? 'Loading' : 'Load list'}</Button></div>}</Field>
             <Field label="Most AI replies in a day" hint="After this, bots go on without the model until midnight UTC, so a busy day cannot run up your bill.">{(id) => <input id={id} type="number" min={0} className="short" value={d.dailyLimit} onChange={(e) => set('dailyLimit')(Number(e.target.value))} />}</Field>
