@@ -170,6 +170,12 @@ export class Guide {
 
   private tick = (now: number) => {
     if (!this.state) return;
+    // A site that swaps its views hides or drops the chat with one of them. The page must not stay in the frame.
+    if (!this.layer.isConnected || this.layer.checkVisibility?.() === false) {
+      this.unframe?.(true);
+      this.unframe = null;
+      return this.stop(false);
+    }
     this.frame = requestAnimationFrame(this.tick);
     const step = this.state.steps[this.state.index];
     if (!this.target?.isConnected) {

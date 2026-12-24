@@ -60,6 +60,7 @@ before(async () => {
       Object.defineProperty(w, 'crypto', { value: crypto });
       // Newer browsers answer with a promise here.
       Object.assign(w.Element.prototype, { scrollIntoView: () => Promise.resolve(), scrollTo: () => Promise.resolve() });
+      Object.assign(w.Element.prototype, { checkVisibility(this: Element): boolean { const up = this.parentElement ?? (this.getRootNode() as ShadowRoot).host; return !this.hasAttribute('hidden') && (!up || up.checkVisibility()); } });
       w.scrollTo = () => {};
       // Stands in for GitHub, which the page asks for the number of stars.
       Object.assign(w, { fetch: async (url: string) => ({ ok: url === 'https://api.github.com/repos/Knownassa/supportium', json: async () => ({ stargazers_count: 1234 }) }) });
@@ -157,6 +158,17 @@ test('a tour of the page is made on the spot, in the shop’s own words', async 
   await press(() => chat().querySelector('.note')!, 'Next');
   await comment('Your photos live here');
   chat().querySelector<HTMLButtonElement>('.note .x')!.click();
+});
+
+test('a guide ends by itself when the site leaves the page it guides on', async () => {
+  chat().querySelector<HTMLButtonElement>('.launch')!.click();
+  await ask('Show me around');
+  await comment('Every order you placed');
+  const shopChat = chat();
+  await visit('demo');
+  await until('the end of the guide', () => shopChat.querySelector('.guide')?.hasAttribute('hidden'));
+  assert.equal(d.documentElement.getAttribute('style'), null, 'the page is out of the frame');
+  await visit('shop');
 });
 
 test('someone whose form is refused twice is offered help, and the cursor goes from gap to gap', async () => {
