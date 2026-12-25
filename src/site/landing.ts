@@ -230,4 +230,7 @@ const setup = `
 <footer>${face(LIME)}<p>Ask the bot in the corner.<br>It knows this page.</p>
   <nav aria-label="More"><a href="#shop">Example shop</a><a href="#demo">Demo</a><a href="#start">First steps</a><a href="${DOCS}">Docs</a><a href="#get">${HOSTED ? 'Free or hosted' : 'Get it'}</a>${REPO ? `<a href="${REPO}">GitHub</a>` : ''}</nav><small>Supportium ${VERSION}, Apache 2.0</small></footer>`;
 
-export const landing = `${hero}<main>${how}${teams}${skills}${builtIn}${handover}${around}${doors}${get}${setup}</main>`.replace(/>\n\s*</g, '><');
+// GitHub and Product Hunt open in a new tab, so the website stays where it was.
+export const newTab = (html: string) => html.replace(/<a (?=[^>]*href="https:\/\/(?:github|www\.producthunt)\.com\/)(?![^>]*target=)/g, '<a target="_blank" rel="noopener" ');
+
+export const landing = newTab(`${hero}<main>${how}${teams}${skills}${builtIn}${handover}${around}${doors}${get}${setup}</main>`.replace(/>\n\s*</g, '><'));

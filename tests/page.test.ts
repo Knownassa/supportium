@@ -101,6 +101,14 @@ test('the top of the landing page links to the code and counts its stars', async
   await until('the number of stars', () => text(star.querySelector('b:not([hidden])')) === '1.2K');
 });
 
+test('GitHub and Product Hunt open in a new tab, and the rest of the page stays in this one', () => {
+  const links = [...d.querySelectorAll<HTMLAnchorElement>('#landing a')];
+  const away = links.filter((a) => /^https:\/\/(github|www\.producthunt)\.com\//.test(a.href));
+  assert.ok(away.length >= 6);
+  for (const a of away) assert.deepEqual([a.target, a.rel], ['_blank', 'noopener'], a.href);
+  assert.deepEqual(links.filter((a) => !away.includes(a) && a.target), []);
+});
+
 test('the first screen names the newest release by itself, and has both badges', async () => {
   const hero = d.querySelector('#landing .hero')!;
   await until('the title of the release', () => text(hero.querySelector('.l-new')) === 'NewSupportium 9.9, <b>the next one</b>');
