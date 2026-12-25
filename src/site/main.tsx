@@ -52,12 +52,12 @@ const SAID: Record<View, string> = {
 const NOBODY = { name: 'Rupa Akter', email: 'rupa@nouka.example', password: 'an example password' };
 
 /** A Supportium that nobody has used yet: sign up, then the first steps. */
-const Fresh = () => {
+const Fresh = ({ away }: { away: boolean }) => {
   const [tab] = useState(() => openTab((store) => blank(store, new Date().toISOString(), DEFAULT_SETTINGS)));
   const [inside, setInside] = useState(false);
   const owner = useCallback((method: string, path: string, body?: unknown) => tab.call(method, `/api/owner/${path}`, body, undefined, true), [tab]);
   if (!inside) return <Gate me={{ ready: false, signedIn: false, kept: false, byEmail: false }} sample={NOBODY} send={async () => {}} done={() => setInside(true)} />;
-  return <Dashboard call={owner} transport={tab.transport} base="" />;
+  return <Dashboard call={owner} transport={tab.transport} base="" away={away} />;
 };
 
 const hash = () => location.hash;
@@ -138,9 +138,9 @@ const Stage = ({ again }: { again: () => void }) => {
         <button type="button" onClick={again}>Start over</button>
       </div>
       <div className="side" hidden={at !== 'shop'} ref={shop} />
-      <div className="side" hidden={at !== 'demo'}>{tab && owner && <Dashboard key={as} users={users} call={owner} transport={tab.transport} base="" tick={tick} record={record} openHelp={openHelp} />}</div>
+      <div className="side" hidden={at !== 'demo'}>{tab && owner && <Dashboard key={as} users={users} call={owner} transport={tab.transport} base="" tick={tick} record={record} openHelp={openHelp} away={at !== 'demo'} />}</div>
       <div className="side" hidden={at !== 'help'}>{tab && <HelpCenter tab={tab} />}</div>
-      <div className="side" hidden={at !== 'start'}><Fresh /></div>
+      <div className="side" hidden={at !== 'start'}><Fresh away={at !== 'start'} /></div>
     </div>
   );
 };

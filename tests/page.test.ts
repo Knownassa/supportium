@@ -610,6 +610,15 @@ test('a visitor is asked before the team sees their screen, and the answer is on
   assert.deepEqual(errors, []);
 });
 
+test('a chat the owner tries closes when they leave the dashboard, so the shop shows one chat', async () => {
+  await visit('demo');
+  await press(() => desk(), 'Supportium');
+  await press(() => desk(), 'View as a visitor');
+  await until('the chat over the dashboard', () => d.querySelectorAll('supportium-chat').length === 3);
+  await visit('shop');
+  await until('one chat on the shop', () => d.querySelectorAll('supportium-chat').length === 2);
+});
+
 test('a new owner signs up and goes through every step to a bot that knows something', async () => {
   await visit('start');
   const gate = () => d.querySelector('.gate')!;

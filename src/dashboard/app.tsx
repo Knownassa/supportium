@@ -40,6 +40,8 @@ export interface DashboardProps {
   /** Changes when something outside the dashboard changed the data. */
   tick?: number;
   start?: PageName;
+  /** Off screen for now, as in the demo while the shop is open. A chat being tried closes with it. */
+  away?: boolean;
 }
 
 /** When one page fails, the rest of the dashboard stays. */
@@ -64,7 +66,7 @@ const fromHash = (): [PageName, string?] => {
   return p in VIEWS ? [p as PageName, id] : ['home'];
 };
 
-export const Dashboard = ({ call, transport, base, hash, signOut, places, users, joinAt, notice, account, record, openHelp, tick, start = 'home' }: DashboardProps) => {
+export const Dashboard = ({ call, transport, base, hash, signOut, places, users, joinAt, notice, account, record, openHelp, tick, start = 'home', away }: DashboardProps) => {
   const [state, setState] = useState<State | null>(null);
   const [[page, id], setPlace] = useState<[PageName, string?]>(() => (hash ? fromHash() : [start]));
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -110,6 +112,8 @@ export const Dashboard = ({ call, transport, base, hash, signOut, places, users,
     if (!roomy()) setPanel(false);
     sheet.current?.scrollTo(0, 0);
   }, [hash]);
+
+  useEffect(() => { if (away) setTrying(null); }, [away]);
 
   // The real chat, on top of the dashboard, for trying a bot before it goes on a website.
   useEffect(() => {
