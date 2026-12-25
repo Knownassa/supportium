@@ -2,6 +2,8 @@
 // their own computer to use their ChatGPT plan: https://developers.openai.com/siwc/token-sharing-open-source
 import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto';
 import { callTool, ModelError, STOP, wordsOf, type Model, type ModelInfo, type ModelRequest } from '../core/model.ts';
+import { follow } from '../core/sofar.ts';
+import { events } from './sse.ts';
 
 const SCOPE = 'openid profile email offline_access resource.invoke chatgpt.tokens.use.direct';
 const PLAN = 'chatgpt.tokens.use.direct';
@@ -86,27 +88,19 @@ export const openChatgpt = ({ read, write, auth = 'https://auth.openai.com', api
   };
 
   /** Reads one streamed answer: its text and the tools it wants. */
-  const answer = async (body: ReadableStream<Uint8Array>) => {
+  const answer = async (body: ReadableStream<Uint8Array>, on?: ReturnType<typeof follow>) => {
     let text = '';
-    let rest = '';
     let done = false;
     const items: Record<string, any>[] = [];
-    const read = new TextDecoder();
-    for await (const chunk of body as unknown as AsyncIterable<Uint8Array>) {
-      rest += read.decode(chunk, { stream: true }).replace(/\r/g, '');
-      let end: number;
-      while ((end = rest.indexOf('\n\n')) >= 0) {
-        const data = rest.slice(0, end).split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('\n');
-        rest = rest.slice(end + 2);
-        if (!data || data === '[DONE]') continue;
-        const e = JSON.parse(data);
-        if (e.type === 'response.output_text.delta') text += e.delta;
-        else if (e.type === 'response.output_item.done') items.push(e.item);
-        else if (e.type === 'response.completed') done = true;
-        else if (e.type === 'response.failed' || e.type === 'response.incomplete' || e.type === 'error') {
-          const code = String(e.response?.error?.code ?? e.code ?? e.error?.code ?? '');
-          throw new ModelError(/usage_limit|rate_limit/.test(code) ? 'Your ChatGPT plan says its limit is reached. Try again later.' : 'ChatGPT stopped before it was done.');
-        }
+    for await (const e of events(body)) {
+      if (e.type === 'response.output_text.delta') text += e.delta;
+      else if (e.type === 'response.output_item.added' && e.item?.type === 'function_call') on?.(e.output_index ?? e.item.id, { name: e.item.name });
+      else if (e.type === 'response.function_call_arguments.delta') on?.(e.output_index ?? e.item_id, { json: e.delta });
+      else if (e.type === 'response.output_item.done') items.push(e.item);
+      else if (e.type === 'response.completed') done = true;
+      else if (e.type === 'response.failed' || e.type === 'response.incomplete' || e.type === 'error') {
+        const code = String(e.response?.error?.code ?? e.code ?? e.error?.code ?? '');
+        throw new ModelError(/usage_limit|rate_limit/.test(code) ? 'Your ChatGPT plan says its limit is reached. Try again later.' : 'ChatGPT stopped before it was done.');
       }
     }
     if (!done) throw new ModelError('ChatGPT stopped before it was done.');
@@ -171,7 +165,7 @@ export const openChatgpt = ({ read, write, auth = 'https://auth.openai.com', api
       return models.filter((m) => m.visibility === 'list').map((m) => ({ id: m.slug, name: m.display_name || m.slug }));
     },
     model: (model: string): Model => ({
-      async run({ system, messages, tools, maxSteps }: ModelRequest) {
+      async run({ system, messages, tools, maxSteps, wrote }: ModelRequest) {
         const input: Record<string, unknown>[] = messages.map((m) => ({ role: m.role, content: m.content }));
         for (let i = 0; i < maxSteps; i++) {
           const res = await fetch(`${api}/responses`, {
@@ -186,7 +180,7 @@ export const openChatgpt = ({ read, write, auth = 'https://auth.openai.com', api
             }),
           });
           if (!res.ok || !res.body) throw new ModelError(await explain(res));
-          const { text, calls } = await answer(res.body);
+          const { text, calls } = await answer(res.body, wrote && follow(tools, wrote));
           if (!calls.length) return text;
           if (text) input.push({ role: 'assistant', content: text });
           for (const { id: _id, status: _s, ...c } of calls) {

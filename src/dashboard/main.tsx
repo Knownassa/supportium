@@ -24,7 +24,7 @@ const App = () => {
   }, [check]);
   const call = useCallback((method: string, path: string, body?: unknown) => ask(method, `/api/owner/${path}`, body), []);
   const transport = useMemo((): Transport => ({
-    get: (p, t) => ask('GET', p, undefined, t), post: (p, b, t) => ask('POST', p, b, t),
+    get: (p, t) => ask('GET', p, undefined, t), post: (p, b, t, wrote) => ask('POST', p, b, t, undefined, wrote),
     file: (p, data, about, t) => putFile(p, data, about, t ? { 'x-supportium-chat': t } : {}), open: (p, t) => getFile(p, t ? { 'x-supportium-chat': t } : {}),
   }), []);
   if (!me) return <div className="boot">{down || <Face color="#c6de41" size={72} />}</div>;

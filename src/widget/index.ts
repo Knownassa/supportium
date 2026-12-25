@@ -1,25 +1,26 @@
 // <script src="https://your-supportium/widget.js" defer></script>
 import { mountChat, type Chat, type Transport } from './chat.ts';
-import { getFile, putFile } from './post.ts';
+import { getFile, inLines, LINES, putFile, readLines } from './post.ts';
 
 const tag = document.currentScript as HTMLScriptElement | null;
 // Supportium may live in a folder of its address, so the folder counts too.
 const base = new URL('.', tag?.src || location.origin).href.replace(/\/$/, '');
 
-const ask = async (method: string, path: string, token?: string, body?: unknown) => {
+const ask = async (method: string, path: string, token?: string, body?: unknown, wrote?: (text: string, bot: string) => void) => {
   const res = await fetch(base + path, {
     method,
     credentials: 'omit',
-    headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...(token && { 'x-supportium-chat': token }) },
+    headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...(token && { 'x-supportium-chat': token }), ...(wrote && { accept: `${LINES}, application/json` }) },
     ...(body !== undefined && { body: JSON.stringify(body) }),
   });
+  if (wrote && inLines(res)) return readLines(res, wrote);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error ?? res.statusText), { status: res.status });
   return data;
 };
 const transport: Transport = {
   get: (path, token) => ask('GET', path, token),
-  post: (path, body, token) => ask('POST', path, token, body),
+  post: (path, body, token, wrote) => ask('POST', path, token, body, wrote),
   file: (path, data, about, token) => putFile(base + path, data, about, token ? { 'x-supportium-chat': token } : {}, 'omit'),
   open: (path, token) => getFile(base + path, token ? { 'x-supportium-chat': token } : {}, 'omit'),
 };

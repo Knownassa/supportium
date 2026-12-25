@@ -41,6 +41,8 @@ export interface TurnInput {
   files?: Attached[];
   openFile?(id: string): Promise<Uint8Array>;
   runAction(skill: Skill, input: Record<string, string>): Promise<string>;
+  /** Told the answer so far while the model writes it. Empty when it starts over. */
+  wrote?(text: string, botId: string): void;
 }
 
 const block = (tag: string, body: string) => `<${tag}>\n${body}\n</${tag}>`;
@@ -223,6 +225,7 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
     const tools: Tool[] = [
       {
         name: 'answer',
+        shows: 'text',
         description: 'Send your reply to the visitor. This ends your turn.',
         schema: {
           type: 'object',
@@ -253,6 +256,7 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
       },
       {
         name: 'ask_person',
+        shows: 'text',
         description: `Bring in a person from the team. Use when you cannot solve it or the visitor asks for one. This ends your turn.${settings.asks !== false && !conversation.ticket ? ' The visitor gets a short ticket to fill in under your message, so ask them to fill it in.' : ''}`,
         schema: {
           type: 'object',
@@ -498,7 +502,8 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
       } else out.basis = usedSkill ? 'skill' : 'general';
     };
 
-    const text = await run(bot, { system: systemPrompt(settings, bot, skills, teammates, !bot.guide ? '' : page?.picture ? 'now' : asks ? 'ask' : '', bot.id === main?.id, makes && bot.id === main!.id ? deskRules(store) : ''), messages, tools, maxSteps: 8 }, () => {
+    const text = await run(bot, { system: systemPrompt(settings, bot, skills, teammates, !bot.guide ? '' : page?.picture ? 'now' : asks ? 'ask' : '', bot.id === main?.id, makes && bot.id === main!.id ? deskRules(store) : ''), messages, tools, maxSteps: 8, wrote: input.wrote && ((t) => input.wrote!(t, bot.id)) }, () => {
+      input.wrote?.('', bot.id);
       // What the failed model had begun is not part of the answer.
       out.guide = out.formSkillId = out.confirm = out.idea = out.look = undefined;
       usedSkill = false;

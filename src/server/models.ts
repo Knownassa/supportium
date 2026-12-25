@@ -1,5 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { callTool, ModelError, STOP, wordsOf, type Seen, type Model, type ModelInfo, type ModelRequest } from '../core/model.ts';
+import { follow } from '../core/sofar.ts';
+import { events } from './sse.ts';
 
 const TIMEOUT = 60_000;
 
@@ -17,27 +19,46 @@ const explain = (status: number | undefined) =>
 /** Models that can be told to think less. A visitor is waiting, and support questions are short. */
 const QUICK = /^claude-(opus|sonnet|fable)-5|^claude-haiku-5/;
 
+/** Models that refused to answer piece by piece. They are asked for whole answers from then on. */
+const whole = new Set<string>();
+
 /** Claude, through Anthropic's own SDK. */
 export const anthropicModel = (apiKey: string, model: string, baseURL?: string): Model => {
   const client = new Anthropic({ apiKey, timeout: TIMEOUT, maxRetries: 1, ...(baseURL && { baseURL }) });
   return {
-    async run({ system, messages, tools, maxSteps, used }: ModelRequest) {
+    async run({ system, messages, tools, maxSteps, used, wrote }: ModelRequest) {
+      const name = `${baseURL ?? ''} ${model}`;
       const turns: Anthropic.MessageParam[] = messages.map((m) => ({ role: m.role, content: m.content }));
       const defs: Anthropic.Tool[] = tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema }));
       // Set once a picture was sent, to take it back if this model cannot see.
       let shown: { block: Anthropic.ToolResultBlockParam; seen: Seen } | undefined;
       for (let i = 0; i < maxSteps; i++) {
         let r: Anthropic.Message;
+        const live = !!wrote && !whole.has(name);
         try {
-          r = await client.messages.create({
+          const ask: Anthropic.MessageCreateParamsNonStreaming = {
             model,
             max_tokens: 16000,
             system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
             messages: turns,
-            ...(defs.length && { tools: defs }),
+            ...(defs.length && { tools: live ? defs.map((d) => ({ ...d, eager_input_streaming: true })) : defs }),
             ...(QUICK.test(model) && { output_config: { effort: 'low' as const } }),
-          });
+          };
+          if (live) {
+            const on = follow(tools, wrote!);
+            const stream = client.messages.stream(ask);
+            stream.on('streamEvent', (e) => {
+              if (e.type === 'content_block_start' && e.content_block.type === 'tool_use') on(e.index, { name: e.content_block.name });
+              else if (e.type === 'content_block_delta' && e.delta.type === 'input_json_delta') on(e.index, { json: e.delta.partial_json });
+            });
+            r = await stream.finalMessage();
+          } else r = await client.messages.create(ask);
         } catch (e) {
+          if (live && e instanceof Anthropic.APIError && e.status === 400) {
+            whole.add(name);
+            i--;
+            continue;
+          }
           if (shown && e instanceof Anthropic.APIError && e.status === 400) {
             shown.block.content = shown.seen.blind;
             shown = undefined;
@@ -89,13 +110,44 @@ interface ToolCall {
   function: { name: string; arguments: string };
 }
 
+interface Said { choices?: { message?: { content?: string | null; tool_calls?: ToolCall[] } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } | null }
+
+/** Puts an answer that comes in pieces together again. */
+const gather = async (body: ReadableStream<Uint8Array>, on: ReturnType<typeof follow>): Promise<Said> => {
+  let content = '';
+  let usage: Said['usage'];
+  let ended = false;
+  const calls: (ToolCall & { at: number })[] = [];
+  for await (const e of events(body)) {
+    if (e.error) throw new ModelError('The provider stopped before it was done.');
+    if (e.usage) usage = e.usage;
+    const c = e.choices?.[0];
+    if (e.done || c?.finish_reason) ended = true;
+    if (c?.delta?.content) content += c.delta.content;
+    for (const d of c?.delta?.tool_calls ?? []) {
+      const at = d.index ?? 0;
+      let call = calls.findLast((x) => x.at === at);
+      // Some providers give every call the same number, and only the id tells them apart.
+      if (!call || (d.id && call.id && d.id !== call.id)) calls.push((call = { ...d, at, id: d.id ?? '', type: 'function', function: { name: '', arguments: '' } }));
+      if (d.id) call!.id = d.id;
+      if (d.function?.name) call!.function.name = d.function.name;
+      if (d.function?.arguments) call!.function.arguments += d.function.arguments;
+      on(calls.indexOf(call!), { name: d.function?.name, json: d.function?.arguments });
+    }
+  }
+  if (!ended) throw new ModelError('The provider stopped before it was done.');
+  return { usage, choices: [{ message: { content, tool_calls: calls.map(({ at: _, index: __, ...c }: ToolCall & { at: number; index?: number }) => ({ ...c, id: c.id || `call_${calls.length}` })) } }] };
+};
+
 /** Anything that speaks the chat completions format: OpenAI, OpenRouter, Gemini, Groq, Ollama and others. */
 export const openaiModel = (apiKey: string, model: string, baseUrl: string): Model => ({
-  async run({ system, messages, tools, maxSteps, used }: ModelRequest) {
+  async run({ system, messages, tools, maxSteps, used, wrote }: ModelRequest) {
+    const name = `${baseUrl} ${model}`;
     const turns: Record<string, unknown>[] = [{ role: 'system', content: system }, ...messages];
     // Set once a picture was sent, to take it back if this model cannot see.
     let shown: { at: Record<string, unknown>; words: string } | undefined;
     for (let i = 0; i < maxSteps; i++) {
+      const live = !!wrote && !whole.has(name);
       const res = await fetch(`${baseUrl}/chat/completions`, {
         method: 'POST',
         signal: AbortSignal.timeout(TIMEOUT),
@@ -103,18 +155,24 @@ export const openaiModel = (apiKey: string, model: string, baseUrl: string): Mod
         body: JSON.stringify({
           model,
           messages: turns,
+          ...(live && { stream: true, stream_options: { include_usage: true } }),
           ...(tools.length && {
             tools: tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.schema } })),
           }),
         }),
       });
+      if (live && [400, 404, 405, 415, 422, 501].includes(res.status)) {
+        whole.add(name);
+        i--;
+        continue;
+      }
       if (!res.ok && shown && [400, 404, 415, 422].includes(res.status)) {
         shown.at.content = shown.words;
         shown = undefined;
         continue;
       }
       if (!res.ok) throw new ModelError(explain(res.status));
-      const said = (await res.json()) as { choices?: { message?: { content?: string | null; tool_calls?: ToolCall[] } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } };
+      const said = live && res.body && /event-stream/.test(res.headers.get('content-type') ?? '') ? await gather(res.body, follow(tools, wrote!)) : ((await res.json()) as Said);
       const message = said.choices?.[0]?.message;
       if (said.usage) {
         // Here the cached tokens are part of the others.

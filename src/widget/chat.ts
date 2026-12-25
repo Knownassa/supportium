@@ -16,7 +16,8 @@ import { speak } from './words.ts';
 
 export interface Transport {
   get(path: string, token?: string): Promise<any>;
-  post(path: string, body: unknown, token?: string): Promise<any>;
+  /** wrote hears a bot's answer so far, while the bot is still writing it. */
+  post(path: string, body: unknown, token?: string, wrote?: (text: string, bot: string) => void): Promise<any>;
   /** Sends a file into a chat. */
   file(path: string, data: Blob, about: { name: string; secs?: number }, token?: string): Promise<Attached>;
   /** Opens a file of a chat. */
@@ -70,6 +71,9 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   let open = false;
   let sending = false;
   let problem = '';
+  /** The answer that a bot is writing right now, and the bubble it stands in. */
+  let draft = { text: '', bot: '' };
+  let bubble: HTMLElement | null = null;
   let pin: Pin | null = null;
   let shown = 0;
   /** Goes out when the answer under way is in. Empty means whatever is in the box by then. */
@@ -355,14 +359,24 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     talk = r.conversation;
     keep();
   };
+  const write = (text: string, by: string) => {
+    if (gone || !sending) return;
+    const same = draft.text && text && draft.bot === by && bubble?.isConnected;
+    draft = { text, bot: by };
+    if (!same) return draw();
+    const near = log.scrollHeight - log.scrollTop - log.clientHeight < 120;
+    bubble!.replaceChildren(richText(text));
+    if (near) log.scrollTop = log.scrollHeight;
+  };
   const call = async (what: string, body: unknown) => {
     if (sending) return false;
     sending = true;
+    draft = { text: '', bot: '' };
     problem = '';
     draw();
     try {
       await begin();
-      const c = await transport.post(`/api/chat/${saved!.id}/${what}`, body, saved!.token);
+      const c = await transport.post(`/api/chat/${saved!.id}/${what}`, body, saved!.token, write);
       sending = false;
       if (!gone) {
         accept(c, true);
@@ -683,8 +697,10 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     wrap.classList.toggle('talking', all.length > 0 || sending);
     again.hidden = !all.length;
     const lastBot = all.findLastIndex((m) => m.from !== 'note');
+    // They watched this answer being written, so it does not arrive a second time.
+    const watched = !sending && draft.text ? lastBot : -1;
     all.forEach((m, i) => {
-      const isNew = i >= shown ? ' new' : '';
+      const isNew = i >= shown && i !== watched ? ' new' : '';
       if (m.from === 'note') return void rows.push(h('div', { class: `line${m.personId ? ' came' : ''}${isNew}` }, m.personId && known(m.personId) && human(known(m.personId)), h('span', {}, m.text, known(m.personId)?.position && h('small', {}, known(m.personId)!.position!))));
       const mine = m.from === 'visitor';
       const was = all[i - 1];
@@ -706,13 +722,17 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       if (m.helped === false && i === lastBot) rows.push(h('div', { class: 'line' }, w.sorry));
     });
     // A person has nothing to look up, so nobody seems to be thinking.
-    if (sending && talk?.status !== 'person') rows.push(h('div', { class: 'think' }, pic(talk?.botId), w.thinking(bot(talk?.botId).name)));
+    if (sending && draft.text && talk?.status !== 'person') {
+      // A screen reader hears the answer once, when it is whole.
+      rows.push(h('div', { class: 'm draft', 'aria-hidden': 'true' }, h('div', { class: 'from' }, pic(draft.bot), bot(draft.bot).name), (bubble = h('div', { class: 'b' }, richText(draft.text)))));
+    } else if (sending && talk?.status !== 'person') rows.push(h('div', { class: 'think' }, pic(talk?.botId), w.thinking(bot(talk?.botId).name)));
     const here = talk?.status === 'person' ? known(talk.person) : undefined;
     if (talk?.writing && here) rows.push(h('div', { class: 'think' }, human(here), w.writing(here.name), h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'))));
     if (problem) rows.push(h('div', { class: 'err', role: 'alert' }, problem));
     if (!all.length && door.quickReplies.length)
       rows.push(h('div', { class: 'quick' }, h('h2', {}, w.askAbout), ...door.quickReplies.map((q) => h('button', { type: 'button', onclick: () => void send(q) }, q, svg(ICONS.next)))));
     log.replaceChildren(...rows);
+    if (!sending) draft = { text: '', bot: '' };
     if (near || all.length !== shown || sending) log.scrollTop = log.scrollHeight;
     shown = all.length;
     reach.hidden = sending || talk?.status === 'person' || talk?.status === 'waiting' || !!talk?.messages.some((m) => m.ticket === 'asking');

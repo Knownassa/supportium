@@ -145,7 +145,27 @@ export const serveApi = async (req: IncomingMessage, res: ServerResponse, path: 
   if (path.startsWith('/api/auth/')) return auth ? auth(path.slice(10), body ?? {}) : send(res, 404, { error: 'Nothing here.' });
   if (!inside && req.method === 'POST' && limited(`chat:${ip(req)}`, 40, 60_000)) return send(res, 429, { error: 'That is a lot of messages. Wait a minute.' });
   const me = inside ? await who() : null;
-  const r = await app.handle({ method: req.method ?? 'GET', path, body, owner: me === 'owner', ...(me && me !== 'owner' && me), token: String(req.headers['x-supportium-chat'] ?? ''), home: nearby(req), ...(elsewhere && { origin: req.headers.origin }) });
+  // An answer goes out while it is being written, when the chat asked for that.
+  let sent = '';
+  let last = 0;
+  const line = (what: unknown) => {
+    if (!res.headersSent) res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no', 'x-content-type-options': 'nosniff' });
+    if (!res.destroyed) res.write(`${JSON.stringify(what)}\n`);
+  };
+  const wrote = (text: string, bot: string) => {
+    if (text && Date.now() - last < 50) return;
+    let same = 0;
+    while (same < sent.length && sent[same] === text[same]) same++;
+    line({ from: same, add: text.slice(same), bot });
+    sent = text;
+    last = Date.now();
+  };
+  const live = !inside && req.method === 'POST' && String(req.headers.accept ?? '').includes('application/x-ndjson');
+  const r = await app.handle({ ...(live && { wrote }), method: req.method ?? 'GET', path, body, owner: me === 'owner', ...(me && me !== 'owner' && me), token: String(req.headers['x-supportium-chat'] ?? ''), home: nearby(req), ...(elsewhere && { origin: req.headers.origin }) });
+  if (res.headersSent) {
+    line({ status: r.status, body: r.body });
+    return res.end();
+  }
   return send(res, r.status, r.body);
 };
 

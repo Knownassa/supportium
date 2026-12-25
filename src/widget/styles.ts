@@ -53,6 +53,7 @@ form.ask label{display:grid;gap:4px;font-size:14px;font-weight:600}
 form.ask input,form.ask textarea{width:100%;padding:10px 13px;border-radius:13px;border:1.5px solid var(--line);background:var(--sheet);font-size:16px;font-weight:400}
 form.ask .chip.main{min-height:46px;justify-content:center;border-radius:23px}form.ask textarea{min-height:70px;resize:vertical}
 .err{color:#c23616;font-size:14px;align-self:center;text-align:center}.dark .err{color:#ff9d85}
+.draft .rich>:last-child::after{content:'';display:inline-block;width:7px;height:1em;margin-left:4px;border-radius:3px;background:var(--c);vertical-align:-.14em;animation:caret 1s infinite}@keyframes caret{50%{opacity:.25}}
 .think{display:flex;align-items:center;gap:8px;color:var(--soft);font-size:14px}.think .eyes{animation:look 1.5s infinite ease-in-out}
 @keyframes look{0%,100%{transform:translate(-1.6px,0)}50%{transform:translate(2.6px,-1px)}}
 .bar{position:relative;display:flex;flex-direction:column;margin:6px 12px 0;padding:5px;border-radius:26px 26px 12px 26px;background:var(--field);border:1.5px solid var(--line);transition:border-color .15s}
@@ -117,5 +118,5 @@ form.ask .chip.main{min-height:46px;justify-content:center;border-radius:23px}fo
 .aim .ring{opacity:1;border-radius:10px}
 .hint{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);padding:11px 18px;border-radius:14px;background:#071c21;color:#fff;font-weight:600;box-shadow:0 10px 30px rgba(7,28,33,.35);max-width:calc(100vw - 32px)}
 @media(max-width:520px){.wrap{right:14px;bottom:14px}.wrap.open{right:0;bottom:0;left:0}.panel{position:static;width:100%;height:min(90dvh,740px);border-radius:28px 28px 0 0}}
-@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 `;

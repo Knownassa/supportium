@@ -14,6 +14,35 @@ export const getFile = async (url: string, headers: Record<string, string> = {},
   return res.blob();
 };
 
+/** Reads an answer that arrives line by line while it is being written, and returns the last line. */
+export const readLines = async (res: Response, wrote: (text: string, bot: string) => void): Promise<any> => {
+  const from = res.body!.getReader();
+  const words = new TextDecoder();
+  let rest = '';
+  let text = '';
+  let end: { status: number; body: any } | undefined;
+  const take = (line: string) => {
+    if (!line) return;
+    const l = JSON.parse(line);
+    if (l.status) end = l;
+    else wrote((text = text.slice(0, l.from) + l.add), l.bot);
+  };
+  for (;;) {
+    const { done, value } = await from.read();
+    rest += words.decode(value, { stream: !done });
+    const lines = rest.split('\n');
+    rest = lines.pop()!;
+    lines.forEach(take);
+    if (done) break;
+  }
+  take(rest);
+  if (!end) throw new Error('The answer stopped half way.');
+  if (end.status >= 400) throw Object.assign(new Error(end.body?.error ?? ''), { status: end.status });
+  return end.body;
+};
+export const LINES = 'application/x-ndjson';
+export const inLines = (res: Response) => res.ok && (res.headers.get('content-type') ?? '').startsWith(LINES);
+
 export const LARGEST = 10 * 1024 * 1024;
 /** Large photos are made smaller here, which also leaves out where they were taken. */
 export const smaller = async (f: File): Promise<Blob> => {

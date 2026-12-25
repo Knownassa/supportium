@@ -167,6 +167,8 @@ export interface Request {
   home?: string;
   /** The website that opened the chat, once the server has checked that it may. */
   origin?: string;
+  /** Told the bot's answer so far, while it is being written. Empty when it starts over. */
+  wrote?(text: string, botId: string): void;
 }
 export interface Response {
   status: number;
@@ -364,9 +366,9 @@ export const createApp = (host: Host) => {
     if (o.wantsPerson) live.handOver(c, message);
   };
 
-  const turn = async (c: Conversation, asked: string, page: PageMap | null, pin?: Message['pin'], files?: Attached[]): Promise<Turned> => {
+  const turn = async (c: Conversation, asked: string, page: PageMap | null, pin?: Message['pin'], files?: Attached[], live?: Request['wrote']): Promise<Turned> => {
     const s = settings();
-    const input: TurnInput = { store, settings: s, conversation: c, text: asked, page, pin, files, openFile: async (id) => (await attach.open(c, id)).data, runAction: act };
+    const input: TurnInput = { store, settings: s, conversation: c, text: asked, page, pin, files, openFile: async (id) => (await attach.open(c, id)).data, runAction: act, wrote: live };
     // The model that answered runs on the owner's own plan, so it is not on the daily limit.
     let paid = false;
     /** The model whose words the visitor reads. */
@@ -427,7 +429,7 @@ export const createApp = (host: Host) => {
   // One turn at a time per conversation, so two quick messages cannot overwrite each other.
   const busy = new Set<string>();
 
-  const visitor = async (method: string, path: string[], body: Record<string, any>, token?: string, origin?: string) => {
+  const visitor = async (method: string, path: string[], body: Record<string, any>, token?: string, origin?: string, wrote?: Request['wrote']) => {
     if (path[0] === 'door' && method === 'GET') {
       const found = publicDoor(path[1]);
       if (origin) saw(origin);
@@ -470,7 +472,7 @@ export const createApp = (host: Host) => {
     if (busy.has(c.id)) throw new Refuse(409, 'Still answering your last message.');
     busy.add(c.id);
     try {
-      await step(c, path[2], body);
+      await step(c, path[2], body, wrote);
       return publicConversation(store.get('conversations', c.id) ?? c);
     } finally {
       busy.delete(c.id);
@@ -487,7 +489,7 @@ export const createApp = (host: Host) => {
     save(fresh);
   };
 
-  const step = async (c: Conversation, what: string, body: Record<string, any>) => {
+  const step = async (c: Conversation, what: string, body: Record<string, any>, wrote?: Request['wrote']) => {
     if (what === 'message') {
       if (c.messages.length > 400) throw new Refuse(429, 'This chat is very long. Please start a new one.');
       const words = text(body.text, 2000, 'Your message', !(Array.isArray(body.files) && body.files.length));
@@ -509,7 +511,7 @@ export const createApp = (host: Host) => {
       // While a person is in charge the bot stays quiet.
       if (c.status === 'person') return;
       const began = c.messages.length;
-      const done = await turn(before, said, page, pin, files);
+      const done = await turn(before, said, page, pin, files, wrote);
       finish(c, began, (fresh) => settle(fresh, done, said));
       return;
     }
@@ -535,7 +537,7 @@ export const createApp = (host: Host) => {
       const asked = before.messages.findLast((m) => m.from === 'visitor' && m.text)?.text ?? '';
       const began = c.messages.length;
       const words = !said.yes ? 'did not want to share their screen. Help them without it, and do not ask again.' : page?.picture ? 'agreed to share a picture of their screen. Call look_at_page to see it, then answer what they asked.' : 'agreed to share their screen, but their browser could not draw it. Help them without it.';
-      const done = await turn(before, `[The visitor ${words}]`, page);
+      const done = await turn(before, `[The visitor ${words}]`, page, undefined, undefined, wrote);
       finish(c, began, (fresh) => (done.ai ? settle(fresh, done, asked) : void say(fresh, { from: 'bot', botId: c.botId, basis: 'none', text: said.yes ? speak(c).gotFile : speak(c).unknown })));
       return;
     }
@@ -623,7 +625,7 @@ export const createApp = (host: Host) => {
       if (!skill?.action || !skill.on) throw new Refuse(410, 'This is no longer available.');
       const result = await act(skill, m.confirm.input);
       const began = c.messages.length;
-      const done = await turn(c, `[The visitor approved "${skill.name}". It ran and returned: ${clip(result, 1500)}. Tell them the result in one or two sentences, based_on skill.]`, null);
+      const done = await turn(c, `[The visitor approved "${skill.name}". It ran and returned: ${clip(result, 1500)}. Tell them the result in one or two sentences, based_on skill.]`, null, undefined, undefined, wrote);
       finish(c, began, (fresh) =>
         done.ai ? settle(fresh, { ...done, o: { ...done.o, draft: undefined } }, skill.name) : void say(fresh, { from: 'bot', botId: c.botId, basis: 'skill', text: clip(result, 600) }),
       );
@@ -1516,7 +1518,7 @@ export const createApp = (host: Host) => {
         if (!me) throw new Refuse(401, 'Sign in first.');
         return { status: 200, body: await owner(req.method, path.slice(1), body, me, req.home) };
       }
-      return { status: 200, body: await visitor(req.method, path, body, req.token, req.origin) };
+      return { status: 200, body: await visitor(req.method, path, body, req.token, req.origin, req.wrote) };
     } catch (e) {
       if (e instanceof Refuse) return { status: e.status, body: { error: e.message } };
       host.log?.(`${req.method} ${req.path}: ${(e as Error).stack ?? e}`);

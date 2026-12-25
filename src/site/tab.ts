@@ -53,8 +53,16 @@ export const openTab = (fill: (store: Store) => void, model: () => Model | null 
   };
   const transport = {
     get: (path: string, token?: string) => call('GET', path, undefined, token),
-    // A short pause, so an answer does not land in the same instant as the question.
-    post: async (path: string, body: unknown, token?: string) => (await Promise.all([call('POST', path, body, token), new Promise((ok) => setTimeout(ok, 380))]))[0],
+    // A short pause, so an answer does not land in the same instant as the question. Then it is written out, as a real model would.
+    post: async (path: string, body: unknown, token?: string, wrote?: (text: string, bot: string) => void) => {
+      const [r] = await Promise.all([call('POST', path, body, token), pause(380)]);
+      const m = path.endsWith('/message') ? r.messages.at(-1) : null;
+      if (!wrote || m?.from !== 'bot') return r;
+      const words = String(m.text).split(/(?<=\s)/);
+      const each = Math.max(1, Math.ceil(words.length / 28));
+      for (let i = each; i < words.length; i += each) { wrote(words.slice(0, i).join(''), m.botId); await pause(34); }
+      return r;
+    },
   } as Transport;
   const file = async (method: string, path: string, token?: string, more: object = {}) => {
     // Whoever has no chat of their own here is the owner.

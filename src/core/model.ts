@@ -5,6 +5,8 @@ export interface Tool {
   description: string;
   /** JSON Schema for the input. */
   schema: { type: 'object'; properties: Record<string, unknown>; required: string[] };
+  /** The field whose words the visitor reads, so they can appear while the model writes them. */
+  shows?: string;
   /** Returns what the model reads next, or `stop` when the turn is over. */
   run(input: Record<string, unknown>): Promise<string | Seen | typeof STOP>;
 }
@@ -34,6 +36,8 @@ export interface ModelRequest {
   maxSteps: number;
   /** Told after each call how many tokens it took, when the provider says so. */
   used?(tokens: Tokens): void;
+  /** Told the visitor's answer so far, each time the model has written more of it. */
+  wrote?(text: string): void;
 }
 
 /**

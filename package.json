@@ -23,7 +23,7 @@
     "build:site": "node --disable-warning=ExperimentalWarning scripts/build-site.ts",
     "start": "node --disable-warning=ExperimentalWarning src/server/index.ts",
     "reset-password": "node --disable-warning=ExperimentalWarning src/server/reset.ts",
-    "test": "node --disable-warning=ExperimentalWarning --test tests/core.test.ts tests/crew.test.ts tests/own.test.ts tests/models.test.ts tests/people.test.ts tests/reach.test.ts tests/analytics.test.ts tests/files.test.ts tests/keep.test.ts tests/assist.test.ts tests/consent.test.ts tests/update.test.ts tests/server.test.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/core.test.ts tests/crew.test.ts tests/own.test.ts tests/models.test.ts tests/people.test.ts tests/reach.test.ts tests/analytics.test.ts tests/files.test.ts tests/keep.test.ts tests/assist.test.ts tests/consent.test.ts tests/update.test.ts tests/stream.test.ts tests/server.test.ts",
     "test:page": "npm run build:site && node --disable-warning=ExperimentalWarning --test tests/page.test.ts",
     "typecheck": "tsc --noEmit"
   },
