@@ -8,6 +8,24 @@
   <a href="#run-it"><img src="docs/pictures/run.svg" height="52" alt="Run it yourself"></a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/Knownassa/supportium/releases/latest"><img src="https://img.shields.io/github/v/release/Knownassa/supportium?color=c6de41&amp;labelColor=0b2328&amp;label=version" alt="Newest version"></a>
+  <a href="https://github.com/Knownassa/supportium/actions/workflows/check.yml"><img src="https://img.shields.io/github/actions/workflow/status/Knownassa/supportium/check.yml?branch=main&amp;label=tests&amp;labelColor=0b2328" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-c6de41?labelColor=0b2328" alt="License: Apache 2.0"></a>
+  <a href="https://github.com/Knownassa/supportium/stargazers"><img src="https://img.shields.io/github/stars/Knownassa/supportium?color=c6de41&amp;labelColor=0b2328&amp;logo=github&amp;logoColor=white" alt="GitHub stars"></a>
+  <a href="https://www.producthunt.com/products/supportium"><img src="https://img.shields.io/badge/Product%20Hunt-Supportium-c6de41?labelColor=0b2328&amp;logo=producthunt&amp;logoColor=white" alt="Supportium on Product Hunt"></a>
+  <br>
+  <a href="https://nodejs.org"><img src="https://img.shields.io/badge/Node.js-22.18%2B-c6de41?labelColor=0b2328&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js 22.18 or newer"></a>
+  <a href="Dockerfile"><img src="https://img.shields.io/badge/Docker-ready-c6de41?labelColor=0b2328&amp;logo=docker&amp;logoColor=white" alt="Runs in Docker"></a>
+  <a href="https://supportium.itsthesa.com/docs/"><img src="https://img.shields.io/badge/docs-read%20them-c6de41?labelColor=0b2328" alt="Read the docs"></a>
+  <a href="https://supportium.itsthesa.com/roadmap/"><img src="https://img.shields.io/badge/roadmap-what%20comes%20next-c6de41?labelColor=0b2328" alt="Roadmap"></a>
+  <a href="https://github.com/Knownassa/supportium/issues"><img src="https://img.shields.io/github/issues/Knownassa/supportium?color=c6de41&amp;labelColor=0b2328" alt="Open issues"></a>
+</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/G2G8G6CYN"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support Supportium on Ko-fi"></a>
+</p>
+
 Supportium puts a support bot on your website. It answers from your knowledge base, moves a cursor of its own to the button a visitor is looking for, and tells you what to write down next.
 
 One small Node.js app, one database file, one line on your website. It works without an AI key, and gets better with one.
@@ -150,7 +168,7 @@ While `npm run dev` is running, an example shop with the chat on it is at <http:
 
 </details>
 
-This is version 1.7. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
+This is version 1.8.1. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
 
 Read [SECURITY.md](SECURITY.md) before you put Supportium on a public address.
 
