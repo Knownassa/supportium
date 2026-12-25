@@ -6,28 +6,33 @@ import { seedGuide } from './guide-data.ts';
 import { REPO, team } from './landing.ts';
 import { openTab } from './tab.ts';
 
-const STARS = 'supportium:stars';
 const HOUR = 3_600_000;
+const CODE = REPO.replace('https://github.com/', 'https://api.github.com/repos/');
 
-/** How many people starred the code. GitHub allows few calls from one address, so the number is kept for an hour. */
-const stars = async (): Promise<number | undefined> => {
-  let kept: { n: number; at: number } | null = null;
+/** One fact from GitHub. It allows few calls from one address, so each answer is kept for an hour. */
+const fromGitHub = async <T>(name: string, path: string, pick: (r: any) => T | undefined): Promise<T | undefined> => {
+  const key = `supportium:${name}`;
+  let kept: { n: T; at: number } | null = null;
   try {
-    kept = JSON.parse(localStorage.getItem(STARS) ?? 'null');
+    kept = JSON.parse(localStorage.getItem(key) ?? 'null');
   } catch { /* storage may be blocked */ }
   if (kept && Date.now() - kept.at < HOUR) return kept.n;
   try {
-    const res = await fetch(REPO.replace('https://github.com/', 'https://api.github.com/repos/'));
-    const n = res.ok ? (await res.json()).stargazers_count : undefined;
-    if (!Number.isInteger(n)) return kept?.n;
+    const res = await fetch(CODE + path);
+    const n = res.ok ? pick(await res.json()) : undefined;
+    if (n === undefined) return kept?.n;
     try {
-      localStorage.setItem(STARS, JSON.stringify({ n, at: Date.now() }));
+      localStorage.setItem(key, JSON.stringify({ n, at: Date.now() }));
     } catch { /* storage may be blocked */ }
     return n;
   } catch {
     return kept?.n;
   }
 };
+/** How many people starred the code. */
+const stars = () => fromGitHub('stars', '', (r) => (Number.isInteger(r.stargazers_count) ? r.stargazers_count as number : undefined));
+/** The title of the newest release, as it was published. */
+const release = () => fromGitHub('release', '/releases/latest', (r) => String(r.name || r.tag_name || '').trim().slice(0, 80) || undefined);
 
 export const startLanding = (page: HTMLElement) => {
   const $ = <T extends HTMLElement>(s: string) => page.querySelector<T>(s)!;
@@ -86,15 +91,19 @@ export const startLanding = (page: HTMLElement) => {
       giant.style.setProperty('--ey', `${((y / far) * 2.4 * by).toFixed(2)}px`);
     }, { passive: true });
 
-  const star = page.querySelector<HTMLElement>('.l-star');
-  if (star)
+  const starred = $$('[data-stars]');
+  if (starred.length)
     void stars().then((n) => {
       if (n === undefined) return;
-      const count = star.querySelector('b')!;
-      count.textContent = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
-      count.hidden = false;
-      star.setAttribute('aria-label', `Star Supportium on GitHub, ${n} so far`);
+      for (const a of starred) {
+        const count = a.querySelector('b')!;
+        count.textContent = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+        count.hidden = false;
+        a.setAttribute('aria-label', `Star Supportium on GitHub, ${n} so far`);
+      }
     });
+  const news = page.querySelector('.l-new span');
+  if (news) void release().then((title) => { if (title) news.textContent = title; });
 
   const cast = $$('.cast figure');
   const reply = $('.reply');

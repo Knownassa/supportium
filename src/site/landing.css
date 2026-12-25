@@ -33,12 +33,17 @@ html[data-view=home]{scroll-behavior:smooth;scroll-padding-top:84px;background:#
 .hero{position:relative;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:end;gap:0 3vw;min-height:min(calc(88svh - 66px),900px);padding:3vh var(--edge) 0;overflow:clip}
 .say{position:relative;z-index:1;align-self:center;padding-bottom:5vh}
 .say>p{max-width:33em;margin-top:26px!important;font-size:clamp(17px,1.35vw,21px);color:#c4d8da}
-.l-acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
+.l-new{display:inline-flex;align-items:center;gap:11px;max-width:100%;margin-bottom:24px;padding:5px 17px 5px 5px;border-radius:19px;background:#143a43;font-size:15px;line-height:1.35;font-weight:650;text-decoration:none;transition:background .2s}#landing .l-new:hover{background:#1f4f5a}
+.l-new b{flex:none;padding:4px 11px;border-radius:14px 14px 5px 14px;background:var(--lime);color:var(--ink)}
+.l-acts{position:relative;display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
+.l-badges{display:flex;flex-wrap:wrap;gap:12px;margin-top:46px}.l-badges a{display:block;border-radius:10px}.l-badges img{display:block;width:250px;height:54px}
+#landing .l-hub{display:flex;align-items:center;gap:12px;height:54px;padding:0 20px 0 14px;background:#231f20;color:#fff;font-size:21px;line-height:1.1;font-weight:700;text-decoration:none}
+.l-hub svg{width:30px;height:30px;fill:none;stroke:var(--lime);stroke-width:2;stroke-linejoin:round;transition:fill .2s}.l-hub:hover svg{fill:var(--lime)}.l-hub small{display:block;font-size:11px;font-weight:650}.l-hub b{padding-left:14px;border-left:1.5px solid #4d4748;font-size:17px;font-variant-numeric:tabular-nums}.l-hub b[hidden]{display:none}
 .giant{width:min(100%,60svh);height:auto;aspect-ratio:38/39.5;justify-self:center;margin-bottom:-5%;transform:translateY(calc(var(--sink,0)*46%))}
 .giant path[fill="#0b2328"],.cast path[fill="#0b2328"]{fill:#143a43}
 .giant .eyes rect{transform-box:fill-box;transform-origin:center;animation:lid 6s infinite}
 @keyframes lid{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.1)}}
-.wave{position:absolute;left:118px;bottom:calc(5vh - 30px);display:flex;pointer-events:none;animation:come 1.5s .5s cubic-bezier(.5,0,.15,1) backwards}
+.wave{position:absolute;left:118px;bottom:-30px;display:flex;pointer-events:none;animation:come 1.5s .5s cubic-bezier(.5,0,.15,1) backwards}
 .ptr{display:block;width:30px;height:32px;fill:var(--lime);stroke:#fff;stroke-width:2;stroke-linejoin:round;filter:drop-shadow(0 4px 8px rgba(3,14,17,.4))}
 .wave b,.hand b{margin:22px 0 0 -6px;height:26px;padding:0 11px;border-radius:4px 13px 13px 13px;background:var(--lime);color:var(--ink);font-size:13px;line-height:26px;white-space:nowrap}
 @keyframes come{from{transform:translate(52vw,-24vh)}}
@@ -167,7 +172,7 @@ footer nav{display:grid;gap:2px}footer nav a{padding:7px 0;font-weight:650;text-
 
 @media(max-width:900px){
  .hero{grid-template-columns:minmax(0,1fr);min-height:0;padding-top:4vh}.say{padding-bottom:0}
- .giant{width:min(70vw,340px);margin-top:44px}.wave{bottom:-36px;left:112px}
+ .giant{width:min(70vw,340px);margin-top:44px}.wave{left:112px}
  .roll{display:block}.pinned{top:62px;z-index:2;height:auto;padding:26px 0 18px;background:var(--lime)}
  .how ol{padding-block:0 6vh!important}.how li{justify-content:flex-start;min-height:62svh;padding-top:18px}.how li p{font-size:17px}
  .scene{height:clamp(370px,50svh,430px);font-size:14px}
@@ -185,7 +190,7 @@ footer nav{display:grid;gap:2px}footer nav a{padding:7px 0;font-weight:650;text-
  .run li{grid-template-columns:54px minmax(0,1fr)}.run li::before{grid-area:1/1;font-size:40px}.code{grid-area:3/1/4/3;margin-top:14px}
 }
 @media(max-width:560px){
- .l-acts>*{flex:1 1 100%}.wave{display:none}
+ .l-acts>*{flex:1 1 100%}.l-badges{margin-top:20px}.wave{display:none}
  .nav{gap:8px}.nav .l-key.small{padding:0 14px}.l-long{display:none}.l-word::first-letter{text-transform:uppercase}
  .l-star{padding:0 12px 0 10px}.l-star:has(b:not([hidden])) span{display:none}.l-star b{padding:0;border:0}
  .b-list dl>div{grid-template-columns:minmax(0,1fr)}

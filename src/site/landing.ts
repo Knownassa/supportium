@@ -11,6 +11,8 @@ import { MemoryStore } from '../core/store.ts';
 export const VERSION = '1.7';
 /** Where the code lives. The page and its bot link to it. */
 export const REPO = 'https://github.com/Knownassa/supportium';
+/** The page on Product Hunt, and the launch that its badge counts votes for. */
+export const HUNT = { page: 'https://www.producthunt.com/products/supportium', launch: 1381731 };
 /** The guide for owners. */
 export const DOCS = `${HOME}/docs/`;
 /** Where people sign up for the hosted Supportium. While it is empty, the website speaks only of the open source one. */
@@ -22,6 +24,7 @@ const CORAL = '#ff8a5c';
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const face = (color: string, cls = '') => `<span class="fc ${cls}">${faceSvg(color)}</span>`;
 const cursor = '<svg class="ptr" viewBox="0 0 28 30" aria-hidden="true"><path d="M3.2 2.6 24 12.1c1.4.6 1.3 2.6-.1 3.1l-8 2.6c-.5.2-.9.5-1.1 1l-3.4 7.7c-.6 1.4-2.6 1.2-3-.2L1.1 4.7c-.4-1.4.9-2.7 2.1-2.1Z"/></svg>';
+const star = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1-5.4-3-5.4 3 1.1-6.1-4.5-4.3 6.1-.8Z"/></svg>';
 const boat = '<svg viewBox="0 0 40 34" aria-hidden="true"><path fill="currentColor" d="M3 22h34l-6 10H9ZM20 2v17H7ZM22 7v12h10Z"/></svg>';
 
 const shop = new MemoryStore();
@@ -71,15 +74,19 @@ const hero = `
 <header class="nav">
   <a class="brand" href="#">${face(LIME)}Supportium</a>
   <nav aria-label="On this page"><a href="#how">How it works</a><a href="#team">Teams</a><a href="#built">Skills</a><a href="#get">Get it</a><a href="${DOCS}">Docs</a></nav>
-  ${REPO ? `<a class="l-star" href="${REPO}" aria-label="Star Supportium on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1-5.4-3-5.4 3 1.1-6.1-4.5-4.3 6.1-.8Z"/></svg><span>GitHub</span><b hidden></b></a>` : ''}
+  ${REPO ? `<a class="l-star" href="${REPO}" data-stars aria-label="Star Supportium on GitHub">${star}<span>GitHub</span><b hidden></b></a>` : ''}
   <a class="l-key small" href="#demo" aria-label="Try the demo"><span class="l-long">Try the </span><span class="l-word">demo</span></a>
 </header>
 <section class="hero">
   <div class="say">
+    ${REPO ? `<a class="l-new" href="${REPO}/releases/latest"><b>New</b><span>Supportium ${VERSION} is out</span></a>` : ''}
     <h1>Support that points at the answer</h1>
     <p>Supportium is an open source support bot for your website. It answers from your knowledge base, shows people where to press with a cursor of its own, and tells you what to write down next.</p>
-    <div class="l-acts"><button type="button" class="l-key" data-tour>Show me around</button><a class="ghost" href="#shop">Visit the example shop</a></div>
-    <span class="wave" aria-hidden="true">${cursor}<b>Supportium</b></span>
+    <div class="l-acts"><button type="button" class="l-key" data-tour>Show me around</button><a class="ghost" href="#shop">Visit the example shop</a><span class="wave" aria-hidden="true">${cursor}<b>Supportium</b></span></div>
+    <div class="l-badges">
+      <a href="${HUNT.page}"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=${HUNT.launch}&amp;theme=dark" alt="Supportium on Product Hunt" width="250" height="54"></a>
+      ${REPO ? `<a class="l-hub" href="${REPO}" data-stars>${star}<span><small>Star us on</small>GitHub</span><b hidden></b></a>` : ''}
+    </div>
   </div>
   ${face(LIME, 'giant')}
 </section>`;

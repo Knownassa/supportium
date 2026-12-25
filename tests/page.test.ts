@@ -64,8 +64,9 @@ before(async () => {
       Object.assign(w.Element.prototype, { scrollIntoView: () => Promise.resolve(), scrollTo: () => Promise.resolve() });
       Object.assign(w.Element.prototype, { checkVisibility(this: Element): boolean { const up = this.parentElement ?? (this.getRootNode() as ShadowRoot).host; return !this.hasAttribute('hidden') && (!up || up.checkVisibility()); } });
       w.scrollTo = () => {};
-      // Stands in for GitHub, which the page asks for the number of stars.
-      Object.assign(w, { fetch: async (url: string) => ({ ok: url === 'https://api.github.com/repos/Knownassa/supportium', json: async () => ({ stargazers_count: 1234 }) }) });
+      // Stands in for GitHub, which the page asks for the number of stars and the newest release.
+      const github: Record<string, object> = { '': { stargazers_count: 1234 }, '/releases/latest': { name: 'Supportium 9.9, <b>the next one</b>' } };
+      Object.assign(w, { fetch: async (url: string) => { const said = github[url.replace('https://api.github.com/repos/Knownassa/supportium', '')]; return { ok: !!said, json: async () => said }; } });
       const box = { x: 100, y: 200, left: 100, top: 200, right: 220, bottom: 240, width: 120, height: 40 };
       w.Element.prototype.getBoundingClientRect = () => ({ ...box, toJSON: () => box });
     },
@@ -91,6 +92,15 @@ test('the top of the landing page links to the code and counts its stars', async
   const star = d.querySelector<HTMLAnchorElement>('#landing header .l-star')!;
   assert.equal(star.href, 'https://github.com/Knownassa/supportium');
   await until('the number of stars', () => text(star.querySelector('b:not([hidden])')) === '1.2K');
+});
+
+test('the first screen names the newest release by itself, and has both badges', async () => {
+  const hero = d.querySelector('#landing .hero')!;
+  await until('the title of the release', () => text(hero.querySelector('.l-new')) === 'NewSupportium 9.9, <b>the next one</b>');
+  const [hunt, hub] = [...hero.querySelectorAll<HTMLAnchorElement>('.l-badges a')];
+  assert.equal(hunt.href, 'https://www.producthunt.com/products/supportium');
+  assert.equal(hub.href, 'https://github.com/Knownassa/supportium');
+  await until('the stars on the badge', () => text(hub.querySelector('b:not([hidden])')) === '1.2K');
 });
 
 test('the landing page has a bot of its own, and it shows people around', async () => {
