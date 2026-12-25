@@ -3,19 +3,22 @@
 
 import { mountChat, type Chat } from '../widget/chat.ts';
 import { seedGuide } from './guide-data.ts';
-import { REPO, team } from './landing.ts';
+import { REPO, VERSION, team } from './landing.ts';
 import { openTab } from './tab.ts';
 
 const HOUR = 3_600_000;
 const CODE = REPO.replace('https://github.com/', 'https://api.github.com/repos/');
+/** The version in the public code. GitHub hands files out without counting who asks. */
+const FILE = `${REPO.replace('https://github.com/', 'https://raw.githubusercontent.com/')}/main/package.json`;
 
 /** One fact from GitHub. It allows few calls from one address, so each answer is kept for an hour. */
-const fromGitHub = async <T>(name: string, path: string, pick: (r: any) => T | undefined): Promise<T | undefined> => {
+const fromGitHub = async <T>(name: string, path: string, pick: (r: any) => T | undefined, good: (n: T) => boolean = () => true): Promise<T | undefined> => {
   const key = `supportium:${name}`;
   let kept: { n: T; at: number } | null = null;
   try {
     kept = JSON.parse(localStorage.getItem(key) ?? 'null');
   } catch { /* storage may be blocked */ }
+  if (kept && !good(kept.n)) kept = null;
   if (kept && Date.now() - kept.at < HOUR) return kept.n;
   try {
     const res = await fetch(CODE + path);
@@ -31,8 +34,21 @@ const fromGitHub = async <T>(name: string, path: string, pick: (r: any) => T | u
 };
 /** How many people starred the code. */
 const stars = () => fromGitHub('stars', '', (r) => (Number.isInteger(r.stargazers_count) ? r.stargazers_count as number : undefined));
-/** The title of the newest release, as it was published. */
-const release = () => fromGitHub('release', '/releases/latest', (r) => String(r.name || r.tag_name || '').trim().slice(0, 80) || undefined);
+const plain = (v: string) => v.trim().replace(/^v/i, '').replace(/^(\d+\.\d+)\.0$/, '$1');
+/**
+ * The title of the newest release, as it was published. GitHub refuses once an address has asked 60 times
+ * in an hour, and a whole office or phone network can share one address. So the version comes from a file that
+ * has no such limit. A title that was kept from an older version is never shown.
+ */
+const release = async () => {
+  const now = await fetch(FILE).then((r) => (r.ok ? r.json() : null)).then((p) => plain(String(p?.version ?? '')), () => '');
+  const version = /^\d+(\.\d+)+$/.test(now) ? now : VERSION;
+  const newest = await fromGitHub<{ title: string; version: string }>('newest', '/releases/latest', (r) => {
+    const title = String(r.name || r.tag_name || '').trim().slice(0, 80);
+    return title ? { title, version: plain(String(r.tag_name ?? '')) } : undefined;
+  }, (n) => n?.version === version);
+  return newest?.title ?? `Supportium ${version} is out`;
+};
 
 export const startLanding = (page: HTMLElement) => {
   const $ = <T extends HTMLElement>(s: string) => page.querySelector<T>(s)!;
@@ -103,7 +119,7 @@ export const startLanding = (page: HTMLElement) => {
       }
     });
   const news = page.querySelector('.l-new span');
-  if (news) void release().then((title) => { if (title) news.textContent = title; });
+  if (news) void release().then((title) => { news.textContent = title; });
 
   const cast = $$('.cast figure');
   const reply = $('.reply');

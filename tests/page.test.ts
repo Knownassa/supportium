@@ -52,11 +52,15 @@ const comment = (words: string) => until(`the comment “${words}”`, () => tex
 const shop = () => d.querySelector('.shoppage')!;
 const desk = () => d.querySelector('.desk')!;
 
-before(async () => {
+/** What GitHub says, by path. A path that is missing here is refused, as it is for an address that asked too often. */
+type Said = Record<string, object>;
+const REFUSES: Said = {};
+const TALKS: Said = { '': { stargazers_count: 1234 }, '/releases/latest': { name: 'Supportium 9.9, <b>the next one</b>', tag_name: 'v9.9.0' } };
+const open = (github: Said, version?: string, kept: Record<string, object> = {}) => {
   const log = new VirtualConsole();
   log.on('jsdomError', (e) => errors.push(e.message));
   log.on('error', (...a) => errors.push(a.join(' ')));
-  dom = new JSDOM(readFileSync('dist-site/index.html', 'utf8'), {
+  return new JSDOM(readFileSync('dist-site/index.html', 'utf8'), {
     runScripts: 'dangerously',
     url: 'https://demo.example/',
     pretendToBeVisual: true,
@@ -71,13 +75,21 @@ before(async () => {
       Object.assign(w.Element.prototype, { scrollIntoView: () => Promise.resolve(), scrollTo: () => Promise.resolve() });
       Object.assign(w.Element.prototype, { checkVisibility(this: Element): boolean { const up = this.parentElement ?? (this.getRootNode() as ShadowRoot).host; return !this.hasAttribute('hidden') && (!up || up.checkVisibility()); } });
       w.scrollTo = () => {};
+      for (const [key, n] of Object.entries(kept)) w.localStorage.setItem(`supportium:${key}`, JSON.stringify(n));
       // Stands in for GitHub, which the page asks for the number of stars and the newest release.
-      const github: Record<string, object> = { '': { stargazers_count: 1234 }, '/releases/latest': { name: 'Supportium 9.9, <b>the next one</b>' } };
-      Object.assign(w, { fetch: async (url: string) => { const said = github[url.replace('https://api.github.com/repos/Knownassa/supportium', '')]; return { ok: !!said, json: async () => said }; } });
+      Object.assign(w, { fetch: async (url: string) => {
+        const said = url === 'https://raw.githubusercontent.com/Knownassa/supportium/main/package.json' ? version && { version }
+          : github[url.replace('https://api.github.com/repos/Knownassa/supportium', '')];
+        return { ok: !!said, json: async () => said };
+      } });
       const box = { x: 100, y: 200, left: 100, top: 200, right: 220, bottom: 240, width: 120, height: 40 };
       w.Element.prototype.getBoundingClientRect = () => ({ ...box, toJSON: () => box });
     },
   });
+};
+
+before(async () => {
+  dom = open(TALKS, '9.9.0');
   d = dom.window.document;
   await until('the chat', () => d.querySelector('#landing supportium-chat'));
 });
@@ -116,6 +128,28 @@ test('the first screen names the newest release by itself, and has both badges',
   assert.equal(hunt.href, 'https://www.producthunt.com/products/supportium');
   assert.equal(hub.href, 'https://github.com/Knownassa/supportium');
   await until('the stars on the badge', () => text(hub.querySelector('b:not([hidden])')) === '1.2K');
+});
+
+test('the newest version shows even when GitHub refuses to answer', async () => {
+  const mine = JSON.parse(readFileSync('package.json', 'utf8')).version.replace(/\.0$/, '');
+  const news = async (...how: Parameters<typeof open>) => {
+    const page = open(...how);
+    const tag = () => text(page.window.document.querySelector('.l-new span'));
+    await until('the bot', () => page.window.document.querySelector('#landing supportium-chat'));
+    await wait(50);
+    page.window.close();
+    return tag();
+  };
+  const old = { n: { title: 'Supportium V1.7.0 release', version: '1.7' }, at: Date.now() };
+  const right = { n: { title: 'Supportium v9.9.0 Release', version: '9.9' }, at: Date.now() - 1e9 };
+  // Kept from the version before, however fresh: never shown again.
+  assert.equal(await news(REFUSES, '9.9.0', { newest: old, release: { n: 'Supportium V1.7.0 release', at: Date.now() } }), 'Supportium 9.9 is out');
+  assert.equal(await news(TALKS, '9.9.0', { newest: old }), 'Supportium 9.9, <b>the next one</b>');
+  // Kept from this version: still right, however old.
+  assert.equal(await news(REFUSES, '9.9.0', { newest: right }), 'Supportium v9.9.0 Release');
+  assert.equal(await news(REFUSES, '9.9.1'), 'Supportium 9.9.1 is out');
+  // Nothing answers at all.
+  assert.equal(await news(REFUSES), `Supportium ${mine} is out`);
 });
 
 test('the landing page has a bot of its own, and it shows people around', async () => {
