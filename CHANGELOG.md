@@ -5,6 +5,7 @@
 ### Done, with a little party
 
 - **Done** stands under every answer. When a visitor presses it, emoji fly through the chat and the bot jumps for joy. They can press the big 🎉 to do it again
+- After a guide, one press is enough: Done at the last step of the cursor is Done in the chat too
 - Someone whose device asks for less motion gets the words alone. You can switch the emoji off for everyone in Settings, **Brand**
 
 ### What worked comes to you

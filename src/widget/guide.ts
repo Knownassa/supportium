@@ -35,7 +35,9 @@ export class Guide {
   private scope: Element;
   private words: Words;
   private save: (s: GuideState | null) => void;
-  private end: (finished: boolean) => void = () => {};
+  /** pressed: the visitor pressed Done, and did not only do the last thing on the page. */
+  private end: (finished: boolean, pressed: boolean) => void = () => {};
+  private said = false;
   /** Called when the visitor leaves a stop that never showed up. */
   private missed: (index: number) => void = () => {};
   private lost = false;
@@ -58,7 +60,7 @@ export class Guide {
     return !!this.state;
   }
 
-  start(state: GuideState, who: { name: string; color: string; ink: string; /** The brand's colour, for the border. */ tint: string; on: string }, from: { x: number; y: number }, end: (finished: boolean) => void, missed: (index: number) => void = () => {}) {
+  start(state: GuideState, who: { name: string; color: string; ink: string; /** The brand's colour, for the border. */ tint: string; on: string }, from: { x: number; y: number }, end: (finished: boolean, pressed: boolean) => void, missed: (index: number) => void = () => {}) {
     this.stop(false, true);
     this.end = end;
     this.missed = missed;
@@ -102,7 +104,8 @@ export class Guide {
     document.removeEventListener('click', this.pressed, true);
     document.removeEventListener('change', this.changed, true);
     document.removeEventListener('keydown', this.key, true);
-    if (!silent) this.end(finished);
+    if (!silent) this.end(finished, this.said);
+    this.said = false;
   }
 
   private fit = () => {
@@ -160,7 +163,7 @@ export class Guide {
       h('div', { class: 'row' },
         h('span', { class: 'count' }, state.steps.length > 1 ? w.step(state.index + 1, state.steps.length) : ''),
         state.index > 0 && h('button', { type: 'button', onclick: () => this.move(-1) }, w.back),
-        h('button', { type: 'button', class: 'main', onclick: () => this.move(1) }, last ? w.done : w.next),
+        h('button', { type: 'button', class: 'main', onclick: () => { this.said = last; this.move(1); } }, last ? w.done : w.next),
         h('button', { type: 'button', class: 'x', 'aria-label': w.end, onclick: () => this.stop(false) }, svg(ICONS.close)),
       ),
     );

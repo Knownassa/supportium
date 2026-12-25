@@ -97,7 +97,7 @@ after(() => dom.window.close());
 
 test('the website names the version it belongs to', () => {
   const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
-  assert.match(text(d.querySelector('#landing footer')), new RegExp(`Supportium ${version.replace(/\.\d+$/, '')},`));
+  assert.match(text(d.querySelector('#landing footer')), new RegExp(`Supportium ${version.replace(/\.0$/, '').replaceAll('.', '\\.')},`));
 });
 
 test('the landing page shares no class names with the shop or the dashboard', () => {
@@ -197,10 +197,8 @@ test('a question solved from the page becomes an article once the owner approves
   assert.match(await ask('Where is the gift receipt?'), /right here on this page/);
   await comment('Gift receipt');
   await press(() => chat().querySelector('.note')!, 'Done');
-  // It worked: one press, and emoji fly. Pressing the big one makes them fly again.
-  await until('the chat to come back', () => !chat().querySelector<HTMLElement>('.panel')!.hidden && !chat().querySelector('.think') && button(chat().querySelector('.log')!, 'Done'));
-  await press(() => chat().querySelector('.log')!, 'Done');
-  assert.equal(chat().querySelectorAll('.sky i').length, 28);
+  // It worked: the chat comes back, and emoji fly after that one press. Pressing the big one makes them fly again.
+  await until('the emoji', () => chat().querySelectorAll('.sky i').length === 28);
   const again = await until('the words after it', () => chat().querySelector<HTMLButtonElement>('.line.glad .again'));
   assert.match(text(chat().querySelector('.line.glad')), /Glad that worked!/);
   assert.equal(chat().querySelector('.think'), null);

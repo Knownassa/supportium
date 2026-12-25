@@ -249,11 +249,17 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     const r = launch.hidden ? panel.getBoundingClientRect() : launch.getBoundingClientRect();
     const b = bot(m.botId);
     const again = m.guide.state === 'done';
-    guide.start({ steps: m.guide.steps, index }, { name: b.name, color: b.color, ink: inkOn(b.color), tint, on: inkOn(tint) }, { x: r.right - 50, y: r.bottom - 50 }, (finished) => {
-      const answer = () => (again && !finished ? undefined : call('guided', { messageId: m.id, finished: finished && !again, page: look() }));
+    guide.start({ steps: m.guide.steps, index }, { name: b.name, color: b.color, ink: inkOn(b.color), tint, on: inkOn(tint) }, { x: r.right - 50, y: r.bottom - 50 }, (finished, pressed) => {
+      // They said it themselves, so no bot has to look whether it worked.
+      const answer = () => (again && !finished ? undefined : call('guided', { messageId: m.id, finished: finished && !pressed && !again, page: look() }, pressed));
       // The last press may still be changing the page, so look a moment later.
-      setTimeout(answer, finished ? 700 : 0);
-      if (finished) setTimeout(() => !gone && !guide.running && show(true), 800);
+      setTimeout(answer, finished && !pressed ? 700 : 0);
+      if (finished) setTimeout(() => {
+        if (gone || guide.running) return;
+        show(true);
+        // One Done is enough: the chat takes it from there.
+        if (pressed) setTimeout(() => log.querySelector<HTMLElement>('.did')?.click(), 420);
+      }, 800);
     }, (i) => {
       // The owner hears about a stop that is not on the page. The visitor's chat stays as it is.
       if (saved) void transport.post(`/api/chat/${saved.id}/lost`, { messageId: m.id, index: i, page: location.pathname }, saved.token).catch(() => {});
