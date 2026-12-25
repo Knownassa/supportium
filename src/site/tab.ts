@@ -21,7 +21,7 @@ const EXAMPLE: Record<string, [string, string]> = {
 const SITE = 'https://nouka.example/';
 const pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
-export const openTab = (fill: (store: Store) => void, model: () => Model | null = () => null, clock: () => Date = () => new Date()) => {
+export const openTab = (fill: (store: Store) => void, model: () => Model | null = () => null, clock: () => Date = () => new Date(), slow: () => boolean = () => true) => {
   const store = new MemoryStore();
   fill(store);
   // In the demo, choosing a model works, but nothing is really connected.
@@ -31,7 +31,7 @@ export const openTab = (fill: (store: Store) => void, model: () => Model | null 
     store, model,
     files: { write: (id, data) => void kept.set(id, data), read: (id) => kept.get(id) ?? null, remove: (id) => void kept.delete(id) },
     // The real checks run here too. Only the virus scanner is an example.
-    scanner: { scan: async () => (await pause(500), { clean: true }), about: async () => 'Example scanner' },
+    scanner: { scan: async () => (slow() && await pause(500), { clean: true }), about: async () => 'Example scanner' },
     update: { current: VERSION },
     findPages: async () => (await pause(700), Object.keys(EXAMPLE).map((p) => SITE + p)),
     async readPage(url) {

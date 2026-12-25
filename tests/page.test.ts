@@ -38,7 +38,14 @@ const ask = async (words: string) => {
   box.value = words;
   box.dispatchEvent(new dom.window.Event('input'));
   chat().querySelector('form.bar')!.dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
-  await until(`an answer to “${words}”`, () => !chat().querySelector('.think') && chat().querySelectorAll('.m:not(.mine,.draft)').length > count);
+  await until(`an answer to “${words}”`, () => {
+    // While it is being written, the question stands above it.
+    if (chat().querySelector('.m.draft')) {
+      assert.ok(text([...chat().querySelectorAll('.m.mine')].at(-1)).includes(words.trim()), 'the question left the chat');
+      assert.equal(chat().querySelector('.quick'), null);
+    }
+    return !chat().querySelector('.think') && chat().querySelectorAll('.m:not(.mine,.draft)').length > count;
+  });
   return text([...chat().querySelectorAll('.m:not(.mine,.draft) .b')].at(-1));
 };
 const comment = (words: string) => until(`the comment “${words}”`, () => text(chat().querySelector('.note.in')).includes(words));

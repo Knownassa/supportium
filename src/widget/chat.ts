@@ -356,7 +356,8 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     if (saved) return;
     const r = await transport.post('/api/chat', { door: door.id, page: location.pathname });
     saved = { id: r.conversation.id, token: r.token };
-    talk = r.conversation;
+    // What they just asked stays on screen while the answer is being written.
+    talk = { ...r.conversation, messages: [...r.conversation.messages, ...(talk?.messages ?? []).filter((m) => m.id === 'now')] };
     keep();
   };
   const write = (text: string, by: string) => {

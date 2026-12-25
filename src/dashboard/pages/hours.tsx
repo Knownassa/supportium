@@ -16,7 +16,7 @@ const said = (iso: string) => new Date(iso).toLocaleString('en', { weekday: 'lon
 export const hoursNow = (h?: Hours) => {
   if (!h?.on) return 'Not set, so visitors are not told';
   const a = awayNow(h, new Date());
-  return !a ? 'You are open now' : a.until ? `Away until ${said(a.until)}` : 'Away';
+  return !a ? 'You are open now' : a.until ? `Away until ${new Date(a.until).toLocaleString('en', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : 'Away';
 };
 
 export const HoursPart = ({ now: h = firstHours(), set }: { now?: Hours; set: (h: Hours) => void }) => {

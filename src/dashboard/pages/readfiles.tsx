@@ -41,7 +41,8 @@ export const ReadFiles = ({ done }: { done?: () => void }) => {
   const add = async () => {
     setAt(0);
     let failed = 0;
-    for (const [i, p] of picked.entries()) {
+    // The last one first, so that the list of articles reads like the file.
+    for (const [i, p] of [...picked].reverse().entries()) {
       const old = known(p);
       await (old ? call('PUT', `articles/${old.id}`, { ...old, body: p.body }) : call('POST', 'articles', { ...p, source: 'imported' })).catch(() => failed++);
       if (gone.current) return;
@@ -55,7 +56,7 @@ export const ReadFiles = ({ done }: { done?: () => void }) => {
   return (
     <div className="readsite" onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }} onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void read([...e.dataTransfer.files]); }}>
       <button type="button" className={`dropbox ${over ? 'over' : ''}`} disabled={!!reading || at >= 0} onClick={() => pick.current?.click()}>
-        <Icon name="file" size={26} /><b role="status">{reading ? `Reading ${reading}` : docs.length ? 'Add another file' : 'Pick files, or drop them here'}</b><i>PDF, Word, Excel, PowerPoint, CSV and text. They are read right here in your browser, and only the articles are kept.</i>
+        <Icon name="file" size={26} /><b aria-live="polite">{reading ? `Reading ${reading}` : docs.length ? 'Add another file' : 'Pick files, or drop them here'}</b><i>PDF, Word, Excel, PowerPoint, CSV and text. They are read right here in your browser, and only the articles are kept.</i>
       </button>
       <input ref={pick} type="file" id="files" accept=".pdf,.docx,.xlsx,.pptx,.csv,.md,.txt" multiple hidden onChange={(e) => { void read([...(e.target.files ?? [])]); e.target.value = ''; }} />
       {bad.map((b, i) => <p key={i} className="wrong" role="alert"><b>{b.name}</b> {b.why}</p>)}
@@ -66,7 +67,7 @@ export const ReadFiles = ({ done }: { done?: () => void }) => {
             {d.parts.length > 1 && <div className="sift" role="group" aria-label={`How ${d.name} is added`}>{[true, false].map((many) => <button key={String(many)} type="button" aria-pressed={d.many === many} disabled={at >= 0} onClick={() => set(d.key, { many, off: new Set(), open: -1 })}>{many ? count(asMany(d.name, d.parts).length, 'article') : 'All in one'}</button>)}</div>}
             <Button look="quiet" icon="x" aria-label={`Leave ${d.name} out`} disabled={at >= 0} onClick={() => setDocs((x) => x.filter((o) => o !== d))} /></div>
           <ul>{all.map((p, i) => <li key={i}>
-            <label><input type="checkbox" checked={!d.off.has(i)} disabled={at >= 0} onChange={() => { const off = new Set(d.off); if (!off.delete(i)) off.add(i); set(d.key, { off }); }} /><span>{p.title}</span>{known(p) && <i>updates the one you have</i>}<button type="button" className="link" aria-expanded={d.open === i} onClick={(e) => { e.preventDefault(); set(d.key, { open: d.open === i ? -1 : i }); }}>{d.open === i ? 'Close' : 'Read'}</button></label>
+            <label><input type="checkbox" checked={!d.off.has(i)} aria-label={p.title} disabled={at >= 0} onChange={() => { const off = new Set(d.off); if (!off.delete(i)) off.add(i); set(d.key, { off }); }} /><span>{p.title}</span>{known(p) && <i>updates the one you have</i>}<button type="button" className="link" aria-expanded={d.open === i} aria-label={`${d.open === i ? 'Close' : 'Read'} ${p.title}`} onClick={(e) => { e.preventDefault(); set(d.key, { open: d.open === i ? -1 : i }); }}>{d.open === i ? 'Close' : 'Read'}</button></label>
             {d.open === i && <pre className="peek">{p.body.slice(0, 3000)}{p.body.length > 3000 && '…'}</pre>}
           </li>)}</ul>
         </div>;

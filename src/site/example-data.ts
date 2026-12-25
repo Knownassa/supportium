@@ -70,7 +70,7 @@ export const openExample = async (model: () => Model | null) => {
   let shift = past;
   let live = false;
   let kept: Store;
-  const tab = openTab((store) => { kept = store; fill(store, new Date(past - 9 * 864e5).toISOString()); numbers(store); }, () => (live ? model() : null), () => new Date(live ? Date.now() : (shift += 41e3)));
+  const tab = openTab((store) => { kept = store; fill(store, new Date(past - 9 * 864e5).toISOString()); numbers(store); }, () => (live ? model() : null), () => new Date(live ? Date.now() : (shift += 41e3)), () => live);
   const page = { title: 'Nouka Prints', path: '/orders', headings: ['Your orders'], items: [{ ref: 'e900', role: 'button', label: 'Order again' }] };
   /** A visitor sends a file along with their first words. */
   let sends: { name: string; data: BlobPart } | null = null;

@@ -74,7 +74,7 @@ export const Knowledge = () => {
   const list = useGlide<HTMLElement>(id);
   // The article opens from the row that was pressed.
   const [from, setFrom] = useState(120);
-  const rows = s.articles.filter((a) => `${a.title} ${a.body}`.toLowerCase().includes(q.toLowerCase()) && (!only || reachOf(a) === only)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const rows = [...s.articles].reverse().filter((a) => `${a.title} ${a.body}`.toLowerCase().includes(q.toLowerCase()) && (!only || reachOf(a) === only)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const some = (r: Reach) => s.articles.some((a) => reachOf(a) === r);
   const parts = [...s.collections, null].map((c) => [c, rows.filter((a) => (c ? a.collectionId === c.id : !s.collections.some((x) => x.id === a.collectionId)))] as const).filter(([, list]) => list.length);
   const picked = id === 'new' ? BLANK : s.articles.find((a) => a.id === id);
@@ -100,7 +100,7 @@ export const Knowledge = () => {
           parts.length > 1 || c ? <h2 key={c?.id ?? 'rest'} className="group">{c?.name ?? 'Without a collection'}</h2> : null,
           ...list.map((a) => (
             <button key={a.id} type="button" className={`artrow ${a.live ? '' : 'off'}`} aria-current={a.id === id} onClick={() => go('knowledge', a.id)}>
-              <span className="mark" title={REACH[reachOf(a)].name}><Icon name={REACH[reachOf(a)].icon} size={19} /></span><span><b>{a.title}</b><i>{[!a.live && 'Draft', SOURCE[a.source], a.used ? `Used ${count(a.used, 'time')}` : a.live && 'Not used yet'].filter(Boolean).join(', ')}</i></span>
+              <span className="mark" title={REACH[reachOf(a)].name}><Icon name={REACH[reachOf(a)].icon} size={19} /></span><span><b>{a.title}</b><i>{[!a.live && 'Draft', a.source === 'imported' && !a.url ? 'From a file' : SOURCE[a.source], a.used ? `Used ${count(a.used, 'time')}` : a.live && 'Not used yet'].filter(Boolean).join(', ')}</i></span>
             </button>))])}
         {!rows.length && <p className="calm">{q ? 'No article matches.' : 'Nothing here yet.'}</p>}
       </section>

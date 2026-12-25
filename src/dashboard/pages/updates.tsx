@@ -27,21 +27,21 @@ export const UpdateNotice = () => {
 const HOW = { docker: 'git pull\ndocker compose up -d --build', plain: 'git pull\nnpm install\nnpm run build\nnpm start' };
 
 export const UpdatesPart = () => {
-  const { state: { version: v }, act, call, base } = useDesk();
+  const { state: { version: v }, act, call, base, go } = useDesk();
   const [busy, setBusy] = useState(false);
   const [way, setWay] = useState<keyof typeof HOW>(v?.docker ? 'docker' : 'plain');
   if (!v) return null;
   const look = async () => { setBusy(true); await act(() => call('POST', 'updates/look')); setBusy(false); };
   return <section className="form">
     <h2>Updates</h2>
-    <div className="stored"><Icon name={v.next ? 'get' : 'check'} size={26} /><span><b>{v.next ? `Supportium ${v.next.version} is out` : `You have Supportium ${v.current}`}</b><i>{v.next ? `You have ${v.current}` : v.at ? `Nothing newer. Looked ${ago(v.at) === 'now' ? 'just now' : `${ago(v.at)} ago`}` : 'Not looked for a newer one yet'}</i></span>{v.can && <Button disabled={busy} onClick={look}>{busy ? 'Looking' : 'Look now'}</Button>}</div>
+    <div className="stored"><Icon name={v.next ? 'get' : 'check'} size={26} /><span><b>{v.next ? `Supportium ${v.next.version} is out` : `You have Supportium ${v.current}`}</b>{(v.next || v.at || v.can) && <i>{v.next ? `You have ${v.current}` : v.at ? `Nothing newer. Looked ${ago(v.at) === 'now' ? 'just now' : `${ago(v.at)} ago`}` : 'Not looked for a newer one yet'}</i>}</span>{v.can && <Button disabled={busy} onClick={look}>{busy ? 'Looking' : 'Look now'}</Button>}</div>
     {v.next && <>
       <h3>What is new</h3>
       <Notes r={v.next} />
       {v.next.url && <div><a className="btn plain" href={v.next.url} target="_blank" rel="noopener noreferrer">Read all of it on GitHub</a></div>}
       <h3>How to update</h3>
       <ol className="steps">
-        <li>Make a copy of your data folder first. It holds your articles and chats.</li>
+        <li><button type="button" className="link" onClick={() => go('setup', 'data')}>Make a backup</button> first. It is one file with your articles and chats in it.</li>
         <li>In the folder of Supportium on your server, run:
           <div className="tabs" role="tablist" aria-label="How it runs">{([['docker', 'With Docker'], ['plain', 'Without Docker']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={way === k} onClick={() => setWay(k)}>{l}</button>)}</div>
           <pre>{HOW[way]}</pre></li>
