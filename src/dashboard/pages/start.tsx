@@ -8,8 +8,9 @@ import { ago, mainOf, useDesk, type State } from '../client.ts';
 import { Composer } from '../composer.tsx';
 import { Bubble, ScriptLine, useTalk, Yours } from '../feed.tsx';
 import { Button, Choice, Face, Icon, Text } from '../ui.tsx';
-import { Files, ReadSite } from './knowledge.tsx';
+import { ReadSite } from './knowledge.tsx';
 import { ModelsPart } from './models.tsx';
+import { ReadFiles } from './readfiles.tsx';
 
 /** What the first steps set up, and whether that is there now, wherever it was done. */
 export const STEPS: { name: string; done: (s: State) => boolean }[] = [
@@ -123,10 +124,12 @@ const Teach = ({ next, back }: StepProps) => {
     <Step form={false} title={`What should ${bot.name} know?`} about="Give it your website, and it knows what your pages say. Add the answers that are not on there yet." press={written ? 'Add it and go on' : all.length ? 'Next' : 'Go on without'} back={back}
       next={async () => { if (!written || (await add())) next(); }} beside={<Preview company={s.settings.company} bot={bot} asked={f.title || shown?.title} answer={(f.title || f.body ? f.body : shown?.body)?.slice(0, 150)} />}>
       <ReadSite start={s.settings.origins[0]} />
+      <p className="or"><span>or from your files</span></p>
+      <ReadFiles />
       <p className="or"><span>or write it yourself</span></p>
       <Text label="A question your visitors ask" value={f.title} set={(title) => setF({ ...f, title })} max={160} placeholder="How long does delivery take?" />
       <Text label="Your answer" value={f.body} set={(body) => setF({ ...f, body })} rows={3} />
-      <div className="row"><Button icon="plus" disabled={!written} onClick={() => void add()}>Add and write another</Button><Files label="Add text files" /></div>
+      <div className="row"><Button icon="plus" disabled={!written} onClick={() => void add()}>Add and write another</Button></div>
       {!!all.length && <ul className="known">{all.slice(0, 6).map((a) => <li key={a.id}><Icon name="check" size={18} />{a.title}</li>)}{all.length > 6 && <li>and {all.length - 6} more</li>}</ul>}
     </Step>
   );

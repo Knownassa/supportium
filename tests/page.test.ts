@@ -600,6 +600,31 @@ test('a visitor pastes a picture, a bad file is stopped, and the owner sees both
   assert.deepEqual(errors, []);
 });
 
+test('files become articles, after the owner has seen what is in them', async () => {
+  await visit('demo');
+  await press(() => desk().querySelector('.dock')!, 'Knowledge');
+  await press(() => desk(), 'Import');
+  await press(() => desk(), 'Files');
+  const pick = await until('the place for files', () => desk().querySelector<HTMLInputElement>('#files'));
+  const file = (name: string, words: string) => Object.assign(new dom.window.File([words], name), { arrayBuffer: async () => new TextEncoder().encode(words).buffer });
+  Object.defineProperty(pick, 'files', { configurable: true, value: [
+    file('sizes.csv', 'Size,Price\nPostcard,15 taka\nPoster,900 taka\n'),
+    file('rules.md', `# Reprints\n\n${'We print it again for free. '.repeat(60)}\n\n## Corners\n\nBent corners count too.`),
+    file('tool.exe', 'MZ'),
+  ] });
+  pick.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+  const form = () => desk().querySelector('.readsite')!;
+  await until('both files', () => form().querySelectorAll('.pages').length === 2 && /tool\.exe.*cannot be read/.test(text(form().querySelector('.wrong'))));
+  assert.deepEqual([...form().querySelectorAll('.pages li')].map((l) => text(l)), ['sizesRead', 'ReprintsRead', 'CornersRead']);
+  await press(() => form().querySelectorAll('.pages')[1], 'All in one');
+  await until('one article', () => form().querySelectorAll('.pages li').length === 2);
+  await press(() => form(), 'Read');
+  await until('its words', () => /Size: Postcard, Price: 15 taka/.test(text(form().querySelector('.peek'))));
+  await press(() => form(), 'Add 2 articles');
+  await until('both in the list', () => /sizes/.test(text(desk().querySelector('.list'))) && /rules/.test(text(desk().querySelector('.list'))));
+  assert.deepEqual(errors, []);
+});
+
 test('a table opens as a table, and a PDF that cannot be read here can still be downloaded', async () => {
   await visit('demo');
   const open = async (who: string) => {

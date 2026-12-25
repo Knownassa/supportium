@@ -2,23 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { Article } from '../../core/types.ts';
 import { count, useDesk } from '../client.ts';
 import { Button, Empty, Icon, Text, Top, useGlide } from '../ui.tsx';
+import { ReadFiles } from './readfiles.tsx';
 import { ArticlePage, Collections, REACH, reachOf, type Reach } from './article.tsx';
 
 const BLANK = { id: 'new', title: '', body: '', url: '', live: true, source: 'written' } as Article;
 const SOURCE = { written: '', imported: 'From your website', learned: 'Learned from a chat' };
-
-/** Text files become articles, each named by its first heading. */
-export const Files = ({ label = 'Files' }: { label?: string }) => {
-  const { call, act } = useDesk();
-  const upload = async (files: File[]) => {
-    for (const f of files.slice(0, 30)) {
-      const text = await f.text();
-      const head = text.match(/^#\s+(.+)$/m);
-      await act(() => call('POST', 'articles', { title: (head?.[1] ?? f.name.replace(/\.\w+$/, '')).slice(0, 160), body: head ? text.replace(head[0], '').trim() : text, source: 'imported' }), `${f.name} added`);
-    }
-  };
-  return <label className="btn plain">{label}<input type="file" id="files" accept=".md,.txt,text/plain,text/markdown" multiple hidden onChange={(e) => { void upload([...(e.target.files ?? [])]); e.target.value = ''; }} /></label>;
-};
 
 /** Reads a whole website: shows the pages that were found, then turns the picked ones into articles. */
 export const ReadSite = ({ start = '', done }: { start?: string; done?: () => void }) => {
@@ -91,7 +79,7 @@ export const Knowledge = () => {
   const parts = [...s.collections, null].map((c) => [c, rows.filter((a) => (c ? a.collectionId === c.id : !s.collections.some((x) => x.id === a.collectionId)))] as const).filter(([, list]) => list.length);
   const picked = id === 'new' ? BLANK : s.articles.find((a) => a.id === id);
   return (
-    <div className={`panes two ${picked || id === 'website' || id === 'collections' ? 'showing' : ''}`} style={{ '--from': `${from}px` } as React.CSSProperties} onClickCapture={(e) => { const row = (e.target as Element).closest('.artrow')?.getBoundingClientRect(); if (row) setFrom(row.top + row.height / 2 - e.currentTarget.getBoundingClientRect().top); }}>
+    <div className={`panes two ${picked || id === 'website' || id === 'files' || id === 'collections' ? 'showing' : ''}`} style={{ '--from': `${from}px` } as React.CSSProperties} onClickCapture={(e) => { const row = (e.target as Element).closest('.artrow')?.getBoundingClientRect(); if (row) setFrom(row.top + row.height / 2 - e.currentTarget.getBoundingClientRect().top); }}>
       <section className="list glide" aria-label="Articles" ref={list}>
         <Top title="Knowledge" />
         <div className="row tools">
@@ -102,7 +90,7 @@ export const Knowledge = () => {
         {adding && <div className="row tools from">
           <Button icon="search" onClick={() => { setAdding(false); go('knowledge', 'website'); }}>Your website</Button>
           <Button icon="link" onClick={() => setLink(link === null ? '' : null)}>One page</Button>
-          <Files />
+          <Button icon="file" onClick={() => { setAdding(false); go('knowledge', 'files'); }}>Files</Button>
         </div>}
         {link !== null && <form className="row inline" onSubmit={async (e) => { e.preventDefault(); setBusy(true); const a = await act(() => call('POST', 'articles/import', { url: link }), 'Page imported. Read it once before you rely on it'); setBusy(false); if (a) { setLink(null); go('knowledge', a.id); } }}>
           <input id="import" aria-label="Address of the page" type="url" placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} autoFocus /><Button type="submit" look="main" disabled={!link || busy}>{busy ? 'Reading' : 'Import'}</Button></form>}
@@ -116,7 +104,7 @@ export const Knowledge = () => {
             </button>))])}
         {!rows.length && <p className="calm">{q ? 'No article matches.' : 'Nothing here yet.'}</p>}
       </section>
-      {id === 'collections' ? <Collections /> : id === 'website' ? <section className="editor"><div className="bar"><Button className="narrow" icon="back" look="quiet" aria-label="Back to all articles" onClick={() => go('knowledge')} /><h2>Read a website</h2></div><div className="form"><ReadSite start={s.settings.origins[0]} /></div></section> : picked ? <ArticlePage key={picked.id} saved={picked} /> : <section className="editor"><Empty title="Pick an article, or write a new one">Short articles that answer one question each work best. Bots search them before every reply.</Empty></section>}
+      {id === 'collections' ? <Collections /> : id === 'files' ? <section className="editor"><div className="bar"><Button className="narrow" icon="back" look="quiet" aria-label="Back to all articles" onClick={() => go('knowledge')} /><h2>Read files</h2></div><div className="form"><ReadFiles /></div></section> : id === 'website' ? <section className="editor"><div className="bar"><Button className="narrow" icon="back" look="quiet" aria-label="Back to all articles" onClick={() => go('knowledge')} /><h2>Read a website</h2></div><div className="form"><ReadSite start={s.settings.origins[0]} /></div></section> : picked ? <ArticlePage key={picked.id} saved={picked} /> : <section className="editor"><Empty title="Pick an article, or write a new one">Short articles that answer one question each work best. Bots search them before every reply.</Empty></section>}
     </div>
   );
 };

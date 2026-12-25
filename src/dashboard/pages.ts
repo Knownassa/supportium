@@ -1,6 +1,7 @@
 // Draws the pages of a PDF. Mozilla's PDF.js reads it in a worker of its own, and nothing in the file can run:
 // scripts and forms are left out, and links are only drawn.
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
+import type { Ink } from '../core/paper.ts';
 
 export interface Paper {
   /** The size of each page, in points. */
@@ -9,6 +10,8 @@ export interface Paper {
   draw(page: number, canvas: HTMLCanvasElement, scale: number): Promise<void>;
   /** The words of a page, for people who hear it read out. */
   words(page: number): Promise<string>;
+  /** The same words with their place and size, for telling headings from text. */
+  ink(page: number): Promise<Ink[]>;
   close(): void;
 }
 
@@ -59,6 +62,10 @@ export const openPages = async (data: Uint8Array, worker: string, parts: string)
     async words(n) {
       const { items } = await (await doc.getPage(n)).getTextContent();
       return items.map((x) => ('str' in x ? x.str + (x.hasEOL ? '\n' : '') : '')).join('').trim();
+    },
+    async ink(n) {
+      const { items } = await (await doc.getPage(n)).getTextContent();
+      return items.flatMap((i) => ('str' in i ? [{ text: i.str, x: i.transform[4], y: i.transform[5], width: i.width, size: Math.hypot(i.transform[2], i.transform[3]) || i.height }] : []));
     },
     close: () => void job.destroy(),
   };
