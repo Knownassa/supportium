@@ -1,6 +1,6 @@
 # What changed
 
-## 1.8.0, 27 December 2026
+## 1.8.0, 25 December 2026
 
 ### Keeping Supportium up to date
 
