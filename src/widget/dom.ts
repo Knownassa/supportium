@@ -27,6 +27,7 @@ const icon = (d: string) =>
 export const ICONS = {
   send: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20.7 3.3a1.2 1.2 0 0 0-1.3-.2L3.6 9.6c-1.1.5-1 2 .1 2.4l5.4 1.7L19 5.6l-7.6 9.9 1.6 5c.4 1.1 1.9 1.2 2.4.1l5.6-16a1.2 1.2 0 0 0-.3-1.3Z"/></svg>',
   point: icon('<path d="M4 4l6.2 15.5 2.2-6.9 6.9-2.2L4 4Z"/>'),
+  check: icon('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   close: icon('<path d="M6 6l12 12M18 6L6 18"/>'),
   fresh: icon('<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4.5V8h3.5"/>'),
   next: icon('<path d="m9 5 7 7-7 7"/>'),

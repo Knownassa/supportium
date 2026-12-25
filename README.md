@@ -22,7 +22,7 @@ One small Node.js app, one database file, one line on your website. It works wit
 
 **A guide on the page.** The bot's cursor moves to the right button and leaves a comment beside it. It points, and the visitor does the pressing. While it guides, a thin border goes around the page, with the bot's name, the steps and a Stop button in a notch at the top.
 
-**Learning you approve.** When a bot solves something your articles lack, or has no answer, a draft waits for you. Approve it, and every bot uses it from the next question.
+**Learning you approve.** When a bot solves something your articles lack, the visitor presses Done, emoji fly, and a draft waits for you. When it has no answer, you get a draft for that too. Approve it, and every bot uses it from the next question.
 
 **A real person when it matters.** A visitor fills in a short ticket. Someone from your team joins, and the chat shows them: their picture, their name and what they do. Answer from the dashboard, or in the ticket's own thread in Slack. A ticket that nobody writes in closes after the days you choose. [Tickets, teams and Slack](docs/people.md).
 

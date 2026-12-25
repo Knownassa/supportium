@@ -40,6 +40,8 @@ interface Saved {
   guide?: GuideState & { messageId: string };
 }
 
+const JOY = ['🎉', '✨', '💚', '🥳', '⭐', '🙌', '🎊'];
+
 export const mountChat = async ({ door: doorId, transport, scope = document.body, into = document.body, onChange }: Options) => {
   const w = speak();
   const door: Door = await transport.get(`/api/door/${doorId}`);
@@ -70,6 +72,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   let talk: VisitorConversation | null = null;
   let open = false;
   let sending = false;
+  let hushed = false;
   let problem = '';
   /** The answer that a bot is writing right now, and the bubble it stands in. */
   let draft = { text: '', bot: '' };
@@ -369,9 +372,11 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     bubble!.replaceChildren(richText(text));
     if (near) log.scrollTop = log.scrollHeight;
   };
-  const call = async (what: string, body: unknown) => {
+  /** quiet: nothing is being looked up, so nobody seems to be thinking. */
+  const call = async (what: string, body: unknown, quiet = false) => {
     if (sending) return false;
     sending = true;
+    hushed = quiet;
     draft = { text: '', bot: '' };
     problem = '';
     draw();
@@ -668,6 +673,19 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     cards.set(m.id, card);
     return card;
   };
+  /** It worked: emoji fly up from what was pressed, and the bot jumps. Someone who asked for less motion gets the words alone. */
+  const party = (from: HTMLElement) => {
+    if (!door.cheer || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const all = panel.getBoundingClientRect();
+    const at = from.getBoundingClientRect();
+    const sky = h('div', { class: 'sky', 'aria-hidden': 'true', style: `--x:${Math.round(at.left - all.left + at.width / 2)}px;--y:${Math.round(at.top - all.top)}px` },
+      ...Array.from({ length: 28 }, (_, i) => h('i', { style: `--dx:${Math.round((Math.random() - 0.5) * all.width * 1.15)}px;--up:${-Math.round(90 + Math.random() * Math.max(120, at.top - all.top - 60))}px;--r:${Math.round((Math.random() - 0.5) * 260)}deg;--s:${(0.75 + Math.random() * 0.8).toFixed(2)};--d:${(i % 7) * 45}ms` }, JOY[i % JOY.length])));
+    panel.append(sky);
+    wrap.classList.remove('joy');
+    void wrap.offsetWidth;
+    wrap.classList.add('joy');
+    setTimeout(() => { sky.remove(); if (!panel.querySelector('.sky')) wrap.classList.remove('joy'); }, 2600);
+  };
   /** Questions that were answered by the yes from before. */
   const answered = new Set<string>();
 
@@ -686,8 +704,8 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     if ((m.unsure && !m.ticket) || m.helped === false) {
       if (talking) out.push(h('button', { class: 'chip main', type: 'button', onclick: () => void call('person', {}) }, w.person));
     } else if (m.helped === undefined && !asking && talking && talk!.messages.some((x) => x.from === 'visitor')) {
-      out.push(h('button', { class: 'chip', type: 'button', onclick: () => void call('helped', { messageId: m.id, helped: true }) }, w.solved));
-      out.push(h('button', { class: 'chip', type: 'button', onclick: () => void call('helped', { messageId: m.id, helped: false }) }, w.stuck));
+      out.push(h('button', { class: `chip${m.guide?.state === 'offered' ? '' : ' main'} did`, type: 'button', onclick: (e: Event) => { party(e.currentTarget as HTMLElement); void call('helped', { messageId: m.id, helped: true }, true); } }, svg(ICONS.check), w.solved));
+      out.push(h('button', { class: 'chip', type: 'button', onclick: () => void call('helped', { messageId: m.id, helped: false }, true) }, w.stuck));
     }
     return out;
   };
@@ -725,14 +743,14 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       if (more.length) rows.push(h('div', { class: `after${isNew}` }, ...more));
       if (m.form && !m.form.sent) rows.push(formFor(m));
       if (m.ticket === 'asking') rows.push(ticketFor(m));
-      if (m.helped === true && i === lastBot) rows.push(h('div', { class: 'line' }, w.glad));
+      if (m.helped === true && i === lastBot) rows.push(h('div', { class: 'line glad' }, door.cheer && h('button', { class: 'again', type: 'button', 'aria-label': w.party, onclick: (e: Event) => party(e.currentTarget as HTMLElement) }, '🎉'), h('span', {}, w.glad)));
       if (m.helped === false && i === lastBot) rows.push(h('div', { class: 'line' }, w.sorry));
     });
     // A person has nothing to look up, so nobody seems to be thinking.
     if (sending && draft.text && talk?.status !== 'person') {
       // A screen reader hears the answer once, when it is whole.
       rows.push(h('div', { class: 'm draft', 'aria-hidden': 'true' }, h('div', { class: 'from' }, pic(draft.bot), bot(draft.bot).name), (bubble = h('div', { class: 'b' }, richText(draft.text)))));
-    } else if (sending && talk?.status !== 'person') rows.push(h('div', { class: 'think' }, pic(talk?.botId), w.thinking(bot(talk?.botId).name)));
+    } else if (sending && !hushed && talk?.status !== 'person') rows.push(h('div', { class: 'think' }, pic(talk?.botId), w.thinking(bot(talk?.botId).name)));
     const here = talk?.status === 'person' ? known(talk.person) : undefined;
     if (talk?.writing && here) rows.push(h('div', { class: 'think' }, human(here), w.writing(here.name), h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'))));
     if (talk?.status === 'waiting' && !sending && absent()) rows.push(absence()!);

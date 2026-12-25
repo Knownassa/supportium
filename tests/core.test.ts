@@ -99,8 +99,20 @@ test('without a model: a damaged print opens the reprint form, and sending it re
   assert.match(store.get('conversations', v.id)!.messages.at(-2)!.text, /N-1042/);
 });
 
+test('Done under the word after a guide counts for the answer that solved it', async () => {
+  const { visit, store } = setup();
+  const v = await visit();
+  await v.ask('Where is the gift receipt?');
+  const c = store.get('conversations', v.id)!;
+  c.messages.push({ ...c.messages.at(-1)!, id: 'msg_after', text: 'All set.', basis: 'chat', guide: undefined, suggestionId: undefined });
+  store.put('conversations', c);
+  await v.post('helped', { messageId: 'msg_after', helped: true });
+  assert.equal(store.list('suggestions')[0].confirmed, 1);
+});
+
 test('solved from the page: the owner gets a draft, and approving it teaches the bot', async () => {
-  const { visit, owner, store } = setup();
+  const { visit, owner, store, app } = setup();
+  const door = async () => (await app.handle({ method: 'GET', path: '/api/door/main', owner: false })).body as any;
   const v = await visit();
   const c = await v.ask('Where is the gift receipt?');
   const m = c.messages.at(-1)!;
@@ -108,8 +120,15 @@ test('solved from the page: the owner gets a draft, and approving it teaches the
   const [s] = (await owner('GET', 'state')).suggestions;
   assert.equal(s.kind, 'answer');
   assert.equal(s.basis, 'page');
-  await v.post('helped', { messageId: m.id, helped: true });
+  const said = await v.post('helped', { messageId: m.id, helped: true });
   assert.equal(store.get('suggestions', s.id)!.confirmed, 1);
+  assert.equal(store.get('conversations', v.id)!.status, 'solved');
+  // The visitor hears nothing about the knowledge base.
+  assert.doesNotMatch(JSON.stringify(said), /suggestion/i);
+  // Done comes with emoji, until the owner says that it should not.
+  assert.equal((await door()).cheer, true);
+  await owner('PUT', 'brand', { company: 'Nouka', color: '#c6de41', calm: true });
+  assert.equal((await door()).cheer, false);
 
   // Another visitor asks the same thing: one draft, asked twice.
   await (await visit()).ask('where can I find a gift receipt');

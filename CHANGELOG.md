@@ -1,5 +1,22 @@
 # What changed
 
+## 1.8.1, 25 December 2026
+
+### Done, with a little party
+
+- **Done** stands under every answer. When a visitor presses it, emoji fly through the chat and the bot jumps for joy. They can press the big 🎉 to do it again
+- Someone whose device asks for less motion gets the words alone. You can switch the emoji off for everyone in Settings, **Brand**
+
+### What worked comes to you
+
+- When a bot solved something without your knowledge base and the visitor pressed Done, its suggestion comes first on your start page, marked with 🎉. One press adds it to your knowledge base
+- The suggestion also stands in the chat that it came from, so you can read both together
+- Done under a bot's last words after a guide now counts for the answer that did the work
+
+### Fixed
+
+- Pressing Done or Still stuck no longer looks as if the bot is thinking
+
 ## 1.8.0, 25 December 2026
 
 ### Keeping Supportium up to date

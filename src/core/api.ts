@@ -282,6 +282,7 @@ export const createApp = (host: Host) => {
       explain: has(s, 'explain'),
       stuck: has(s, 'stuck') && bot.guide,
       shrink: s.shrink !== false,
+      cheer: !s.brand?.calm,
       takes: host.files ? takes(s, scans(host, s)) : { pictures: false, voice: false, documents: false },
       lead: bot.id,
       bots: bots.map(face),
@@ -587,7 +588,10 @@ export const createApp = (host: Host) => {
       const helped = body.helped === true;
       if (m.helped !== undefined) return;
       m.helped = helped;
-      if (m.suggestionId) confirmLearned(store, m.suggestionId, helped, now());
+      // After a guide the bot may add a word of its own. Done under that one still counts for the answer before it.
+      const upTo = c.messages.slice(0, c.messages.indexOf(m) + 1);
+      const taught = upTo.slice(upTo.findLastIndex((x) => x.from === 'visitor') + 1).findLast((x) => x.suggestionId);
+      if (taught) confirmLearned(store, taught.suggestionId!, helped, now());
       if (helped) c.status = 'solved';
       save(c);
       return;
@@ -802,6 +806,7 @@ export const createApp = (host: Host) => {
       line: text(body.line, 300, 'About you, for everyone'),
       ...(body.plate === true && !!body.logo && { plate: true }),
       ...(body.nameless === true && !!body.logo && { nameless: true }),
+      ...(body.calm === true && { calm: true }),
     };
     store.put('settings', { ...s, company: text(body.company, 80, 'Business name'), about: text(body.about, 4000, 'About'), brand });
     return brand;
@@ -1585,6 +1590,8 @@ export type Door = {
   stuck: boolean;
   /** The page steps back into a frame while a bot guides. */
   shrink: boolean;
+  /** Emoji fly when a visitor presses Done. */
+  cheer: boolean;
   /** What can be sent here. */
   takes: { pictures: boolean; voice: boolean; documents: boolean };
   lead: string;

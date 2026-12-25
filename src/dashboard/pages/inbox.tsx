@@ -5,7 +5,7 @@ import { allTokens } from '../../core/analytics.ts';
 import type { Consent, Conversation } from '../../core/types.ts';
 import { ConsentList } from './consents.tsx';
 import { ago, left, useDesk } from '../client.ts';
-import { Bubble, JotCard, Room, Said } from '../feed.tsx';
+import { Bubble, Draft, JotCard, Room, Said } from '../feed.tsx';
 import type { Item } from '../palette.tsx';
 import { Hunch, useChatTools, useNames } from '../quick.tsx';
 import { Avatar, Button, Delete, Empty, Face, Field } from '../ui.tsx';
@@ -111,6 +111,8 @@ export const Inbox = () => {
   // Notes stand between the messages, at the time they were written.
   const lines = [...chat.messages.map((m) => ({ at: m.at, id: m.id, show: <Bubble key={m.id} m={m} bots={s.bots} people={s.people} me={s.me.id} /> })),
     ...(chat.jots ?? []).map((j) => ({ at: j.at, id: j.id, show: <JotCard key={j.id} j={j} by={s.people.find((p) => p.id === j.personId)} people={s.people} drop={j.personId === s.me.id || !agent ? () => void change('unnote', '', { id: j.id }) : undefined} /> }))].sort((a, b) => a.at.localeCompare(b.at));
+  /** Something this chat taught, that the knowledge base does not have yet. */
+  const worth = s.suggestions.findLast((d) => d.conversationIds.includes(id!));
   const join = <Button look={chat.status === 'waiting' ? 'main' : 'plain'} onClick={() => change('join')}>{joined ? 'Take over' : 'Join the chat'}</Button>;
   return <FilesContext.Provider value={files}>
     <Room picture={<span className="turning" key={joined ? chat.personId : 'bot'}>{joined && who ? <Avatar p={who} size={36} /> : <Face color={bot?.color ?? '#c6de41'} size={36} />}</span>} title={chat.visitor} tag={<span className={`state ${chat.status}`}>{status}</span>}
@@ -132,6 +134,7 @@ export const Inbox = () => {
         send={async (text, files) => !!(await (aside ? change('note', '', { text }) : change('reply', '', { text, files: files.map((f) => f.id) })))} />}>
       {t && <div className={`stub ${chat.status}`}><b>#{t.number}</b><span><strong>{t.about || 'They asked for a person'}</strong><i>{[t.name || chat.visitor, t.email].filter(Boolean).join(', ')}</i></span><time>{until ? `${left(until)} left` : ago(t.at)}</time></div>}
       {lines.map((l) => l.show)}
+      {!aside && chat.status !== 'waiting' && chat.status !== 'person' && worth && <Draft key={worth.id} s={worth} here />}
       {chat.notes && chat.status === 'waiting' && <Notes b={chat.notes} chat={chat} />}
       <div ref={end} />
     </Room>

@@ -21,6 +21,7 @@ The goal is a support bot that is simple to start and strong enough to keep: one
 - Pages from your website are read again once a week, until you change the words yourself
 - Nine built in skills, and your own, for every bot or the ones you pick, with walkthroughs, forms and calls to an address of yours
 - The second cursor with comments, a frame around the page while a bot guides, a picture of the page for models that can see, once the visitor agrees, with every answer on record, and pointing at something on the page to ask about it
+- A Done button under every answer, with emoji that fly when it worked
 - Drafts for the knowledge base from solved questions, from unanswered questions and from your own replies
 - A dashboard laid out like a chat app, dark or light, where you ask a bot or teach it in its own chat
 - A viewer for files in the dashboard, a checksum for each one, and a list of blocked files
@@ -56,7 +57,36 @@ Not tested yet:
 
 ## Planned
 
-1. Alerts on your phone when a visitor waits
-2. Search by meaning beside search by words
-3. More languages for the chat
-4. PostgreSQL for larger sites
+The versions are an order, without dates. What people ask for can change it, so [tell us what you need](https://github.com/Knownassa/supportium/issues/new).
+
+### 1.8.2: Works everywhere
+
+- **Alerts on your phone:** you hear about a visitor who waits, also when the dashboard is closed
+- **Every browser:** the chat and the second cursor checked in Safari and Firefox, and with screen readers
+- **Bangla, read by people who speak it:** every word of the chat checked again
+- **Tried with real accounts:** AI providers, Slack, mail, storage and the virus scanner, which have only met stand-ins so far
+
+### 1.9: Better answers
+
+- **Search by meaning:** “my parcel is late” finds the article called “How long delivery takes”
+- **It knows who is asking:** a customer who is logged in to your website doesn’t type their name again, and skills know whose order to look up
+- **Practice questions:** try a bot on your own list of questions after every change, and see what got better or worse
+- **What to write next:** once a week, a short list of what your knowledge base lacks
+- **Where the guide gets stuck:** see at which step visitors stop following the cursor
+- **Labels and rules for tickets:** sort them, and let the sorting happen by itself
+- **More languages:** the words of the chat in more than English and Bangla
+
+### 2.0: More places
+
+- **WhatsApp and Messenger:** the same bots answer there
+- **Support email:** mail from customers comes in as chats
+- **WordPress and Shopify:** a plugin in place of a line of script
+- **Install with one click:** without a terminal
+- **Move in:** bring your articles from Intercom, Zendesk or Chatwoot
+- **An API:** read tickets and add articles from your own tools
+- **Two-step login:** and a record of who changed what
+
+### Later
+
+- **PostgreSQL:** for websites that outgrow one database file
+- **Steps on a canvas:** draw what a bot does, beside writing it down

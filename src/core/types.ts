@@ -521,6 +521,8 @@ export interface Brand {
   plate?: boolean;
   /** The logo has the name in it already, so the name is not written beside it. */
   nameless?: boolean;
+  /** No emoji when a visitor presses Done. */
+  calm?: boolean;
 }
 
 /** In dollars, for a million tokens. */

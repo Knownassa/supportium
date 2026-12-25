@@ -197,9 +197,23 @@ test('a question solved from the page becomes an article once the owner approves
   assert.match(await ask('Where is the gift receipt?'), /right here on this page/);
   await comment('Gift receipt');
   await press(() => chat().querySelector('.note')!, 'Done');
+  // It worked: one press, and emoji fly. Pressing the big one makes them fly again.
+  await until('the chat to come back', () => !chat().querySelector<HTMLElement>('.panel')!.hidden && !chat().querySelector('.think') && button(chat().querySelector('.log')!, 'Done'));
+  await press(() => chat().querySelector('.log')!, 'Done');
+  assert.equal(chat().querySelectorAll('.sky i').length, 28);
+  const again = await until('the words after it', () => chat().querySelector<HTMLButtonElement>('.line.glad .again'));
+  assert.match(text(chat().querySelector('.line.glad')), /Glad that worked!/);
+  assert.equal(chat().querySelector('.think'), null);
+  again.click();
+  assert.equal(chat().querySelectorAll('.sky').length, 2);
+  assert.doesNotMatch(text(chat().querySelector('.panel')), /knowledge base/i);
   await visit('demo');
   const draft = await until('the draft', () => [...desk().querySelectorAll('.draft')].find((x) => x.querySelector('input')!.value.includes('gift receipt')));
-  await press(() => draft, 'Add to knowledge base');
+  assert.match(text(draft.closest('.said')), /A visitor pressed Done/);
+  // The same draft stands in the chat it came from.
+  await press(() => draft, 'See the chat');
+  const there = await until('the draft in the chat', () => [...desk().querySelectorAll('.draft')].find((x) => x.querySelector('input')!.value.includes('gift receipt') && !button(x, 'See the chat')));
+  await press(() => there, 'Add to knowledge base');
   await until('the notice', () => /Added to your knowledge base/.test(text(d.querySelector('.toast'))));
   await visit('shop');
   assert.match(await ask('Where is the gift receipt?'), /Open Your orders/);

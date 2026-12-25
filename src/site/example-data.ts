@@ -87,6 +87,9 @@ export const openExample = async (model: () => Model | null) => {
   const b = await visit('Matte or glossy for a frame?');
   await b.post('helped', { messageId: b.last.id, helped: true });
   await visit('Do you print photos on wood');
+  // Solved without an article, and the visitor pressed Done.
+  const g = await visit('How do I order the same print again?');
+  await g.post('helped', { messageId: g.last.id, helped: true });
   sends = { name: 'broken frame.jpg', data: Uint8Array.from(atob(BROKEN), (x) => x.charCodeAt(0)) };
   const d = await visit('My framed print arrived damaged');
   sends = null;

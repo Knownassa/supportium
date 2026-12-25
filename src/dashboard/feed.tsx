@@ -42,14 +42,14 @@ export const Said = ({ bot, wide, after, leaving, children }: { bot?: Bot; wide?
 export const Yours = ({ color, by, children }: { color?: string; by?: Person; children: ReactNode }) => <div className="yours" style={{ '--c': color ?? LIME } as React.CSSProperties}>{by && <p className="name">{by.name}<Avatar p={by} size={24} /></p>}<div className="bubble">{children}</div></div>;
 
 export const basisLine = (m: Pick<Message, 'basis' | 'sources' | 'guide' | 'helped'>) =>
-  m.basis && BASIS[m.basis] ? `${BASIS[m.basis]}${m.sources?.length ? `: ${m.sources.map((x) => x.title).join(', ')}` : ''}${m.guide ? ', with a guide' : ''}${m.helped === true ? '. The visitor said it worked' : m.helped === false ? '. The visitor was still stuck' : ''}` : '';
+  m.basis && BASIS[m.basis] ? `${BASIS[m.basis]}${m.sources?.length ? `: ${m.sources.map((x) => x.title).join(', ')}` : ''}${m.guide ? ', with a guide' : ''}${m.helped === true ? '. The visitor pressed Done' : m.helped === false ? '. The visitor was still stuck' : ''}` : '';
 
 const HOW: Record<Suggestion['basis'], string> = {
   page: 'I found this on the page.', general: 'I solved this with general knowledge.', none: 'I had no answer to this.', person: 'Your team answered this.', knowledge: '', skill: '', chat: '',
 };
 
 /** One thing the knowledge base is missing, ready to approve. */
-export const Draft = ({ s }: { s: Suggestion }) => {
+export const Draft = ({ s, here }: { s: Suggestion; /** Shown in the chat it came from. */ here?: boolean }) => {
   const { act, call, go, state } = useDesk();
   const [title, setTitle] = useState(s.title);
   const [body, setBody] = useState(s.body);
@@ -58,12 +58,12 @@ export const Draft = ({ s }: { s: Suggestion }) => {
   const leave = (work: () => Promise<any>) => { setLeaving(true); return work().then((r) => { if (!r) setLeaving(false); return r; }); };
   const facts = [
     s.asked > 1 && `Asked ${s.asked} times.`,
-    s.confirmed > 0 && `${count(s.confirmed, 'visitor')} said it worked.`,
+    s.confirmed > 1 && `${count(s.confirmed, 'visitor')} pressed Done.`,
     s.confirmed < 0 && 'A visitor said it did not help.',
   ].filter(Boolean).join(' ');
   return (
     <Said wide leaving={leaving} bot={state.bots.find((b) => b.id === s.botId)}>
-      <p>{HOW[s.basis]} {s.kind === 'gap' ? 'What should I say?' : 'Should I keep it in your knowledge base?'}</p>
+      <p>{s.kind === 'answer' && s.confirmed > 0 && <span className="didit">🎉 A visitor pressed Done</span>}{HOW[s.basis]} {s.confirmed > 0 && s.kind === 'answer' && 'It worked. '}{s.kind === 'gap' ? 'What should I say?' : 'Should I keep it in your knowledge base?'}</p>
       <article className={`draft ${s.kind}`}>
         <label><span>When someone asks</span><input id={`t-${s.id}`} value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} /></label>
         <label><span>Say this</span><Area id={`b-${s.id}`} rows={2} value={body} placeholder="Write the answer once, and every bot knows it." onChange={(e) => setBody(e.target.value)} /></label>
@@ -71,7 +71,7 @@ export const Draft = ({ s }: { s: Suggestion }) => {
           <Button look="main" disabled={!title.trim() || !body.trim()} onClick={() => leave(() => act(() => call('POST', `suggestions/${s.id}/add`, { title, body }), 'Added to your knowledge base'))}>Add to knowledge base</Button>
           {!!s.steps?.length && owns(state, 'keep') && <Button icon="point" onClick={() => act(() => call('POST', `suggestions/${s.id}/keep`, { title, body }), 'Kept as a skill').then((k) => k && go('skills', k.id))}>Keep the path as a skill</Button>}
           <Button look="quiet" onClick={() => leave(() => act(() => call('POST', `suggestions/${s.id}/dismiss`), 'Dismissed'))}>Dismiss</Button>
-          <button type="button" className="link" onClick={() => go('inbox', s.conversationIds.at(-1))}>See the chat</button>
+          {!here && <button type="button" className="link" onClick={() => go('inbox', s.conversationIds.at(-1))}>See the chat</button>}
         </div>
         {facts && <p className="hint">{facts}</p>}
       </article>
