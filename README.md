@@ -12,7 +12,7 @@
   <a href="https://github.com/Knownassa/supportium/releases/latest"><img src="https://img.shields.io/github/v/release/Knownassa/supportium?color=c6de41&amp;labelColor=0b2328&amp;label=version" alt="Newest version"></a>
   <a href="https://github.com/Knownassa/supportium/actions/workflows/check.yml"><img src="https://img.shields.io/github/actions/workflow/status/Knownassa/supportium/check.yml?branch=main&amp;label=tests&amp;labelColor=0b2328" alt="Tests"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-c6de41?labelColor=0b2328" alt="License: Apache 2.0"></a>
-  <a href="https://github.com/Knownassa/supportium/stargazers"><img src="https://img.shields.io/github/stars/Knownassa/supportium?color=c6de41&amp;labelColor=0b2328&amp;logo=github&amp;logoColor=white" alt="GitHub stars"></a>
+  <a href="https://github.com/Knownassa/supportium/stargazers"><img src="https://img.shields.io/github/stars/Knownassa/supportium?style=flat&amp;color=c6de41&amp;labelColor=0b2328&amp;logo=github&amp;logoColor=white" alt="GitHub stars"></a>
   <a href="https://www.producthunt.com/products/supportium"><img src="https://img.shields.io/badge/Product%20Hunt-Supportium-c6de41?labelColor=0b2328&amp;logo=producthunt&amp;logoColor=white" alt="Supportium on Product Hunt"></a>
   <br>
   <a href="https://nodejs.org"><img src="https://img.shields.io/badge/Node.js-22.18%2B-c6de41?labelColor=0b2328&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js 22.18 or newer"></a>
