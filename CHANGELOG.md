@@ -1,5 +1,36 @@
 # What changed
 
+## 1.8.0, 26 December 2026
+
+### Keeping Supportium up to date
+
+- **It looks for a newer version by itself,** once a day, and tells you on the first page and in Settings, **Updates**: what is new, and how to update yours. With a notice address connected, you hear it there once too. It asks GitHub for the public list of releases and says nothing about you. Switch it off in Settings, or with `UPDATE_CHECK=off`
+- **Backup and restore with one button:** everything in one file, locked with your password. It also opens on another server, and what was there before is kept
+
+### Files you can trust
+
+- **A checksum for every file** (SHA-256), made when it is checked and compared each time someone opens it. A file that was changed or swapped on your server or in your storage stays closed
+- **Check all files** in Settings, Files and safety looks at every one of them. Older files get their checksum on the way
+- **Block a file for good,** from the chat or by its checksum. Nobody can send it again, whatever it is called
+
+### Files open right here
+
+- **A viewer in the dashboard** for pictures, PDF, Word, Excel, PowerPoint, tables, text and voice messages. Zoom, go from one file of the chat to the next, and see who sent it, when, and its checksum. Nothing in a file can run
+- Visitors can open text files in the chat as well
+
+### Bots
+
+- **Answers appear while they are written,** with every online provider, models on your own computer and your ChatGPT plan. Codex and Claude Code still answer in one piece
+- **PDF, Word, Excel, PowerPoint and CSV files become articles.** They are read in your browser and cut at their headings. You see each article before you add it, and the same file again brings its articles up to date
+
+### People
+
+- **Opening hours:** a visitor who asks for a person while you are away reads when you are back, in their language and on their clock, with a message of yours. Bots know it too. Holidays count as well
+
+### When you update
+
+- Supportium now asks GitHub once a day whether there is a newer version. Set `UPDATE_CHECK=off` before you start it if you don't want that
+
 ## 1.7.0, 24 December 2026
 
 ### Your colour in every chat

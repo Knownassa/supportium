@@ -29,6 +29,7 @@ export interface WorkspaceOptions {
   at?: string;
 }
 
+export const VERSION = String(JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version);
 const OPENAI = 'https://api.openai.com/v1';
 
 /** One business: its folder, its database and everything its bots can do. */
@@ -97,7 +98,7 @@ export const openWorkspace = (dataDir: string, { keys = {}, plans = false, updat
     },
     ...(updates && {
       update: {
-        current: String(JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version),
+        current: VERSION,
         docker: existsSync('/.dockerenv'),
         ...(process.env.UPDATE_CHECK !== 'off' && { releases: () => findReleases(process.env.UPDATE_FEED || undefined) }),
       },
@@ -111,6 +112,6 @@ export const openWorkspace = (dataDir: string, { keys = {}, plans = false, updat
   app.tidy();
   /** Someone wrote in Slack. Slack wants an answer at once, so the work goes on after it. */
   const slackEvent = (raw: string, headers: Record<string, unknown>) => slack.event(raw, headers, (m) => void app.hear(m).catch((e) => console.error(e)));
-  return { store, app, at, begin: app.begin, chatgpt, slackEvent };
+  return { store, vault, app, at, begin: app.begin, chatgpt, slackEvent };
 };
 export type Workspace = ReturnType<typeof openWorkspace>;

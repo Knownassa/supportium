@@ -8,7 +8,7 @@ import { printSkill } from '../core/skillfile.ts';
 import { MemoryStore } from '../core/store.ts';
 
 /** The version in package.json. A test keeps the two the same. */
-export const VERSION = '1.7';
+export const VERSION = '1.8';
 /** Where the code lives. The page and its bot link to it. */
 export const REPO = 'https://github.com/Knownassa/supportium';
 /** The page on Product Hunt, and the launch that its badge counts votes for. */
@@ -58,7 +58,7 @@ const run = [
 ];
 
 const questions = [
-  ['How does it learn my business?', 'Type your website’s address. It lists your pages, you pick which ones it reads, and it looks at them again once a week. Write articles or add text files for the rest. When it solves something new, it drafts the article and asks you.'],
+  ['How does it learn my business?', 'Type your website’s address. It lists your pages, you pick which ones it reads, and it looks at them again once a week. Write articles, or add PDF, Word, Excel and text files, for the rest. When it solves something new, it drafts the article and asks you.'],
   ['Do I need an AI key?', 'No. Without one, Supportium quotes your articles, runs your skills and points at things on the page. With one, it understands any wording and solves new problems. You choose the provider and the model, and your key is encrypted before it is stored.'],
   ['Which AI can I use?', 'Claude, OpenAI, OpenRouter, Gemini, Groq, Mistral, DeepSeek, Grok, Together or any other provider with an OpenAI-style address, and models on your own computer with Ollama or LM Studio. Each bot can have its own model, and a backup steps in when one fails. When you run Supportium yourself, your ChatGPT plan, Codex or Claude Code can answer you in the dashboard. Those plans are for one person, so they never answer your visitors.'],
   ['Can my team answer too?', 'Yes. Add teammates in Settings and send each one their link. They log in with their own email, join a chat with their name and picture, and see nothing but visitors. Put them in teams, such as Billing, and each team gets its own tickets. You can also connect Slack once for everyone and answer in a ticket’s thread.'],

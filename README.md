@@ -18,7 +18,7 @@ One small Node.js app, one database file, one line on your website. It works wit
 
 ## What you get
 
-**Answers people can check.** Every question goes to your articles first, and the reply names the one it came from. Give it your website's address and it reads your pages, then looks at them again once a week. Add articles and text files for the rest.
+**Answers people can check.** Every question goes to your articles first, and the reply names the one it came from. Give it your website's address and it reads your pages, then looks at them again once a week. Add articles, or PDF, Word, Excel and text files, for the rest.
 
 **A guide on the page.** The bot's cursor moves to the right button and leaves a comment beside it. It points, and the visitor does the pressing. While it guides, a thin border goes around the page, with the bot's name, the steps and a Stop button in a notch at the top.
 
@@ -91,7 +91,7 @@ The terminal prints a link. Open it and sign up with your name, your email and a
 
 1. **Your business:** its name, what you do, and your website
 2. **Your main bot:** its name, its colour and how it talks
-3. **What it knows:** write an answer, add text files, or read a page you already have
+3. **What it knows:** write an answer, add your files, or read a page you already have
 4. **AI model:** pick one, or go on without
 5. **Try it:** ask it something, and teach it what it did not know
 6. **Your website:** one line to paste, and a sign that it works

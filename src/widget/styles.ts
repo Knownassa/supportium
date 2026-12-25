@@ -54,6 +54,7 @@ form.ask input,form.ask textarea{width:100%;padding:10px 13px;border-radius:13px
 form.ask .chip.main{min-height:46px;justify-content:center;border-radius:23px}form.ask textarea{min-height:70px;resize:vertical}
 .err{color:#c23616;font-size:14px;align-self:center;text-align:center}.dark .err{color:#ff9d85}
 .draft .rich>:last-child::after{content:'';display:inline-block;width:7px;height:1em;margin-left:4px;border-radius:3px;background:var(--c);vertical-align:-.14em;animation:caret 1s infinite}@keyframes caret{50%{opacity:.25}}
+.away{margin:0;padding:11px 14px;border-radius:16px;background:color-mix(in srgb,var(--c) 14%,transparent);font-size:14px;line-height:1.45}.away span{display:block;margin-top:4px;color:var(--soft)}
 .think{display:flex;align-items:center;gap:8px;color:var(--soft);font-size:14px}.think .eyes{animation:look 1.5s infinite ease-in-out}
 @keyframes look{0%,100%{transform:translate(-1.6px,0)}50%{transform:translate(2.6px,-1px)}}
 .bar{position:relative;display:flex;flex-direction:column;margin:6px 12px 0;padding:5px;border-radius:26px 26px 12px 26px;background:var(--field);border:1.5px solid var(--line);transition:border-color .15s}

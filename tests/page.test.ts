@@ -254,7 +254,7 @@ test('the brief for a waiting visitor, then every other page from there', async 
   await press(() => desk().querySelector('.tabs')!, 'Visitors');
   await press(() => desk().querySelector('.lines')!, 'Visitor');
   await until('the brief', () => /Before you answer.*They asked/.test(text(desk().querySelector('main'))));
-  for (const [name, seen] of [['Skills', /Built in/], ['Settings', /Old chats.*What every bot should know/], ['Knowledge', /Matte/]] as const) {
+  for (const [name, seen] of [['Skills', /Built in/], ['Settings', /old chats.*What every bot should know/], ['Knowledge', /Matte/]] as const) {
     await press(() => desk().querySelector('.rfoot')!, name);
     await until(`the ${name} page`, () => seen.test(text(d.querySelector('.desk main'))));
   }
@@ -520,7 +520,7 @@ test('the owner adds a teammate, and Settings says how to answer from Slack', as
   await press(part, 'Cloudflare R2');
   await until('what it asks for', () => /Bucket.*Access key ID.*Secret/.test(text(part())));
   part().querySelector<HTMLButtonElement>('[role=switch]')!.click();
-  await open('Old chats', /not saved/);
+  await open('Backup and old chats', /not saved/);
   await press(() => part().querySelector('.unsaved')!, 'Undo');
   await until('nothing left to save', () => !part().querySelector('.unsaved'));
   assert.deepEqual(errors, []);

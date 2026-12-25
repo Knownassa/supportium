@@ -41,6 +41,8 @@ export interface TurnInput {
   files?: Attached[];
   openFile?(id: string): Promise<Uint8Array>;
   runAction(skill: Skill, input: Record<string, string>): Promise<string>;
+  /** Said when nobody from the team is there. */
+  away?: string;
   /** Told the answer so far while the model writes it. Empty when it starts over. */
   wrote?(text: string, botId: string): void;
 }
@@ -178,6 +180,7 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
   const files = [...(input.files ?? []), ...conversation.messages.filter((m) => m.from === 'visitor').toReversed().flatMap((m) => m.files ?? [])].filter((f) => f.kind === 'picture' || f.kind === 'text' || input.files?.includes(f)).slice(0, 8);
   const latest = [
     block('knowledge_base', found.length ? describePassages(found) : 'Nothing matched these words.'),
+    input.away ? block('team_hours', input.away) : '',
     page ? block('visitor_page', describePage(page)) : '',
     input.pin ? block('visitor_pointed_at', `${input.pin.role}: ${input.pin.label}${input.pin.says ? `\nThe website says: ${input.pin.says}` : ''}`) : '',
     input.files?.length ? block('visitor_files', inWords(input.files)) : '',

@@ -1,5 +1,13 @@
 // Everything the chat says by itself. Bots answer in the visitor's own language already.
 
+/** A moment on the visitor's own clock: the hour today or tomorrow, and the day too when it is further off. */
+const when = (lang: string, d: Date) => {
+  const time = d.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' });
+  const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+  if (days < 2) return `${new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(days, 'day')}, ${time}`;
+  return `${d.toLocaleDateString(lang, days < 7 ? { weekday: 'long' } : { weekday: 'short', month: 'short', day: 'numeric' })}, ${time}`;
+};
+
 const en = {
   open: 'Open support chat', close: 'Close', fresh: 'Start a new chat', type: 'Ask a question', send: 'Send',
   point: 'Point at something on the page', pointing: 'Press the thing you mean. Esc to stop.', about: 'About', online: 'Online',
@@ -17,6 +25,7 @@ const en = {
   withWho: (n: string) => `With ${n}`, writing: (n: string) => `${n} is writing`, undo: 'Undo', pressIt: (t: string) => `Press “${t}”.`, fillIn: (t: string) => `Fill in “${t}”.`,
   attach: 'Add a file', shot: 'Take a screenshot', shotHint: 'Drag over the part you mean', shotAll: 'Use all of it', cancel: 'Cancel', voice: 'Record a voice message', voiceSend: 'Send the voice message', voiceStop: 'Throw it away',
   checking: 'Checking it', checked: 'Checked', remove: 'Remove', dropHere: 'Drop it here', tooLarge: 'This file is too large. The most is 10 MB.', tooMany: 'Five files is the most for one message.', picture: 'Picture',
+  away: 'The team is away right now.', backAt: (d: Date) => `Back ${when('en', d)}`, backThen: (d: Date) => `The team is away right now, and back ${when('en', d)}. They answer here.`,
   noMic: 'The microphone is not allowed. Your browser can allow it, beside the address of this page.', play: 'Play', pause: 'Pause', openIt: 'Open', save: 'Download',
   lookTitle: 'A picture of this page', lookNote: 'This is all that is shared, and only when you press Share. What you typed on the page is left out. The team keeps it with this chat.', lookShare: 'Share', lookFresh: 'Take it again',
   lookAlways: 'Share the next ones in this chat without asking', lookStop: 'Ask me each time', lookNone: 'Your browser cannot draw this page. You can still say yes, and describe what you see.', trayNote: 'Goes out only when you press Send. The team keeps it with this chat.',
@@ -39,6 +48,7 @@ const bn: typeof en = {
   withWho: (n) => `${n} সাথে আছেন`, writing: (n) => `${n} লিখছেন`, undo: 'বাদ দিন', pressIt: (t) => `“${t}” চাপুন।`, fillIn: (t) => `“${t}” পূরণ করুন।`,
   attach: 'ফাইল যোগ করুন', shot: 'স্ক্রিনশট নিন', shotHint: 'যে অংশটা বোঝাতে চান, টেনে বেছে নিন', shotAll: 'পুরোটা নিন', cancel: 'বাতিল', voice: 'ভয়েস মেসেজ রেকর্ড করুন', voiceSend: 'ভয়েস মেসেজ পাঠান', voiceStop: 'ফেলে দিন',
   checking: 'যাচাই হচ্ছে', checked: 'যাচাই হয়েছে', remove: 'সরিয়ে দিন', dropHere: 'এখানে ছেড়ে দিন', tooLarge: 'ফাইলটা বেশি বড়। সর্বোচ্চ ১০ MB।', tooMany: 'একটা মেসেজে সর্বোচ্চ পাঁচটা ফাইল।', picture: 'ছবি',
+  away: 'আমাদের দল এখন নেই।', backAt: (d) => `ফিরবে: ${when('bn-BD', d)}`, backThen: (d) => `আমাদের দল এখন নেই, ফিরবে ${when('bn-BD', d)}। এখানেই উত্তর দেবে।`,
   noMic: 'মাইক্রোফোনের অনুমতি নেই। এই পেজের ঠিকানার পাশে ব্রাউজার থেকে অনুমতি দিতে পারেন।', play: 'চালান', pause: 'থামান', openIt: 'খুলুন', save: 'ডাউনলোড করুন',
   lookTitle: 'এই পেজের একটা ছবি', lookNote: 'শুধু এটুকুই শেয়ার হবে, তাও আপনি “শেয়ার করুন” চাপলে। পেজে আপনি যা লিখেছেন, তা ছবিতে নেই। আমাদের দল ছবিটা এই চ্যাটের সাথে রাখবে।', lookShare: 'শেয়ার করুন', lookFresh: 'আবার ছবি নিন',
   lookAlways: 'এই চ্যাটে পরের ছবিগুলো না জিজ্ঞেস করেই শেয়ার করুন', lookStop: 'প্রতিবার জিজ্ঞেস করুন', lookNone: 'আপনার ব্রাউজার এই পেজের ছবি আঁকতে পারছে না। তবুও হ্যাঁ বলে কী দেখছেন লিখতে পারেন।', trayNote: 'আপনি “পাঠান” চাপলে তবেই যাবে। আমাদের দল এটা এই চ্যাটের সাথে রাখবে।',

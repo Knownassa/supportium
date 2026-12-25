@@ -5,7 +5,9 @@ import { readPage } from '../../widget/page.ts';
 import { count, DOCS, mainOf, useDesk } from '../client.ts';
 import { Button, Choice, Face, Field, Icon, Switch, Text, Top, useDraft, useGlide } from '../ui.tsx';
 import { ScriptLine } from '../feed.tsx';
+import { BackupPart } from './backup.tsx';
 import { BrandPart } from './brand.tsx';
+import { HoursPart, hoursNow } from './hours.tsx';
 import { HelpPart } from './helpcenter.tsx';
 import { MailPart } from './mail.tsx';
 import { ModelsPart } from './models.tsx';
@@ -59,6 +61,7 @@ export const Setup = () => {
           {s.notify?.on && <div className="row"><Button disabled={dirty || !!busy} onClick={() => run('notice', () => act(() => call('POST', 'settings/notice'), 'Sent. Look for it there'))}>{busy === 'notice' ? 'Sending' : 'Send a test'}</Button><Button look="quiet" onClick={() => set('notify')({ on: false, link: '' })} disabled={!d.notify?.on}>{d.notify?.on ? 'Stop the notices' : 'Save to stop them'}</Button></div>}
         </>}
       </section> },
+      { id: 'hours', icon: 'clock', name: 'Opening hours', now: hoursNow(s.hours), on: !!s.hours?.on, body: <HoursPart now={d.hours} set={set('hours')} /> },
       { id: 'mail', icon: 'send', name: 'Email', now: s.mail ? s.mail.from : 'Not connected', on: !!s.mail, body: <MailPart /> },
       { id: 'slack', icon: 'link', name: 'Slack', now: s.slack ? `#${s.slack.name}` : 'Not connected', on: !!s.slack, body: <SlackPart /> },
     ]],
@@ -67,10 +70,10 @@ export const Setup = () => {
         <ModelsPart limit={<Field label="Most AI replies in a day" hint="After this, bots go on without the model until midnight UTC, so a busy day cannot run up your bill. Your own subscription is not counted.">{(x) => <input id={x} type="number" min={0} className="short" value={d.dailyLimit} onChange={(e) => set('dailyLimit')(Number(e.target.value))} />}</Field>} />
         <EyesPart on={d.eyes === true} set={set('eyes')} />
       </> },
-      { id: 'data', icon: 'copy', name: 'Old chats', now: d.keepDays ? `Deleted after ${d.keepDays} days` : 'Kept', body: <section className="form">
+      { id: 'data', icon: 'copy', name: state.version ? 'Backup and old chats' : 'Old chats', now: d.keepDays ? `Old chats go after ${d.keepDays} days` : 'Every chat is kept', body: <>{state.version && <BackupPart />}<section className="form">
         <h2>Old chats</h2>
         <Choice label="Delete a chat" hint="Counted from its last message. A visitor who is waiting is never deleted, and your articles stay." value={String(d.keepDays ?? 0)} set={(v) => set('keepDays')(Number(v))} options={[['0', 'Never'], ['30', 'After 30 days'], ['90', 'After 90 days'], ['365', 'After a year']]} />
-      </section> },
+      </section></> },
       ...(state.version ? [{ id: 'updates', icon: 'get', name: 'Updates', now: state.version.next ? `${state.version.next.version} is out` : `You have ${state.version.current}`, on: !!freshOne(state), body: <UpdatesPart /> }] : []),
       { id: 'account', icon: 'spark', name: account ? 'Your workspace' : 'First steps', now: account ? 'Workspaces and first steps' : 'Go through them again', body: <>
         {account}

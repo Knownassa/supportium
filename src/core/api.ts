@@ -14,6 +14,7 @@ import { runBuiltin } from './builtin.ts';
 import { candidates, fromOld, isPlan, LOCAL, NO_MODELS, ONLINE, placeName, PLANS, type OldProvider, type Plan } from './connect.ts';
 import { addToKnowledge, closeTaught, confirmLearned, keepAsSkill, learn, needsLearning } from './learning.ts';
 import { lines } from './lines.ts';
+import { awayNow, inShort, readHours } from './hours.ts';
 import { helpLink } from './help.ts';
 import { cleanPhoto, createLive, OWNER, type FaceOf } from './live.ts';
 import type { Letter } from './mail.ts';
@@ -259,6 +260,12 @@ export const createApp = (host: Host) => {
 
   /** What a visitor may know about the bots. Never their instructions. */
   const face = (b: Bot) => ({ id: b.id, name: b.name, role: b.role, color: b.color });
+  /** For visitors: that nobody is there, when someone is, and what the owner says about it. */
+  const away = () => {
+    const { hours } = settings();
+    const a = awayNow(hours, new Date(now()));
+    return a && { until: a.until, note: hours!.note };
+  };
   const publicDoor = (id: string) => {
     const { bot, bots, group, main } = door(id);
     const s = settings();
@@ -278,6 +285,7 @@ export const createApp = (host: Host) => {
       takes: host.files ? takes(s, scans(host, s)) : { pictures: false, voice: false, documents: false },
       lead: bot.id,
       bots: bots.map(face),
+      away: away(),
     };
   };
   const publicConversation = (c: Conversation) => ({
@@ -286,6 +294,7 @@ export const createApp = (host: Host) => {
     botId: c.botId,
     messages: c.messages.map(({ suggestionId: _s, basis, ai: _a, ...m }) => ({ ...m, unsure: basis === 'none' })),
     ...(c.look === 'always' && { always: true }),
+    away: away(),
     ...live.seen(c),
   });
 
@@ -368,7 +377,7 @@ export const createApp = (host: Host) => {
 
   const turn = async (c: Conversation, asked: string, page: PageMap | null, pin?: Message['pin'], files?: Attached[], live?: Request['wrote']): Promise<Turned> => {
     const s = settings();
-    const input: TurnInput = { store, settings: s, conversation: c, text: asked, page, pin, files, openFile: async (id) => (await attach.open(c, id)).data, runAction: act, wrote: live };
+    const input: TurnInput = { store, settings: s, conversation: c, text: asked, page, pin, files, openFile: async (id) => (await attach.open(c, id)).data, runAction: act, wrote: live, away: inShort(s.hours, new Date(now())) };
     // The model that answered runs on the owner's own plan, so it is not on the daily limit.
     let paid = false;
     /** The model whose words the visitor reads. */
@@ -1279,6 +1288,7 @@ export const createApp = (host: Host) => {
           keepDays: Math.min(3650, Math.max(0, Math.round(Number(body.keepDays) || 0))),
           asks: body.asks !== false,
           ticketDays: Math.min(365, Math.max(0, Math.round(Number(body.ticketDays) || 0))),
+          ...(body.hours !== undefined && { hours: readHours(body.hours, new Date(now())) }),
           eyes: body.eyes === true,
           shrink: body.shrink !== false,
           files: { pictures: obj(body.files).pictures !== false, voice: obj(body.files).voice !== false, documents: obj(body.files).documents !== false },
@@ -1579,7 +1589,10 @@ export type Door = {
   takes: { pictures: boolean; voice: boolean; documents: boolean };
   lead: string;
   bots: { id: string; name: string; role: string; color: string }[];
+  away: Away | null;
 };
+/** Nobody from the team is there. until is a moment, or empty when nobody says. */
+export interface Away { until: string; /** The owner's own words. */ note: string }
 export type VisitorMessage = Omit<Message, 'suggestionId' | 'basis' | 'ai'> & { unsure: boolean };
 export type VisitorConversation = {
   id: string;
@@ -1594,4 +1607,5 @@ export type VisitorConversation = {
   always?: boolean;
   ticket?: { number: number; about: string; /** When it closes by itself. Empty when it does not. */ until?: string } | null;
   writing?: boolean;
+  away?: Away | null;
 };

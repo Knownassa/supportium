@@ -393,6 +393,12 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       return false;
     }
   };
+  /** Nobody from the team is there: what to say about it. */
+  const absent = () => (talk?.id ? talk.away : door.away) ?? null;
+  const absence = () => {
+    const a = absent();
+    return a && h('p', { class: 'away' }, a.until ? w.backThen(new Date(a.until)) : w.away, a.note && h('span', {}, a.note));
+  };
   /** What is on the page, in words. A picture of it only goes out after a yes. */
   const look = () => readPage(scope);
   const send = async (words: string, voice?: Attached) => {
@@ -592,7 +598,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       }
       void call('ticket', v);
     } },
-      h('b', { class: 'tname' }, w.ticket),
+      h('b', { class: 'tname' }, w.ticket), absence(),
       row('name', w.name, h('input', { type: 'text', autocomplete: 'name', maxlength: '60' })),
       row('email', w.email, h('input', { type: 'email', autocomplete: 'email', maxlength: '200' })),
       row('about', w.need, h('textarea', { maxlength: '1000' })),
@@ -728,6 +734,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     } else if (sending && talk?.status !== 'person') rows.push(h('div', { class: 'think' }, pic(talk?.botId), w.thinking(bot(talk?.botId).name)));
     const here = talk?.status === 'person' ? known(talk.person) : undefined;
     if (talk?.writing && here) rows.push(h('div', { class: 'think' }, human(here), w.writing(here.name), h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'))));
+    if (talk?.status === 'waiting' && !sending && absent()) rows.push(absence()!);
     if (problem) rows.push(h('div', { class: 'err', role: 'alert' }, problem));
     if (!all.length && door.quickReplies.length)
       rows.push(h('div', { class: 'quick' }, h('h2', {}, w.askAbout), ...door.quickReplies.map((q) => h('button', { type: 'button', onclick: () => void send(q) }, q, svg(ICONS.next)))));
@@ -738,7 +745,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     reach.hidden = sending || talk?.status === 'person' || talk?.status === 'waiting' || !!talk?.messages.some((m) => m.ticket === 'asking');
     stub.hidden = !talk?.ticket || talk.status === 'bot';
     if (talk?.ticket) stub.replaceChildren(h('b', {}, `#${talk.ticket.number}`), h('span', {}, talk.ticket.about || w.ticket, talk.ticket.until && h('small', {}, w.until(new Date(talk.ticket.until)))), h('i', { class: talk.status }, talk.status === 'person' ? (here ? w.withWho(here.name.split(' ')[0]) : w.withPerson) : talk.status === 'solved' ? w.isSolved : w.waitingShort));
-    status.textContent = talk?.status === 'person' ? (here ? [here.position, door.company].filter(Boolean).join(', ') || w.online : w.withPerson) : talk?.status === 'waiting' ? w.waiting : door.company && door.company !== door.name ? door.company : w.online;
+    status.textContent = talk?.status === 'person' ? (here ? [here.position, door.company].filter(Boolean).join(', ') || w.online : w.withPerson) : talk?.status === 'waiting' ? (absent()?.until ? w.backAt(new Date(absent()!.until)) : w.waiting) : door.company && door.company !== door.name ? door.company : w.online;
     held.hidden = !pin;
     if (pin) held.replaceChildren(svg(ICONS.point), h('b', {}, pin.label), ...(door.explain ? [h('button', { class: 'chip', type: 'button', onclick: () => void send(w.whatIs) }, w.whatIs)] : []), h('button', { class: 'tool', type: 'button', 'aria-label': w.close, onclick: () => { pin = null; draw(); } }, svg(ICONS.close)));
     ready();

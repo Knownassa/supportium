@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
-import { forgive, https, ip, limited, send, serveApi, serveHelp, servePage, type Who } from './http.ts';
+import { forgive, https, ip, limited, readBody, sameSite, send, serveApi, serveHelp, servePage, type Who } from './http.ts';
+import { BackupError, makeBackup, restoreBackup, tidyBackups, type Place } from './backup.ts';
 import { openTeam } from './team.ts';
 import { checkPassword, hashPassword, sha } from './vault.ts';
-import { openWorkspace } from './workspace.ts';
+import { openWorkspace, VERSION } from './workspace.ts';
 import { OWNER } from '../core/live.ts';
 
 const env = process.env;
@@ -13,7 +14,8 @@ const dist = resolve(import.meta.dirname, '../../dist');
 const DAY = 864e5;
 
 let team!: ReturnType<typeof openTeam>;
-const workspace = openWorkspace(resolve(env.DATA_DIR || 'data'), { keys: { anthropic: env.ANTHROPIC_API_KEY, openai: env.OPENAI_API_KEY }, plans: true, updates: true, team: (s) => (team = openTeam(s, (email) => (!owner().email ? 'Add your own email under Your account first, so that everyone can log in with theirs.' : email.toLowerCase() === owner().email.toLowerCase() ? 'That is your own email.' : ''))).host });
+const dataDir = resolve(env.DATA_DIR || 'data');
+const workspace = openWorkspace(dataDir, { keys: { anthropic: env.ANTHROPIC_API_KEY, openai: env.OPENAI_API_KEY }, plans: true, updates: true, team: (s) => (team = openTeam(s, (email) => (!owner().email ? 'Add your own email under Your account first, so that everyone can log in with theirs.' : email.toLowerCase() === owner().email.toLowerCase() ? 'That is your own email.' : ''))).host });
 const { store, chatgpt } = workspace;
 
 // Whoever opens a fresh install first would own it, so the first sign-in needs the code printed here.
@@ -156,6 +158,55 @@ const auth = async (req: IncomingMessage, res: ServerResponse, what: string, bod
   return send(res, 404, { error: 'Nothing here.' });
 };
 
+const place: Place = { dir: dataDir, store, vault: workspace.vault, version: VERSION };
+tidyBackups(dataDir);
+/** Downloads that the owner has just asked for. Each address works once, for a minute. */
+const ready = new Map<string, { password: string; until: number }>();
+let restoring = false;
+/** The whole Supportium in one file, and back. Only for the owner, and never without a password. */
+const backup = async (req: IncomingMessage, res: ServerResponse, what: string, once: string) => {
+  if (!sameSite(req) || signedIn(req) !== 'owner') return send(res, 401, { error: 'Only the owner can do this.' });
+  for (const [k, r] of ready) if (r.until < Date.now()) ready.delete(k);
+  if (what === 'backup' && req.method === 'GET') {
+    const r = ready.get(once);
+    ready.delete(once);
+    if (!r) return send(res, 410, { error: 'This download has ended. Start it again in Settings.' });
+    const file = makeBackup(place, r.password);
+    res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="supportium-${new Date().toISOString().slice(0, 10)}.backup"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+    // A broken download must not look like a whole one.
+    file.on('error', (e) => { console.error(e); res.destroy(); });
+    res.on('close', () => file.destroy());
+    return void file.pipe(res);
+  }
+  if (req.method !== 'POST') return send(res, 405, { error: 'Not possible.' });
+  if (limited(`auth:${ip(req)}`, 10, 10 * 60_000)) return send(res, 429, { error: 'Too many tries. Wait ten minutes.' });
+  if (what === 'backup') {
+    if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return send(res, 415, { error: 'Send JSON.' });
+    const password = String((await readBody(req)).password ?? '');
+    if (!checkPassword(password, store.secret('password') ?? NOBODY)) return send(res, 403, { error: 'Your password is not right.' });
+    forgive(`auth:${ip(req)}`);
+    const name = randomBytes(24).toString('base64url');
+    ready.set(name, { password, until: Date.now() + 60_000 });
+    return send(res, 200, { at: `/api/owner/backup/${name}` });
+  }
+  if (req.headers['content-type'] !== 'application/octet-stream') return send(res, 415, { error: 'Send the file itself.' });
+  if (restoring) return send(res, 409, { error: 'A backup is being put back already.' });
+  restoring = true;
+  try {
+    const done = await restoreBackup(place, req, decodeURIComponent(String(req.headers['x-supportium-password'] ?? '')));
+    console.log(`Restored the backup from ${done.at}. What was here before is in ${done.kept}.`);
+    return send(res, 200, done);
+  } catch (e) {
+    // The browser is still sending. Without this it sees a broken line and not the reason.
+    if (!req.readableEnded) { res.setHeader('connection', 'close'); req.resume(); }
+    if (e instanceof BackupError) return send(res, 400, { error: e.message });
+    console.error(e);
+    return send(res, 500, { error: (e as { code?: string }).code === 'ENOSPC' ? 'There is not enough room on the server for this. Nothing was changed.' : 'The backup could not be put back. Nothing was changed.' });
+  } finally {
+    restoring = false;
+  }
+};
+
 /** The owner comes back here after signing in to ChatGPT. Their cookie belongs to localhost, so the one-time state in the address is the proof. */
 const back = async (res: ServerResponse, query: URLSearchParams) => {
   const done = await chatgpt?.finish(query);
@@ -177,7 +228,13 @@ export const server = createServer((req, res) => {
       });
       return;
     }
-    if (path.startsWith('/api/')) {
+    const own = /^\/api\/owner\/(backup|restore)(?:\/([\w-]+))?$/.exec(path);
+    if (own) {
+      backup(req, res, own[1], own[2] ?? '').catch((e) => {
+        console.error(e);
+        if (!res.headersSent) send(res, 500, { error: 'Something went wrong here.' });
+      });
+    } else if (path.startsWith('/api/')) {
       serveApi(req, res, path, { workspace, who: () => signedIn(req), auth: (what, body) => auth(req, res, what, body) }).catch((e) => {
         console.error(e);
         if (!res.headersSent) send(res, 500, { error: 'Something went wrong here.' });
@@ -198,6 +255,8 @@ export const server = createServer((req, res) => {
 
 // An install from before 1.4 knows its owner's name already.
 if (owner().name) workspace.app.nameOwner(owner().name, owner().email);
+// A large backup may take a while on a slow line.
+server.requestTimeout = 3600e3;
 server.listen(port, () => {
   const at = `http://localhost:${port}`;
   console.log(store.secret('password') ? `Supportium is running at ${at}` : `Supportium is running. Sign up here:\n\n  ${at}/?setup=${setupCode}\n`);

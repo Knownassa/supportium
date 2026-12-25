@@ -1,5 +1,6 @@
 // Everything Supportium stores is one of these plain JSON shapes.
 
+import type { Hours } from './hours.ts';
 import type { OwnKey } from './own.ts';
 import type { Release } from './update.ts';
 
@@ -440,6 +441,8 @@ export interface Settings {
   notify?: { on: boolean; link: string };
   /** Visitors fill in a ticket before a person joins. When it is off, they wait at once. */
   asks?: boolean;
+  /** When someone from the team is there. Without it, nobody says. */
+  hours?: Hours;
   /** The number of the newest ticket. */
   tickets?: number;
   /** A ticket closes after this many days without a message. 0 or nothing keeps it open. */

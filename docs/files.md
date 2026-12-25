@@ -1,6 +1,24 @@
-# Files: your own check and your own storage
+# Files: opening, checksums, your own check and storage
 
-What Supportium always checks is in [SECURITY.md](../SECURITY.md#files-that-people-send). Two more things are up to you.
+What Supportium always checks is in [SECURITY.md](../SECURITY.md#files-that-people-send). The rest is here.
+
+## Open a file
+
+Press a file in a chat, and it opens in the dashboard: pictures, PDF, Word, Excel, PowerPoint, tables, text and voice messages. Go to the next one with the arrow keys, zoom with `+` and `-`, and close it with Esc. **Details** says who sent it, when, and its checksum.
+
+- **Nothing in a file runs.** PDF files are drawn by [PDF.js](https://mozilla.github.io/pdf.js/), without scripts and forms. Of Word, Excel and PowerPoint files you see the words and tables, not the layout
+- **The file stays between you and your server.** No other service sees it when you open it
+
+## Checksums
+
+Every file gets a checksum (SHA-256) when it is checked. Supportium compares it each time someone opens the file. A file that was changed or swapped on your server or in your storage stays closed, and you are told.
+
+- **Check all files** in **Settings**, **Files and safety** looks at every one, such as after you moved to another server. Files from before 1.8 get their checksum there, or when they are first opened
+- **Block this file,** in its details, closes it for everyone. Nobody can send it again, whatever they call it
+- **Paste a checksum** that someone warned you about, and that file is blocked before anyone sends it
+- Documents and text files have a link that looks their checksum up at VirusTotal. Only the checksum goes there, and only when you press it
+
+A photo is saved as a clean copy, so its checksum is that of the copy. Blocking a photo also remembers the one that was sent.
 
 ## Check files with an API of your own
 

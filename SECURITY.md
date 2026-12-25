@@ -8,7 +8,7 @@ Please report it privately, through **Report a vulnerability** on the repository
 
 - Serve Supportium over HTTPS, behind a proxy such as Caddy or nginx. Set `TRUST_PROXY=1` only when such a proxy is in front of it.
 - Set `SUPPORTIUM_SECRET` to a long random value, and keep a copy. It encrypts your provider keys and your mail password. Without it, Supportium makes a `secret.key` file in the data folder.
-- Back up the data folder. It holds your articles and your visitors' chats.
+- Make a backup in Settings now and then, or copy the data folder. It holds your articles and your visitors' chats.
 - Set a daily limit in Settings, and a spending limit with your provider.
 
 ## What is in place
@@ -40,6 +40,8 @@ Files in chats come from strangers, so nobody can open one before it was checked
 - PDF files with scripts, files inside them, or things that start by themselves are refused. So are Office files with macros or parts they fetch from elsewhere, and packed files that unpack without end
 - At most 10 MB a file and five files a message, with a limit on how many one visitor can send in ten minutes
 - Files are encrypted at rest, on your server or in storage of your own, away from the database, under names that say nothing. They are only sent to the two sides of that chat, as a download that a browser may not run, and they go when the chat is deleted
+- Each file has a checksum (SHA-256) from the moment it was checked. It is compared every time the file is opened, so a file that was changed or swapped where it is kept stays closed. You can block a file by its checksum
+- The viewer in the dashboard shows files without running anything in them. PDF files are drawn by PDF.js without scripts, forms or WebAssembly, and of Office files only the words are read
 
 **With a virus scanner**
 
@@ -57,8 +59,13 @@ On your server, or in S3 storage of your own. A file is encrypted before it leav
 
 No check finds everything. Open files from strangers with the same care as files from a mail.
 
+## Backups
+
+A backup from Settings holds everything, also the secret that your keys and files are encrypted with. It is locked with your password (scrypt and AES-256-GCM), so the file alone tells nobody anything. Only the owner can make one or put one back, making one asks for the password again, and its download address works once, for a minute. A file that is damaged, cut short or changed is refused before anything here is touched.
+
 ## What to know
 
+- Once a day Supportium asks GitHub for the public list of its releases, to tell you about a newer one. Nothing about you, your visitors or your version goes along. Switch it off in Settings under **Updates**, or with `UPDATE_CHECK=off`. It never updates itself.
 - A model can be wrong, and a visitor can try to talk it into something. Do not give a skill an address that can do harm without its own checks.
 - A notice carries the visitor's question to the service you chose, such as Slack. With Slack connected, a ticket's thread holds the visitor's name, email and everything they write after it.
 - Anyone who can write in your Slack channel can answer visitors, unless you switch on **Only people on the team can answer** in Settings. Use a channel that only your team is in.

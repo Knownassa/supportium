@@ -62,7 +62,7 @@ const numbers = (store: Store) => {
     // The owner tries things now and then, and has an article improved.
     for (const [who, odds] of [['owner', 0.5], ['writing', 0.2]] as const) if (chance() < odds) store.put('usage', { id: `${day}|${who}`, day, on: 'Example', model: 'example-medium', botId: who === 'owner' ? 'bot_main' : '', who, plan: false, calls: 3, replies: who === 'owner' ? 3 : 0, in: Math.round(4000 + chance() * 6000), out: Math.round(500 + chance() * 900), read: Math.round(chance() * 5000), write: 0 });
   }
-  store.put('settings', { ...store.get('settings', 'settings')!, prices: { 'example-medium': { in: 1, out: 5, read: 0.1 }, 'example-small': { in: 0.1, out: 0.5, read: 0.01 } } });
+  store.put('settings', { ...store.get('settings', 'settings')!, hours: { on: true, zone: 'Asia/Dhaka', days: [...Array(5).fill(['10:00', '18:00']), null, null], until: '', note: 'For anything urgent, come by at 14 Lake Road.' }, prices: { 'example-medium': { in: 1, out: 5, read: 0.1 }, 'example-small': { in: 0.1, out: 0.5, read: 0.01 } } });
 };
 
 export const openExample = async (model: () => Model | null) => {

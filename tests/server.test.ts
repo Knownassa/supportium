@@ -335,3 +335,66 @@ test('an owner who is locked out can reset the password on the server, and keeps
   assert.equal(bots.length, 3);
   assert.deepEqual(settings.models.connections.map((c: any) => c.kind), ['openai', 'anthropic'], 'the settings are the same as before');
 });
+
+test('a backup holds everything, opens only with its password, and brings it all back', async () => {
+  const other = mkdtempSync(join(tmpdir(), 'supportium-'));
+  const run = async (folder: string, n: number, env: Record<string, string> = {}) => {
+    const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server/index.ts'], { env: { PATH: process.env.PATH, PORT: String(port + n), DATA_DIR: folder, UPDATE_CHECK: 'off', ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
+    const setup = await new Promise<string>((ok) => { let out = ''; p.stdout!.on('data', (d) => { out += d; const m = out.match(/setup=(\w+)/); if (m) ok(m[1]); }); });
+    const root = `http://localhost:${port + n}`;
+    let jar = '';
+    const post = async (path: string, body: unknown, more: Record<string, string> = {}) => { const r = await fetch(root + path, { method: 'POST', headers: { 'content-type': 'application/json', cookie: jar, ...more }, body: JSON.stringify(body) }); if (r.headers.get('set-cookie')) jar = r.headers.get('set-cookie')!.split(';')[0]; return r; };
+    return { p, root, post, get: (path: string, more = {}) => fetch(root + path, { headers: { cookie: jar, ...more } }), send: (data: BodyInit, password: string) => fetch(`${root}/api/owner/restore`, { method: 'POST', headers: { 'content-type': 'application/octet-stream', cookie: jar, 'x-supportium-password': encodeURIComponent(password) }, body: data }), setup };
+  };
+  const from = await run(join(other, 'a'), 1);
+  const to = await run(join(other, 'b'), 2, { SUPPORTIUM_SECRET: 'another secret altogether' });
+  try {
+    await from.post('/api/auth/setup', { code: from.setup, name: 'Rupa', email: 'rupa@nouka.example', password: 'the first pass', company: 'Nouka' });
+    const article = await (await from.post('/api/owner/articles', { title: 'Only in the backup', body: 'Yes.' })).json() as any;
+    const { token, conversation } = await (await from.post('/api/chat', { door: 'main' })).json() as any;
+    const words = 'what broke, '.repeat(60_000);
+    const file = await (await fetch(`${from.root}/api/chat/${conversation.id}/file`, { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-supportium-chat': token, 'x-supportium-name': 'log.txt' }, body: words })).json() as any;
+    assert.equal((await from.post(`/api/chat/${conversation.id}/message`, { text: 'See this', files: [file.id] }, { 'x-supportium-chat': token })).status, 200);
+
+    assert.equal((await fetch(`${from.root}/api/owner/backup`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"password":"the first pass"}' })).status, 401);
+    assert.equal((await from.post('/api/owner/backup', { password: 'not this one' })).status, 403);
+    const { at: link } = await (await from.post('/api/owner/backup', { password: 'the first pass' })).json() as any;
+    const res = await from.get(link);
+    assert.match(res.headers.get('content-disposition')!, /attachment; filename="supportium-[\d-]+\.backup"/);
+    const whole = Buffer.from(await res.arrayBuffer());
+    assert.equal((await from.get(link)).status, 410, 'the address works once');
+    assert.ok(!whole.includes('Only in the backup') && !whole.includes('rupa@nouka'), 'nothing can be read in it');
+
+    await to.post('/api/auth/setup', { code: to.setup, name: 'New', email: 'new@nouka.example', password: 'the other pass', company: 'New place' });
+    const mine = await (await to.post('/api/owner/articles', { title: 'Here before', body: 'Yes.' })).json() as any;
+    const why = async (data: Buffer, password = 'the first pass') => { const r = await to.send(new Uint8Array(data), password); return [r.status, (await r.json() as any).error]; };
+    assert.deepEqual(await why(whole, 'the other pass'), [400, 'This is not the password that the backup was made with.']);
+    assert.deepEqual(await why(whole.subarray(0, whole.length - 40)), [400, 'This backup is damaged or not complete. Nothing was changed.']);
+    const bent = Buffer.from(whole); bent[bent.length - 30] ^= 1;
+    assert.match((await why(bent))[1], /damaged|password/);
+    assert.deepEqual(await why(Buffer.from('hello')), [400, 'This is not a backup of Supportium.']);
+    const later = Buffer.from(whole.toString('latin1').replace(/"version":"[\d.]+"/, '"version":"99.0.0"'), 'latin1');
+    assert.match((await why(later))[1], /made with Supportium 99\.0\.0/);
+    assert.equal((await to.get(`/api/owner/state`)).status, 200, 'still the one it was');
+
+    const done = await to.send(new Uint8Array(whole), 'the first pass');
+    assert.equal(done.status, 200);
+    const { kept } = await done.json() as any;
+    assert.equal((await to.get('/api/owner/state')).status, 401, 'everyone logs in again');
+    assert.equal((await to.post('/api/auth/login', { email: 'new@nouka.example', password: 'the other pass' })).status, 401);
+    assert.equal((await to.post('/api/auth/login', { email: 'rupa@nouka.example', password: 'the first pass' })).status, 200);
+    const state = await (await to.get('/api/owner/state')).json() as any;
+    assert.ok(state.articles.some((a: any) => a.id === article.id) && !state.articles.some((a: any) => a.id === mine.id));
+    // The file of the chat opens too, though this server has another secret.
+    assert.equal(await (await fetch(`${to.root}/api/chat/${conversation.id}/file/${file.id}`, { headers: { 'x-supportium-chat': token } })).text(), words);
+    assert.deepEqual(readdirSync(join(other, 'b')).filter((f) => f.startsWith('.')), [], 'nothing is left behind');
+    // And what was there before can come back as well.
+    assert.equal((await to.send(new Uint8Array(readFileSync(join(other, 'b', kept))), 'the first pass')).status, 200);
+    assert.equal((await to.post('/api/auth/login', { email: 'new@nouka.example', password: 'the other pass' })).status, 200);
+    assert.ok(((await (await to.get('/api/owner/state')).json()) as any).articles.some((a: any) => a.id === mine.id));
+  } finally {
+    from.p.kill();
+    to.p.kill();
+    rmSync(other, { recursive: true, force: true });
+  }
+});
