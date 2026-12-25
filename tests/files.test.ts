@@ -12,6 +12,8 @@ import { checkFile, cleanName, MAX_FILE } from '../src/core/files.ts';
 import type { Model } from '../src/core/model.ts';
 import { seed } from '../src/core/seed.ts';
 import { MemoryStore } from '../src/core/store.ts';
+import { readCsv, readOffice } from '../src/core/office.ts';
+import { sumOf } from '../src/core/sum.ts';
 import type { Attached } from '../src/core/types.ts';
 import { openFiles } from '../src/server/files.ts';
 import { openScanner } from '../src/server/scan.ts';
@@ -107,7 +109,7 @@ test('a picture goes into a message, and only the two sides of that chat can ope
   const up = await v.put('shot.png', png());
   assert.equal(up.status, 200);
   const f = up.body as Attached;
-  assert.deepEqual(Object.keys(f).sort(), ['height', 'id', 'kind', 'name', 'size', 'type', 'width'], 'nothing about the inside of the server');
+  assert.deepEqual(Object.keys(f).sort(), ['height', 'id', 'kind', 'name', 'size', 'sum', 'type', 'width'], 'nothing about the inside of the server');
   assert.match((await other.post('message', { text: 'Mine', files: [f.id] })).error!, /not here/, 'another chat cannot use it');
   const said = await v.post('message', { text: '', files: [f.id] });
   assert.deepEqual(said.messages.find((m) => m.from === 'visitor')!.files!.map((x) => x.name), ['shot.png']);
@@ -236,4 +238,78 @@ test('files are encrypted where they lie, and the scanner speaks to clamd', asyn
   await assert.rejects(scanner.scan(bytes('LIMIT')), /size limit/);
   await new Promise((ok) => clam.close(ok));
   await assert.rejects(scanner.scan(bytes('x')));
+});
+
+test('a file has a checksum, and stays closed once it is not the same any more', async () => {
+  const { owner, visit, disk, store } = setup();
+  const v = await visit();
+  const { body: a } = await v.put('a.png', png('Author\0Me'));
+  await v.post('message', { text: 'Look', files: [a.id] });
+  assert.equal(a.sum, await sumOf(png()), 'the clean copy is what is kept, so that is what counts');
+  assert.equal((await v.open(a.id)).sum, a.sum);
+  assert.equal(a.was, undefined, 'the visitor hears nothing more');
+  const about = await owner('GET', `conversations/${v.id}/about/${a.id}`);
+  assert.deepEqual([about.sum, about.was, about.by, about.scanned, about.blocked], [a.sum, await sumOf(png('Author\0Me')), 'visitor', 'built-in', false]);
+  // One from before checksums gets its first one when it is looked at.
+  const { body: b } = await v.put('b.txt', bytes('Hello'));
+  store.put('files', { ...store.get('files', b.id)!, sum: undefined });
+  let all = await owner('POST', 'safety/verify', {});
+  assert.deepEqual([all.done, all.first, all.bad.length, all.left], [2, 1, 0, 0]);
+  assert.equal(store.get('files', b.id)!.sum, await sumOf(bytes('Hello')));
+  // Someone swaps one on the server, and another is lost.
+  disk.set(a.id, png('Author\0Someone else'));
+  disk.delete(b.id);
+  assert.equal((await v.open(a.id)).status, 409);
+  all = await owner('POST', 'safety/verify', {});
+  assert.deepEqual(all.bad.map((x: { name: string }) => x.name).sort(), ['a.png', 'b.txt']);
+});
+
+test('a blocked file cannot be sent again under any name, or opened, until the owner lets it in', async () => {
+  const { app, owner, visit, store } = setup();
+  const v = await visit();
+  const { body: a } = await v.put('offer.txt', bytes('Buy now'));
+  await v.post('message', { text: '', files: [a.id] });
+  const { body: pic } = await v.put('a.png', png('Author\0Me'));
+  await owner('POST', 'blocked', { file: a.id });
+  await owner('POST', 'blocked', { file: pic.id });
+  assert.equal((await v.open(a.id)).status, 403);
+  const w = await visit();
+  const no = await w.put('other name.txt', bytes('Buy now'));
+  assert.deepEqual([no.status, no.body.error], [422, 'This file cannot be sent here.']);
+  assert.equal((await w.put('b.png', png('Author\0Me'))).status, 422, 'the photo as it came is known');
+  const { stopped } = await owner('GET', 'safety');
+  assert.deepEqual([...new Set(stopped.map((x: { why: string }) => x.why))], ['You blocked this file.']);
+  assert.ok(stopped.some((x: { sum: string }) => x.sum === a.sum), 'the owner sees which file it was');
+  assert.match((await owner('POST', 'blocked', { sum: 'abc' })).error, /64 characters/);
+  await owner('DELETE', `blocked/${a.sum}`);
+  assert.equal((await v.open(a.id)).status, 200);
+  assert.equal((await w.put('again.txt', bytes('Buy now'))).status, 200);
+  // Someone on the team can read about a file, and leaves blocking to the owner.
+  store.put('people', { ...store.list('people')[0], id: 'per_a', name: 'Ana', role: 'agent' } as never);
+  const as = async (method: string, path: string, body?: unknown) => (await app.handle({ method, path: `/api/owner/${path}`, body, owner: false, agent: 'per_a' })).status;
+  assert.equal(await as('GET', `conversations/${v.id}/about/${a.id}`), 200);
+  assert.equal(await as('POST', 'blocked', { file: a.id }), 403);
+  assert.equal(await as('POST', 'safety/verify', {}), 403);
+});
+
+test('the words of Word, Excel and PowerPoint files can be read here', async () => {
+  const rel = (...to: [string, string][]) => `<Relationships>${to.map(([id, at]) => `<Relationship Id="${id}" Target="${at}"/>`).join('')}</Relationships>`;
+  const read = async (files: Record<string, string>, name: string) => { const f = await checkFile(zip({ '[Content_Types].xml': '<Types/>', ...files }), name); return readOffice(f.data, f.type); };
+  const p = (s: string, about = '') => `<w:p><w:pPr>${about}</w:pPr><w:r><w:t xml:space="preserve">${s}</w:t></w:r></w:p>`;
+  const doc = await read({ 'word/document.xml': `<w:document><w:body>${p('Prices', '<w:pStyle w:val="Heading1"/>')}${p('Tea &amp; &lt;b&gt; চা')}${p('One', '<w:numPr><w:ilvl w:val="0"/></w:numPr>')}<w:p/><w:tbl><w:tr><w:tc>${p('a')}</w:tc><w:tc>${p('b')}${p('c')}</w:tc></w:tr></w:tbl>${p('End')}</w:body></w:document>` }, 'a.docx');
+  assert.deepEqual(doc, { more: false, pieces: [{ t: 'head', v: 'Prices' }, { t: 'text', v: 'Tea & <b> চা' }, { t: 'item', v: 'One' }, { t: 'table', rows: [['a', 'b\nc']] }, { t: 'text', v: 'End' }] });
+  const book = await read({
+    'xl/workbook.xml': '<workbook><sheets><sheet name="Q&amp;A" sheetId="1" r:id="r2"/></sheets></workbook>', 'xl/_rels/workbook.xml.rels': rel(['r2', 'worksheets/sheet9.xml']),
+    'xl/sharedStrings.xml': '<sst><si><t>Name</t></si><si/><si><r><t>Ra</t></r><r><t>him</t></r></si></sst>',
+    'xl/styles.xml': '<styleSheet><numFmts><numFmt numFmtId="170" formatCode="0.00&quot;d&quot;"/></numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="170"/></cellXfs></styleSheet>',
+    'xl/worksheets/sheet9.xml': '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="inlineStr"><is><t>In</t></is></c></row><row r="2"/><row r="3"><c r="A3" t="s"><v>2</v></c><c r="B3" s="1"><v>46380</v></c><c r="C3" s="2"><v>0.30000000000000004</v></c><c r="D3" t="b"><v>1</v></c></row></sheetData></worksheet>',
+  }, 'a.xlsx');
+  assert.deepEqual(book.pieces, [{ t: 'part', v: 'Q&A' }, { t: 'table', rows: [['Name', '', 'In'], ['Rahim', '2026-12-24', '0.3', 'Yes']] }]);
+  const deck = await read({
+    'ppt/presentation.xml': '<p:presentation><p:sldIdLst><p:sldId id="1" r:id="b"/><p:sldId id="2" r:id="a"/></p:sldIdLst></p:presentation>', 'ppt/_rels/presentation.xml.rels': rel(['a', 'slides/slide1.xml'], ['b', '/ppt/slides/slide2.xml']),
+    'ppt/slides/slide1.xml': '<p:sld/>', 'ppt/slides/slide2.xml': '<p:sld><a:p><a:r><a:t>Hello</a:t></a:r></a:p><a:p><a:r><a:t>there</a:t></a:r></a:p></p:sld>',
+  }, 'a.pptx');
+  assert.deepEqual(deck.pieces, [{ t: 'part', v: 'Slide 1' }, { t: 'head', v: 'Hello' }, { t: 'text', v: 'there' }, { t: 'part', v: 'Slide 2' }, { t: 'text', v: 'No words on this slide.' }]);
+  assert.deepEqual(readCsv('\ufeffname;note\r\nRahim;"a;b ""c""\nd"\r\n\r\nx;\r\n').rows, [['name', 'note'], ['Rahim', 'a;b "c"\nd'], ['x', '']]);
+  assert.deepEqual([readCsv('a\n'.repeat(1001)).rows.length, readCsv('a\n'.repeat(1001)).more, readCsv('a\n'.repeat(1000)).more], [1000, true, false]);
 });

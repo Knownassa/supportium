@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import type { Article, Bot, Collection, Group, Person, Saved, Settings, Skill, Suggestion, Basis, Conversation, Team } from '../core/types.ts';
 import { HOME } from '../core/links.ts';
 import type { OwnKey } from '../core/own.ts';
+import type { Release } from '../core/update.ts';
 import type { Transport } from '../widget/chat.ts';
 import type { Place } from './switcher.tsx';
 
@@ -55,6 +56,8 @@ export interface State {
   replies: Saved[];
   /** A model can help with writing. */
   writes: boolean;
+  /** Which Supportium this is, and whether a newer one is out. Null where someone else looks after that. */
+  version: { current: string; docker: boolean; /** This server may ask GitHub. */ can: boolean; on: boolean; at: string; next: Release | null; hidden: boolean } | null;
   /** The owner has asked a bot something already. */
   tried: boolean;
 }

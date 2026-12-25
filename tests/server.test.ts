@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -218,6 +218,15 @@ test('web pages become readable text', () => {
   const { title, body } = htmlToText('<html><title>Help &amp; more</title><body><nav>Menu</nav><main><h1>Returns</h1><p>Send it <b>back</b> in 30 days.</p><ul><li>Box</li><li>Label</li></ul><script>x()</script></main></body></html>');
   assert.equal(title, 'Help & more');
   assert.equal(body, '## Returns\n\nSend it back in 30 days.\n\n- Box\n- Label');
+});
+
+test('the reader for PDF files comes from this server, as a script', async (t) => {
+  if (!existsSync('dist/pdf')) return t.skip('not built');
+  const worker = readdirSync('dist/assets').find((f) => /^pdf\.worker.*\.mjs$/.test(f));
+  const res = await fetch(`${at}/assets/${worker}`);
+  assert.match(res.headers.get('content-type')!, /^text\/javascript/);
+  await res.body?.cancel();
+  assert.equal((await fetch(`${at}/pdf/standard_fonts/FoxitFixed.pfb`, { method: 'HEAD' })).headers.get('content-type'), 'application/octet-stream');
 });
 
 test('files outside the build folder are never served', async () => {

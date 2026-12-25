@@ -210,8 +210,8 @@ const pdf = async (b: Uint8Array) => {
 
 const PROGRAM = /\.(exe|dll|scr|com|bat|cmd|ps1|vbs?|js|jse|wsf|hta|msi|jar|lnk|sh|app|iso|chm|reg)$/i;
 
-/** Word, Excel and PowerPoint files are packed folders. */
-const office = async (b: Uint8Array): Promise<'docx' | 'xlsx' | 'pptx'> => {
+/** What is in a packed folder. Nothing is unpacked before read asks for it. */
+export const openZip = (b: Uint8Array) => {
   let tail = b.length - 22;
   while (tail >= Math.max(0, b.length - 65_600) && !starts(b.subarray(tail), 0x50, 0x4b, 5, 6)) tail--;
   if (tail < 0 || !starts(b.subarray(tail), 0x50, 0x4b, 5, 6)) throw bad(BROKEN);
@@ -229,6 +229,18 @@ const office = async (b: Uint8Array): Promise<'docx' | 'xlsx' | 'pptx'> => {
     at += 46 + long + le(b, at + 30, 2) + le(b, at + 32, 2);
   }
   if (whole > 300e6 || whole > b.length * 200) throw bad('This file unpacks into far more than it should, so it was stopped.');
+  const read = async (f: (typeof files)[number]) => {
+    const start = f.at + 30 + le(b, f.at + 26, 2) + le(b, f.at + 28, 2);
+    if (!starts(b.subarray(f.at), 0x50, 0x4b, 3, 4) || ![0, 8].includes(f.how)) throw bad(BROKEN);
+    const raw = b.subarray(start, start + f.packed);
+    return f.how ? unpack(raw, 'deflate-raw', 40e6) : raw;
+  };
+  return { files, read };
+};
+
+/** Word, Excel and PowerPoint files are packed folders. */
+const office = async (b: Uint8Array): Promise<'docx' | 'xlsx' | 'pptx'> => {
+  const { files, read } = openZip(b);
   const has = (p: RegExp) => files.some((f) => p.test(f.name));
   const kind = has(/^word\/document\d*\.xml$/i) ? 'docx' : has(/^xl\/workbook\.xml$/i) ? 'xlsx' : has(/^ppt\/presentation\.xml$/i) ? 'pptx' : null;
   if (!kind || !has(/^\[Content_Types\]\.xml$/i)) throw bad('Packed files such as ZIP are not taken here. Send what is inside, one by one.');
@@ -236,10 +248,7 @@ const office = async (b: Uint8Array): Promise<'docx' | 'xlsx' | 'pptx'> => {
   for (const f of files) {
     const links = /\.rels$/i.test(f.name);
     if (!links && !/^word\/(document|header|footer)\d*\.xml$/i.test(f.name)) continue;
-    const start = f.at + 30 + le(b, f.at + 26, 2) + le(b, f.at + 28, 2);
-    if (!starts(b.subarray(f.at), 0x50, 0x4b, 3, 4) || ![0, 8].includes(f.how)) throw bad(BROKEN);
-    const raw = b.subarray(start, start + f.packed);
-    const xml = latin(f.how ? await unpack(raw, 'deflate-raw', 40e6) : raw);
+    const xml = latin(await read(f));
     // A link that a reader presses is fine. Anything the program fetches by itself is not.
     if (links && [...xml.matchAll(/<Relationship\b[^>]*>/gi)].some(([r]) => /TargetMode\s*=\s*["']External/i.test(r) && !/\/hyperlink["']/i.test(r))) throw bad(HIDDEN);
     if (!links && /instrText[^>]*>[^<]*\bDDE(AUTO)?\b/i.test(xml)) throw bad(HIDDEN);

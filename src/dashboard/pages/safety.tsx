@@ -6,6 +6,7 @@ import { Button, Icon, Switch } from '../ui.tsx';
 import { ConsentPart } from './consents.tsx';
 import { BucketPart, GuardPart, type Kept } from './keep.tsx';
 import { ModelField } from './models.tsx';
+import { SumsPart } from './sums.tsx';
 
 interface Safety extends Kept { files: boolean; hears: boolean; takes: { pictures: boolean; voice: boolean; documents: boolean }; scanner: { name: string; ok: boolean; why?: string } | null; stopped: Stopped[]; consents: Consent[]; consented: number }
 type Takes = NonNullable<Settings['files']>;
@@ -36,6 +37,7 @@ export const SafetyPart = ({ on, set }: { on: Takes; set: (v: Takes) => void }) 
         <GuardPart now={now} look={look} />
       </ul>
     </section>
+    <SumsPart total={now ? now.kept.here + now.kept.away : 0} />
     <BucketPart now={now} look={look} />
     <section className="form">
       <h2>Voice messages as text</h2>
@@ -45,7 +47,7 @@ export const SafetyPart = ({ on, set }: { on: Takes; set: (v: Takes) => void }) 
     </section>
     <section className="form">
       <h2>Files that were stopped</h2>
-      {now?.stopped.length ? <ul className="stops">{now.stopped.map((f) => <li key={f.id}><span><b>{f.name}</b><i>{f.why}</i></span><time>{ago(f.createdAt)}</time><button type="button" className="link" onClick={() => go('inbox', f.conversationId)}>See the chat</button></li>)}</ul> : <p className="hint">None so far. The files themselves are never kept.</p>}
+      {now?.stopped.length ? <ul className="stops">{now.stopped.map((f) => <li key={f.id}><span><b>{f.name}</b><i>{f.why}</i>{f.sum && <i className="sumline">{f.sum}</i>}</span><time>{ago(f.createdAt)}</time><button type="button" className="link" onClick={() => go('inbox', f.conversationId)}>See the chat</button></li>)}</ul> : <p className="hint">None so far. The files themselves are never kept.</p>}
     </section>
   </>;
 };

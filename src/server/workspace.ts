@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createApp, type Host } from '../core/api.ts';
 import type { Connection } from '../core/types.ts';
@@ -14,13 +14,15 @@ import { openScanner } from './scan.ts';
 import { openSlack } from './slack.ts';
 import { SqliteStore } from './sqlite.ts';
 import { openVault } from './vault.ts';
-import { callAction, findPages, findPrices, readPage, sendNotice } from './web.ts';
+import { callAction, findPages, findPrices, findReleases, readPage, sendNotice } from './web.ts';
 
 export interface WorkspaceOptions {
   /** Provider keys to use when the owner has not saved one of their own. */
   keys?: { anthropic?: string; openai?: string };
   /** Lets the owner use their own ChatGPT, Codex or Claude Code here. Only for a Supportium that one person runs. */
   plans?: boolean;
+  /** Tells the owner about newer versions. Only where the owner updates Supportium themselves. */
+  updates?: boolean;
   /** How teammates get a login. Each version has its own way. */
   team?: (store: SqliteStore) => Host['team'];
   /** Where this workspace is on its server, such as /w/ws_1. Empty when it is the only one. */
@@ -30,7 +32,7 @@ export interface WorkspaceOptions {
 const OPENAI = 'https://api.openai.com/v1';
 
 /** One business: its folder, its database and everything its bots can do. */
-export const openWorkspace = (dataDir: string, { keys = {}, plans = false, team, at = '' }: WorkspaceOptions = {}) => {
+export const openWorkspace = (dataDir: string, { keys = {}, plans = false, updates = false, team, at = '' }: WorkspaceOptions = {}) => {
   mkdirSync(dataDir, { recursive: true });
   const store = new SqliteStore(join(dataDir, 'supportium.sqlite'));
   const vault = openVault(dataDir);
@@ -93,6 +95,13 @@ export const openWorkspace = (dataDir: string, { keys = {}, plans = false, team,
       if (!address) throw new Error('The saved address could not be read. Save it again.');
       await sendNotice(address, notice);
     },
+    ...(updates && {
+      update: {
+        current: String(JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version),
+        docker: existsSync('/.dockerenv'),
+        ...(process.env.UPDATE_CHECK !== 'off' && { releases: () => findReleases(process.env.UPDATE_FEED || undefined) }),
+      },
+    }),
     readPage,
     findPrices,
     findPages: (url) => findPages(url),

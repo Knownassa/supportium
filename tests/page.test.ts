@@ -575,6 +575,47 @@ test('a visitor pastes a picture, a bad file is stopped, and the owner sees both
   await until('the file to be checked', () => /Checked/.test(text(d.querySelector('.compose .tray'))));
   d.querySelector('.compose form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   await until('the file in the chat', () => /log\.txt/.test(text(d.querySelector('.feed .yours .filed'))));
+  // It opens right here, with its checksum beside it.
+  d.querySelector<HTMLButtonElement>('.feed .yours .filed')!.click();
+  const viewer = () => d.querySelector<HTMLElement>('.viewer');
+  await until('the words of the file', () => /12:01 it broke/.test(text(viewer()?.querySelector('.vbody'))));
+  assert.match(text(viewer()!.querySelector('header')), /log\.txt.*Text.*2 of 2/);
+  if (!viewer()!.querySelector('aside')) viewer()!.querySelector<HTMLButtonElement>('[aria-label=Details]')!.click();
+  await until('the checksum', () => /exactly the file that was checked.*[0-9a-f]{64}/.test(text(viewer()!.querySelector('aside'))));
+  assert.ok(!button(viewer()!, 'Block this file'), 'the owner does not block their own file');
+  dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowRight' }));
+  await until('the picture before it', () => viewer()!.querySelector('.vpic img'));
+  await press(() => viewer()!, 'Block this file');
+  await press(() => viewer()!, 'Press again to block');
+  await until('the chat again', () => !viewer());
+  await press(() => desk().querySelector('.rfoot')!, 'Settings');
+  await press(() => d.querySelector('.setnav')!, 'Files and safety');
+  await until('the files to be counted', () => button(d.querySelector('.setpage')!, 'Check all files')?.disabled === false);
+  await press(() => d.querySelector('.setpage')!, 'Check all files');
+  await until('every file to be looked at', () => /All \d+ files are as they were/.test(text(d.querySelector('.setpage'))));
+  await press(() => d.querySelector('.setpage')!, 'Unblock');
+  await until('an empty list', () => !button(d.querySelector('.setpage')!, 'Unblock'));
+  await press(() => d.querySelector('.setnav')!, 'Updates');
+  await until('the version', () => /You have Supportium \d+\.\d+/.test(text(d.querySelector('.setpage'))));
+  assert.deepEqual(errors, []);
+});
+
+test('a table opens as a table, and a PDF that cannot be read here can still be downloaded', async () => {
+  await visit('demo');
+  const open = async (who: string) => {
+    await press(() => desk().querySelector('.roster')!, 'Visitors');
+    (await until(who, () => [...desk().querySelectorAll<HTMLElement>('.roster .line')].find((l) => text(l).includes(who)))).click();
+    (await until('the file', () => text(desk().querySelector('main header')).includes(who) && d.querySelector<HTMLButtonElement>('.feed .filed'))).click();
+  };
+  await open('Mitu Rahman');
+  await until('the rows', () => /Rima.*Happy birthday, Rima.*Green/.test(text(d.querySelector('.viewer .vgrid'))));
+  dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape' }));
+  await until('the chat', () => !d.querySelector('.viewer'));
+  await open('Arif Hossain');
+  // This simulated page cannot load the reader for PDF files.
+  await until('the way out', () => /could not be opened here.*Download it/.test(text(d.querySelector('.viewer .vbody'))));
+  d.querySelector<HTMLButtonElement>('.viewer [aria-label=Close]')!.click();
+  await until('the chat', () => !d.querySelector('.viewer'));
   assert.deepEqual(errors, []);
 });
 

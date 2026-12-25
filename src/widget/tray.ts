@@ -96,10 +96,12 @@ const size = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.m
 /** Shows the files of a message. Each is fetched once, when it is first seen. */
 export const openViewer = (root: ShadowRoot, w: Words, get: (id: string) => Promise<Blob>) => {
   const kept = new Map<string, Promise<string>>();
+  const blobs = new Map<string, Blob>();
+  const blob = async (id: string) => { await at(id); return blobs.get(id)!; };
   const at = (id: string) => {
     let p = kept.get(id);
     if (!p) {
-      p = get(id).then((b) => URL.createObjectURL(b));
+      p = get(id).then((b) => { blobs.set(id, b); return URL.createObjectURL(b); });
       p.catch(() => kept.delete(id));
       kept.set(id, p);
     }
@@ -117,7 +119,10 @@ export const openViewer = (root: ShadowRoot, w: Words, get: (id: string) => Prom
     const end = () => { removeEventListener('keydown', esc, true); layer.remove(); from.focus(); };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); end(); } };
     const shut = h('button', { type: 'button', 'aria-label': w.close, onclick: end }, svg(ICONS.close));
-    const layer = h('div', { class: 'large', role: 'dialog', 'aria-label': f.name, onclick: (e: Event) => e.target === layer && end() }, h('img', { src, alt: f.name }), shut);
+    const get = h('button', { type: 'button', class: 'get', 'aria-label': `${w.save}: ${f.name}`, onclick: () => void save(f).catch(() => {}) }, svg(ICONS.get));
+    // Plain text is shown as it is. The most of it fits here, and the rest is in the file.
+    const inside = f.kind === 'text' ? h('pre', { tabindex: '0' }, (await (await blob(f.id)).text()).slice(0, 200_000)) : h('img', { src, alt: f.name });
+    const layer = h('div', { class: 'large', role: 'dialog', 'aria-label': f.name, onclick: (e: Event) => e.target === layer && end() }, inside, get, shut);
     addEventListener('keydown', esc, true);
     root.append(layer);
     shut.focus();
@@ -162,7 +167,7 @@ export const openViewer = (root: ShadowRoot, w: Words, get: (id: string) => Prom
     }
     return f.kind === 'voice' ? h('div', {}, voice(f), f.words && h('p', { class: 'heard' }, f.words)) : row(f);
   };
-  const row = (f: Attached) => h('button', { type: 'button', class: 'filed', onclick: () => void save(f).catch(() => {}) }, svg(ICONS.file), h('span', {}, h('b', {}, f.name), h('i', {}, size(f.size))), svg(ICONS.get));
+  const row = (f: Attached) => h('button', { type: 'button', class: 'filed', 'aria-label': `${f.kind === 'text' ? w.openIt : w.save}: ${f.name}`, onclick: (e: Event) => void (f.kind === 'text' ? large(f, e.currentTarget as HTMLElement) : save(f)).catch(() => {}) }, svg(ICONS.file), h('span', {}, h('b', {}, f.name), h('i', {}, size(f.size))), svg(f.kind === 'text' ? ICONS.eye : ICONS.get));
   return {
     /** The same element each time, so that drawing the chat again does not stop a voice message. */
     show: (f: Attached) => { let el = made.get(f.id); if (!el) made.set(f.id, (el = h('div', { class: 'afile' }, show(f)))); return el; },
@@ -170,6 +175,7 @@ export const openViewer = (root: ShadowRoot, w: Words, get: (id: string) => Prom
       playing?.pause();
       for (const p of kept.values()) void p.then((u) => URL.revokeObjectURL(u), () => {});
       kept.clear();
+      blobs.clear();
       made.clear();
     },
   };

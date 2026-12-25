@@ -8,6 +8,7 @@ import { useOwnTools } from '../quick.tsx';
 import { Button, Face, Icon } from '../ui.tsx';
 import { BotEditor } from './bots.tsx';
 import { STEPS } from './start.tsx';
+import { UpdateNotice } from './updates.tsx';
 
 const SOURCES: [Basis | 'person', string][] = [
   ['knowledge', 'Your knowledge base'], ['skill', 'Your skills'], ['page', 'What was on the page'], ['general', 'General knowledge'], ['person', 'Your team'], ['none', 'No answer yet'],
@@ -53,6 +54,7 @@ export const Home = () => {
         <div className="crew"><p>{others.length ? 'I open every chat and bring in' : 'I open every chat. Give me bots to bring in'}</p><div>{others.map((b) => <button key={b.id} type="button" className={b.off ? 'off' : ''} title={b.role} onClick={() => go('bots', b.id)}><Face color={b.color} size={30} />{b.name}</button>)}<button type="button" className="more" onClick={() => pick('make')}><Icon name="plus" size={17} />New bot</button></div></div>
       </div>
       {notice && <Said>{notice}</Said>}
+      <UpdateNotice />
       {waiting.map((c) => <Waiting key={c.id} c={c} />)}
       {paths.map((l) => (
         <Said key={l.skill.id + l.target} wide>

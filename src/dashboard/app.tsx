@@ -12,6 +12,7 @@ import { Skills } from './pages/skills.tsx';
 import { Analytics } from './pages/analytics.tsx';
 import { Me } from './pages/me.tsx';
 import { Setup } from './pages/setup.tsx';
+import { freshOne } from './pages/updates.tsx';
 import { Start } from './pages/start.tsx';
 
 const VIEWS = { home: Home, inbox: Inbox, knowledge: Knowledge, bots: Bots, skills: Skills, analytics: Analytics, setup: Setup, me: Me };
@@ -251,7 +252,7 @@ const Roster = ({ state: s, go, page, id }: { state: State; go: Desk['go']; page
         </div>
       </>}
       <div className="rfoot">
-        {!agent && <div className="dock">{([['knowledge', 'Knowledge'], ['skills', 'Skills'], ['analytics', 'Analytics'], ['setup', 'Settings']] as [PageName, string][]).map(([p, label]) => <button key={p} type="button" aria-current={page === p ? 'page' : undefined} onClick={() => go(p)}><Icon name={p} size={21} />{label}</button>)}</div>}
+        {!agent && <div className="dock">{([['knowledge', 'Knowledge'], ['skills', 'Skills'], ['analytics', 'Analytics'], ['setup', 'Settings']] as [PageName, string][]).map(([p, label]) => <button key={p} type="button" aria-current={page === p ? 'page' : undefined} onClick={() => go(p)}><Icon name={p} size={21} />{p === 'setup' && freshOne(s) && <i className="fresh" title="A newer Supportium is out" />}{label}</button>)}</div>}
         <Switcher page={page} />
       </div>
     </nav>

@@ -98,6 +98,7 @@ const serveFile = async (req: IncomingMessage, res: ServerResponse, path: string
     'content-type': show ? r.type : 'application/octet-stream', 'content-length': r.data.length,
     'content-disposition': `${show ? 'inline' : 'attachment'}; filename="${r.name.replace(/[^\x20-\x7e]|["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(r.name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`,
     'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'cache-control': 'private, max-age=3600', 'referrer-policy': 'no-referrer',
+    ...(r.sum && { 'repr-digest': `sha-256=:${Buffer.from(r.sum, 'hex').toString('base64')}:` }),
   });
   return res.end(r.data);
 };
@@ -149,7 +150,7 @@ export const serveApi = async (req: IncomingMessage, res: ServerResponse, path: 
 };
 
 const types: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.map': 'application/json',
 };
 export const POLICY = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";

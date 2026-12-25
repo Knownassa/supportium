@@ -7,6 +7,7 @@ import { MemoryStore } from '../core/store.ts';
 import type { Store } from '../core/store.ts';
 import type { Attached } from '../core/types.ts';
 import type { Transport } from '../widget/chat.ts';
+import { VERSION } from './landing.ts';
 
 /** The website that the demo reads instead of a real one. */
 const EXAMPLE: Record<string, [string, string]> = {
@@ -31,6 +32,7 @@ export const openTab = (fill: (store: Store) => void, model: () => Model | null 
     files: { write: (id, data) => void kept.set(id, data), read: (id) => kept.get(id) ?? null, remove: (id) => void kept.delete(id) },
     // The real checks run here too. Only the virus scanner is an example.
     scanner: { scan: async () => (await pause(500), { clean: true }), about: async () => 'Example scanner' },
+    update: { current: VERSION },
     findPages: async () => (await pause(700), Object.keys(EXAMPLE).map((p) => SITE + p)),
     async readPage(url) {
       const page = EXAMPLE[url.replace(SITE, '')];

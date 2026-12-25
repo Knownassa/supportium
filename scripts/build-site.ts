@@ -1,17 +1,19 @@
 // Packs the website into one HTML file: the landing page, the example shop and its
 // dashboard. dist-site/index.html can be put on any static host.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { build } from 'vite';
 import { landing } from '../src/site/landing.ts';
+import { copyPdfParts, PDF_WORKER } from './pdf-parts.ts';
 
 const out = (await build({
   configFile: false,
   publicDir: false,
   logLevel: 'warn',
-  plugins: [react()],
+  // What reads PDF files is large, so the demo fetches it when someone opens one.
+  plugins: [react(), { name: 'pdf-later', enforce: 'pre', load: (id) => (/dashboard\/pdf\.ts$/.test(id) ? "export const openPdf = async (data) => { const at = new URL('/pdf/', location.href).href; const { openPages } = await import(/* @vite-ignore */ at + 'pages.js'); return openPages(data, at + 'worker.mjs', at); };" : null) }],
   define: { 'process.env.NODE_ENV': '"production"' },
   build: { write: false, assetsInlineLimit: 1e8, cssCodeSplit: false, lib: { entry: 'src/site/main.tsx', formats: ['iife'], name: 'Site', fileName: () => 'site.js' } },
 })) as unknown as { output: { fileName: string; code?: string; source?: string }[] }[];
@@ -42,6 +44,9 @@ const html = `<!DOCTYPE html>
 `;
 mkdirSync('dist-site', { recursive: true });
 writeFileSync('dist-site/index.html', html);
+await build({ configFile: false, publicDir: false, logLevel: 'warn', build: { outDir: 'dist-site/pdf', emptyOutDir: true, lib: { entry: 'src/dashboard/pages.ts', formats: ['es'], fileName: () => 'pages.js' } } });
+copyFileSync(PDF_WORKER, 'dist-site/pdf/worker.mjs');
+copyPdfParts('dist-site/pdf');
 console.log(`dist-site/index.html, ${Math.round(html.length / 1024)} KB`);
 // The official website has more pages than this repository holds.
 const more = resolve('website-docs/build.ts');

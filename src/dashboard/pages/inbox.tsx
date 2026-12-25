@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Found } from '../../core/assist.ts';
 import type { Brief } from '../../core/brief.ts';
 import { allTokens } from '../../core/analytics.ts';
@@ -11,6 +11,7 @@ import { Hunch, useChatTools, useNames } from '../quick.tsx';
 import { Avatar, Button, Delete, Empty, Face, Field } from '../ui.tsx';
 import { Composer } from '../composer.tsx';
 import { FilesContext } from '../files.tsx';
+import { Viewer } from '../viewer.tsx';
 
 type Chat = Conversation & { notes: Brief | null; consents: Consent[] };
 /** Chats where a note is half written. It must not come back as a reply. */
@@ -66,8 +67,16 @@ export const Inbox = () => {
   // In braces: newer browsers return a promise here, and React would take it for a cleanup.
   useEffect(() => { void end.current?.scrollIntoView({ block: 'nearest' }); }, [chat?.id, chat?.messages.length, chat?.jots?.length, chat?.status]);
   const at = `/api/owner/conversations/${id}/file`;
-  const openFile = useCallback((file: string) => transport.open(`${at}/${file}`), [transport, at]);
   const agent = s.me.role !== 'owner';
+  const [shown, setShown] = useState('');
+  useEffect(() => setShown(''), [id]);
+  const files = useMemo(() => ({
+    files: (chat?.messages ?? []).flatMap((m) => m.files ?? []),
+    open: (file: string) => transport.open(`${at}/${file}`),
+    facts: (file: string) => call('GET', `conversations/${id}/about/${file}`),
+    show: setShown,
+    ...(!agent && { block: (f: { id: string }) => act(() => call('POST', 'blocked', { file: f.id }), 'Blocked. Undo it in Settings, Files and safety').then((r) => r && setShown('')) }),
+  }), [chat?.messages, transport, at, id, call, act, agent]);
   if (!chat || chat.id !== id) return <Empty title={s.conversations.length ? 'Pick a visitor to read their chat' : 'No visitors yet'}>{!s.conversations.length && (agent ? 'When someone asks for a person, their ticket shows up here.' : 'Add a bot to your website, and every chat shows up here.')}</Empty>;
   const bot = s.bots.find((b) => b.id === chat.botId);
   const who = chat.personId ? s.people.find((p) => p.id === chat.personId) : undefined;
@@ -103,7 +112,7 @@ export const Inbox = () => {
   const lines = [...chat.messages.map((m) => ({ at: m.at, id: m.id, show: <Bubble key={m.id} m={m} bots={s.bots} people={s.people} me={s.me.id} /> })),
     ...(chat.jots ?? []).map((j) => ({ at: j.at, id: j.id, show: <JotCard key={j.id} j={j} by={s.people.find((p) => p.id === j.personId)} people={s.people} drop={j.personId === s.me.id || !agent ? () => void change('unnote', '', { id: j.id }) : undefined} /> }))].sort((a, b) => a.at.localeCompare(b.at));
   const join = <Button look={chat.status === 'waiting' ? 'main' : 'plain'} onClick={() => change('join')}>{joined ? 'Take over' : 'Join the chat'}</Button>;
-  return (
+  return <FilesContext.Provider value={files}>
     <Room picture={<span className="turning" key={joined ? chat.personId : 'bot'}>{joined && who ? <Avatar p={who} size={36} /> : <Face color={bot?.color ?? '#c6de41'} size={36} />}</span>} title={chat.visitor} tag={<span className={`state ${chat.status}`}>{status}</span>}
       tools={chat.status !== 'solved' && <>{!(joined && mine) && <span className="wide">{join}</span>}<Button className="wide" look={joined && mine ? 'main' : 'plain'} icon="check" onClick={() => change('solve', 'Marked as solved')}>Mark as solved</Button></>}
       side={<div className="form">
@@ -122,9 +131,10 @@ export const Inbox = () => {
         hint={aside ? 'Only your team reads this. Type @ to name someone, and they are told.' : joined ? (mine ? '' : `${who?.name ?? 'Someone'} is in this chat. You join it when you reply.`) : `${bot?.name} steps back once you reply.`} typing={() => !aside && joined && mine && void call('POST', `conversations/${id}/writing`).catch(() => {})} files={aside ? undefined : { send: (data, name, secs) => transport.file(at, data, { name, secs }), drop: (file) => void call('POST', `conversations/${id}/drop`, { id: file }).catch(() => {}) }}
         send={async (text, files) => !!(await (aside ? change('note', '', { text }) : change('reply', '', { text, files: files.map((f) => f.id) })))} />}>
       {t && <div className={`stub ${chat.status}`}><b>#{t.number}</b><span><strong>{t.about || 'They asked for a person'}</strong><i>{[t.name || chat.visitor, t.email].filter(Boolean).join(', ')}</i></span><time>{until ? `${left(until)} left` : ago(t.at)}</time></div>}
-      <FilesContext.Provider value={openFile}>{lines.map((l) => l.show)}</FilesContext.Provider>
+      {lines.map((l) => l.show)}
       {chat.notes && chat.status === 'waiting' && <Notes b={chat.notes} chat={chat} />}
       <div ref={end} />
     </Room>
-  );
+    {shown && <Viewer id={shown} show={setShown} close={() => setShown('')} />}
+  </FilesContext.Provider>;
 };

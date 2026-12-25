@@ -2,7 +2,9 @@ import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
 import type { Listed } from '../core/analytics.ts';
 import type { Notice } from '../core/api.ts';
+import { RELEASES } from '../core/links.ts';
 import type { Skill } from '../core/types.ts';
+import { readReleases } from '../core/update.ts';
 
 // Two lists, because a rule for wrapped IPv4 addresses would also match every plain one.
 const closed4 = new BlockList();
@@ -250,4 +252,11 @@ export const findPrices = async (from = PRICE_LIST): Promise<Listed[]> => {
     const [cost, out, read, write] = ['prompt', 'completion', 'input_cache_read', 'input_cache_write'].map((k) => each(m.pricing?.[k]));
     return m.id && cost !== undefined && out !== undefined ? [{ id: String(m.id), name: String(m.name ?? m.id), in: cost, out, ...(read !== undefined && { read }), ...(write !== undefined && { write }) }] : [];
   });
+};
+
+/** The versions of Supportium that are out. The question says nothing about who asks, or which version runs here. */
+export const findReleases = async (from = RELEASES) => {
+  const res = await fetch(from, { signal: AbortSignal.timeout(15_000), headers: { accept: 'application/vnd.github+json', 'user-agent': 'Supportium' } }).catch(() => { throw new Error('GitHub did not answer. Try again later.'); });
+  if (!res.ok) throw new Error(res.status === 403 || res.status === 429 ? 'GitHub gets too many questions from this server right now. Try again in an hour.' : `GitHub answered with an error (${res.status}).`);
+  return readReleases(await res.json().catch(() => null));
 };

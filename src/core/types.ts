@@ -1,6 +1,7 @@
 // Everything Supportium stores is one of these plain JSON shapes.
 
 import type { OwnKey } from './own.ts';
+import type { Release } from './update.ts';
 
 export type Id = string;
 
@@ -364,6 +365,8 @@ export interface Attached {
   secs?: number;
   /** A voice message as text. */
   words?: string;
+  /** Its checksum (SHA-256), as it is kept here. */
+  sum?: string;
 }
 export interface ChatFile extends Attached {
   conversationId: Id;
@@ -373,6 +376,8 @@ export interface ChatFile extends Attached {
   sent: boolean;
   /** Who looked: the built-in checks, or a virus scanner as well. */
   scanned: 'built-in' | 'scanner';
+  /** The checksum of the file as it came. Only when cleaning it changed it. */
+  was?: string;
   /** It is in the owner's own storage. Without this, it lies beside the database. */
   away?: boolean;
   createdAt: string;
@@ -384,7 +389,15 @@ export interface Stopped {
   why: string;
   conversationId: Id;
   by: 'visitor' | 'person';
+  /** The checksum of what came. */
+  sum?: string;
   createdAt: string;
+}
+/** A file that the owner never wants to see again, by its checksum. */
+export interface Blocked {
+  sum: string;
+  name: string;
+  at: string;
 }
 
 export interface Suggestion {
@@ -459,6 +472,10 @@ export interface Settings {
   prices?: Record<string, Price>;
   /** Where the owner is in the first steps. A Supportium from before 1.2 has none, and is not asked. */
   onboarding?: { step: number; done: boolean; hidden?: boolean };
+  /** Files that nobody can send or open here. */
+  blocked?: Blocked[];
+  /** Looking for a newer Supportium. On unless switched off. */
+  updates?: { off?: boolean; /** When it looked last. */ at?: string; found?: Release | null; /** The version that the owner does not want to hear about. */ hidden?: string; /** The version that a notice went out for. */ told?: string };
   /** The last website that opened the chat. */
   seen?: { origin: string; at: string };
 }

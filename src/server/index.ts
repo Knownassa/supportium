@@ -13,7 +13,7 @@ const dist = resolve(import.meta.dirname, '../../dist');
 const DAY = 864e5;
 
 let team!: ReturnType<typeof openTeam>;
-const workspace = openWorkspace(resolve(env.DATA_DIR || 'data'), { keys: { anthropic: env.ANTHROPIC_API_KEY, openai: env.OPENAI_API_KEY }, plans: true, team: (s) => (team = openTeam(s, (email) => (!owner().email ? 'Add your own email under Your account first, so that everyone can log in with theirs.' : email.toLowerCase() === owner().email.toLowerCase() ? 'That is your own email.' : ''))).host });
+const workspace = openWorkspace(resolve(env.DATA_DIR || 'data'), { keys: { anthropic: env.ANTHROPIC_API_KEY, openai: env.OPENAI_API_KEY }, plans: true, updates: true, team: (s) => (team = openTeam(s, (email) => (!owner().email ? 'Add your own email under Your account first, so that everyone can log in with theirs.' : email.toLowerCase() === owner().email.toLowerCase() ? 'That is your own email.' : ''))).host });
 const { store, chatgpt } = workspace;
 
 // Whoever opens a fresh install first would own it, so the first sign-in needs the code printed here.
@@ -207,6 +207,10 @@ setInterval(() => {
   void workspace.app.refresh();
 }, 6 * 3600e3).unref();
 setInterval(() => workspace.app.expire(), 10 * 60e3).unref();
+// Asks at most once a day. Nobody hears about it when GitHub cannot be reached, because nothing here depends on it.
+const lookForUpdate = () => { if (store.secret('password')) void workspace.app.update().catch(() => {}); };
+setTimeout(lookForUpdate, 20e3).unref();
+setInterval(lookForUpdate, 3600e3).unref();
 for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.on(signal, () => {
     server.close();

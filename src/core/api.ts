@@ -23,6 +23,7 @@ import { parseSkill, printSkill } from './skillfile.ts';
 import { blank, seed } from './seed.ts';
 import { newId, newToken, type Store } from './store.ts';
 import { clip } from './text.ts';
+import { ahead, newer, type Release } from './update.ts';
 import { PROBLEMS, type Article, type Attached, type Basis, type Bot, type Brand, type Bucket, type Guard, type Collection, type Connection, type Conversation, type FormField, type Group, type Help, type Mail, type Message, type ModelPick, type PageMap, type Person, type Pin, type Settings, type Skill, type Suggestion, type WalkStep } from './types.ts';
 
 export interface Host {
@@ -109,6 +110,14 @@ export interface Host {
   };
   /** Writes a voice message down. Empty when nothing is set up for it. */
   hear?(data: Uint8Array, type: string, name: string): Promise<string>;
+  /** Which version this is, and where newer ones are listed. Missing where someone else looks after the updates. */
+  update?: {
+    current: string;
+    /** It runs in Docker, so it is updated another way. */
+    docker?: boolean;
+    /** The releases on GitHub. Missing when the server may not look. */
+    releases?(): Promise<Release[]>;
+  };
   now?(): string;
   log?(message: string): void;
 }
@@ -131,7 +140,7 @@ export interface Plans {
 /** Something the owner should hear about while the dashboard is closed. */
 export interface Notice {
   text: string;
-  event: 'waiting' | 'test';
+  event: 'waiting' | 'test' | 'update';
   visitor?: string;
   link?: string;
 }
@@ -142,7 +151,7 @@ export interface FileRequest extends Pick<Request, 'method' | 'path' | 'owner' |
   name?: string;
   secs?: number;
 }
-export type FileResponse = { status: number; body: unknown } | { status: 200; type: string; name: string; data: Uint8Array };
+export type FileResponse = { status: number; body: unknown } | { status: 200; type: string; name: string; data: Uint8Array; sum?: string };
 
 export interface Request {
   method: string;
@@ -796,6 +805,35 @@ export const createApp = (host: Host) => {
     stopped: store.list('stopped').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20),
   });
 
+  /** Looks for a newer Supportium. Nothing about this one goes with the question. */
+  const update = async (asked = false) => {
+    const from = host.update;
+    if (!from?.releases) return;
+    const was = settings().updates ?? {};
+    // Once a day is enough, and an hour early does no harm.
+    if (!asked && (was.off || Date.parse(now()) - Date.parse(was.at ?? '') < 23 * 3600e3)) return;
+    const found = ahead(await from.releases(), from.current);
+    const s = settings();
+    const tell = !!found && s.updates?.told !== found.version && !asked;
+    store.put('settings', { ...s, updates: { ...s.updates, at: now(), found, ...(found && { told: found.version }) } });
+    if (tell && s.notify?.on && host.notify) await host.notify({ event: 'update', text: `${found.name} is out. You have ${from.current}.${found.safety ? ' It fixes a security problem, so please update soon.' : ''}${found.url && `\n${found.url}`}`, ...(found.url && { link: found.url }) }).catch((e) => host.log?.(`The notice did not go out: ${(e as Error).message}`));
+  };
+  const updates = async (method: string, id: string | undefined, body: Record<string, any>) => {
+    if (!host.update) throw new Refuse(404, 'Updates are looked after for you here.');
+    if (method === 'POST' && id === 'look') await update(true).catch((e) => { throw new Refuse(502, (e as Error).message); });
+    else if (method === 'POST' && id === 'hide') { const s = settings(); store.put('settings', { ...s, updates: { ...s.updates, hidden: s.updates?.found?.version } }); }
+    else if (method === 'PUT') { const s = settings(); store.put('settings', { ...s, updates: { ...s.updates, off: body.on === false } }); }
+    else throw new Refuse(405, 'Not possible.');
+    return version();
+  };
+  const version = () => {
+    if (!host.update) return null;
+    const { found, at = '', off, hidden } = settings().updates ?? {};
+    // After an update, what was found before is not news any more.
+    const next = found && newer(found.version, host.update.current) ? found : null;
+    return { current: host.update.current, docker: !!host.update.docker, can: !!host.update.releases, on: !off, at, next, hidden: !!next && hidden === next.version };
+  };
+
   const saveHelp = (body: Record<string, any>): Help => {
     const s = settings();
     const base = text(body.base, 300, 'Address');
@@ -1109,7 +1147,7 @@ export const createApp = (host: Host) => {
     return {
       settings: { ...DEFAULT_SETTINGS, company, theme, ...(brand && { brand }) },
       bots: store.list('bots').map((b) => ({ ...b, instructions: '', model: null })),
-      mainId: mainBot(store)?.id ?? '', groups: store.list('groups'), skills: [], articles: [], suggestions: [], collections: [], teams: store.list('teams').map(({ slack: _s, ...t }) => t), conversations: rows(live.sees(me)), own: [], report: null, aiToday: 0, trouble: {}, serverKeys: [], plans: false, tried: true, replies: assist.replies(), writes: writes(me), slack: false, mail: false,
+      mainId: mainBot(store)?.id ?? '', groups: store.list('groups'), skills: [], articles: [], suggestions: [], collections: [], teams: store.list('teams').map(({ slack: _s, ...t }) => t), conversations: rows(live.sees(me)), own: [], report: null, aiToday: 0, trouble: {}, serverKeys: [], plans: false, tried: true, replies: assist.replies(), writes: writes(me), slack: false, mail: false, version: null,
       me,
       // Who is who, without how they log in.
       people: [live.owner(), ...store.list('people').filter((p) => p.id !== OWNER)].map(({ email: _e, slack: _s, ...p }) => p),
@@ -1149,7 +1187,10 @@ export const createApp = (host: Host) => {
     }
     if (table === 'help' && method === 'PUT') return saveHelp(body);
     if (table === 'brand' && method === 'PUT') return saveBrand(body);
+    if (table === 'safety' && id === 'verify' && method === 'POST') return attach.verify(text(body.after, 40, 'File'));
     if (table === 'safety' && method === 'GET') return safety();
+    if (table === 'blocked' && (method === 'POST' || (method === 'DELETE' && id))) return attach.block(method, id, body);
+    if (table === 'updates') return updates(method, id, body);
     if (table === 'consents' && method === 'GET') return { consents: consent.all() };
     if (table === 'guard') return attach.guard(method, body);
     if (table === 'bucket') return attach.bucket(method, id, body);
@@ -1186,6 +1227,7 @@ export const createApp = (host: Host) => {
         replies: assist.replies(),
         writes: writes(me),
         tried: store.list('conversations').some((c) => c.own && c.messages.length),
+        version: version(),
       };
     }
     if (table === 'onboarding') {
@@ -1315,6 +1357,7 @@ export const createApp = (host: Host) => {
     if (table === 'conversations' && id) {
       const c = store.get('conversations', id);
       if (!c || !live.sees(me)(c)) throw new Refuse(404, 'That conversation is not here.');
+      if (method === 'GET' && verb === 'about') return attach.facts(c, path[3] ?? '');
       if (method === 'GET') {
         const { token: _t, ...rest } = c;
         return { ...rest, consents: consent.of(id), notes: has(settings(), 'brief') ? briefOf(store, c) : null };
@@ -1502,7 +1545,7 @@ export const createApp = (host: Host) => {
       const { file: f, data } = await attach.open(c, rest[1]);
       // A visitor sees what someone on the team has sent, not what they are still choosing.
       if (by === 'visitor' && f.by === 'person' && !f.sent) throw new Refuse(404, 'That file is not here any more.');
-      return { status: 200, type: f.type, name: f.name, data };
+      return { status: 200, type: f.type, name: f.name, data, sum: f.sum };
     } catch (e) {
       if (e instanceof Refuse) return { status: e.status, body: { error: e.message } };
       host.log?.(`${req.method} ${req.path}: ${(e as Error).stack ?? e}`);
@@ -1510,7 +1553,7 @@ export const createApp = (host: Host) => {
     }
   };
 
-  return { handle, file, settings, tidy, expire: () => live.expire(), refresh, begin, connectPlan, mail: live.mail, nameOwner: live.nameOwner, arrived: live.arrived, hear: live.hear, team: (c: Conversation) => team(store, c) };
+  return { handle, file, settings, tidy, update, expire: () => live.expire(), refresh, begin, connectPlan, mail: live.mail, nameOwner: live.nameOwner, arrived: live.arrived, hear: live.hear, team: (c: Conversation) => team(store, c) };
 };
 
 export type App = ReturnType<typeof createApp>;

@@ -7,6 +7,7 @@ services:
       SUPPORTIUM_SECRET: ${SUPPORTIUM_SECRET:-}
       TRUST_PROXY: ${TRUST_PROXY:-}
       CLAMAV: ${CLAMAV:-}
+      UPDATE_CHECK: ${UPDATE_CHECK:-}
     volumes:
       - supportium:/data
     restart: unless-stopped

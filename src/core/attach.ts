@@ -5,7 +5,8 @@ import { Refuse, text } from './check.ts';
 import { readBucket, readGuard } from './keep.ts';
 import { checkFile, cleanName, MAX_FILE, PER_CHAT, PER_MESSAGE } from './files.ts';
 import { newId } from './store.ts';
-import type { Attached, ChatFile, Conversation, FileKind, Guard, Message, Settings } from './types.ts';
+import { isSum, sumOf } from './sum.ts';
+import type { Attached, Blocked, ChatFile, Conversation, FileKind, Guard, Message, Settings } from './types.ts';
 
 const DAY = 864e5;
 
@@ -25,7 +26,7 @@ const NOT_ON: Record<FileKind, string> = {
   text: 'Files cannot be sent here.',
 };
 
-const bare = ({ conversationId: _c, by: _b, sent: _s, scanned: _w, away: _y, createdAt: _a, ...f }: ChatFile): Attached => f;
+const bare = ({ conversationId: _c, by: _b, sent: _s, scanned: _w, was: _o, away: _y, createdAt: _a, ...f }: ChatFile): Attached => f;
 
 export const createAttach = ({ host, now, settings }: { host: Host; now: () => string; settings: () => Settings }) => {
   const { store } = host;
@@ -64,9 +65,21 @@ export const createAttach = ({ host, now, settings }: { host: Host; now: () => s
   };
 
   /** Remembers what was turned away, so that the owner can see it. The file itself is not kept. */
-  const stopped = (c: Conversation, by: ChatFile['by'], name: string, why: string) => {
-    store.put('stopped', { id: newId('stp'), name: cleanName(name, /\.([a-z0-9]{1,8})$/i.exec(name)?.[1].toLowerCase() ?? '').replace(/\.$/, ''), why, conversationId: c.id, by, createdAt: now() });
+  const stopped = (c: Conversation, by: ChatFile['by'], name: string, why: string, sum = '') => {
+    store.put('stopped', { id: newId('stp'), name: cleanName(name, /\.([a-z0-9]{1,8})$/i.exec(name)?.[1].toLowerCase() ?? '').replace(/\.$/, ''), why, conversationId: c.id, by, ...(sum && { sum }), createdAt: now() });
     for (const old of store.list('stopped').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(50)) store.remove('stopped', old.id);
+  };
+
+  const blocks = () => settings().blocked ?? [];
+  const isBlocked = (f: { sum?: string; was?: string }) => blocks().some((b) => b.sum === f.sum || b.sum === f.was);
+  /** Compares a file with its checksum. One from before 1.8 gets its first checksum here. */
+  const same = async (f: ChatFile, data: Uint8Array) => {
+    const sum = await sumOf(data);
+    if (!sum || f.sum === sum) return true;
+    if (f.sum) return false;
+    const now = store.get('files', f.id);
+    if (now) store.put('files', { ...now, sum });
+    return true;
   };
 
   /** Checks a file and keeps it. Nobody can open it before this is through. */
@@ -78,8 +91,18 @@ export const createAttach = ({ host, now, settings }: { host: Host; now: () => s
     if (mine.filter((f) => !f.sent && f.by === by).length >= PER_MESSAGE * 2) throw new Refuse(429, 'Send the files you have added first.');
     // What the owner reads, where it says more than the visitor should know.
     let why = '';
+    const was = await sumOf(data);
     try {
+      if (isBlocked({ was })) {
+        why = 'You blocked this file.';
+        throw new Refuse(422, 'This file cannot be sent here.');
+      }
       const f = await checkFile(data, name);
+      const sum = await sumOf(f.data);
+      if (isBlocked({ sum })) {
+        why = 'You blocked this file.';
+        throw new Refuse(422, 'This file cannot be sent here.');
+      }
       const s = settings();
       if (!asked && !may(takes(s, scans(host, s)), f.kind)) throw new Refuse(422, NOT_ON[f.kind]);
       if (host.scanner) {
@@ -106,12 +129,13 @@ export const createAttach = ({ host, now, settings }: { host: Host; now: () => s
         ...(f.width && { width: f.width, height: f.height }),
         ...(f.kind === 'voice' && { secs: Math.min(3600, Math.max(1, Math.round(secs) || 1)) }),
         ...(words.trim() && { words: words.trim().slice(0, 4000) }),
+        ...(sum && { sum }), ...(was !== sum && { was }),
         conversationId: c.id, by, sent: false, scanned: host.scanner || (s.guard && host.guard) ? 'scanner' : 'built-in', createdAt: now(),
       };
       const away = await write(file.id, f.data);
       return bare(store.put('files', { ...file, ...(away && { away }) }));
     } catch (e) {
-      if (e instanceof Refuse && e.status === 422) stopped(c, by, name, why || e.message);
+      if (e instanceof Refuse && e.status === 422) stopped(c, by, name, why || e.message, was);
       throw e;
     }
   };
@@ -137,7 +161,52 @@ export const createAttach = ({ host, now, settings }: { host: Host; now: () => s
     const f = store.get('files', id);
     const data = f && f.conversationId === c.id ? await read(f).catch(() => { throw new Refuse(503, 'That file cannot be opened right now. Try again in a few minutes.'); }) : null;
     if (!f || !data) throw new Refuse(404, 'That file is not here any more.');
+    if (isBlocked(f)) throw new Refuse(403, 'This file is blocked, so it stays closed.');
+    if (!(await same(f, data))) {
+      host.log?.(`The file ${f.id} is not the one that was checked, so it stays closed.`);
+      throw new Refuse(409, 'This file changed after it was checked, so it stays closed.');
+    }
     return { file: f, data };
+  };
+  /** What the team can read about a file. */
+  const facts = (c: Conversation, id: string) => {
+    const f = store.get('files', id);
+    if (!f || f.conversationId !== c.id) throw new Refuse(404, 'That file is not here any more.');
+    return { sum: f.sum ?? '', was: f.was ?? '', by: f.by, scanned: f.scanned, away: !!f.away, at: f.createdAt, blocked: isBlocked(f) };
+  };
+  /** Blocks a file for good, or lets it in again. It goes by the checksum, so another name does not help. */
+  const block = (method: string, sum: string | undefined, body: Record<string, any>): Blocked[] => {
+    const f = body.file ? store.get('files', String(body.file)) : undefined;
+    // What came is what someone would send again. A cleaned copy has a checksum of its own, and both are known.
+    const which = String(sum ?? (f ? f.was ?? f.sum : body.sum) ?? '').trim().toLowerCase();
+    if (!isSum(which)) throw new Refuse(400, 'A SHA-256 checksum has 64 characters, from 0 to 9 and a to f.');
+    const rest = blocks().filter((b) => b.sum !== which);
+    if (method === 'POST' && rest.length >= 1000) throw new Refuse(400, 'A thousand blocked files is the most.');
+    const next = method === 'DELETE' ? rest : [{ sum: which, name: f?.name ?? text(body.name, 100, 'Name'), at: now() }, ...rest];
+    store.put('settings', { ...settings(), blocked: next });
+    return next;
+  };
+  /** Looks at every file again, some at a time: is each one still here, and still the one that was checked? */
+  const verify = async (after: string) => {
+    const todo = kept().sort((a, b) => a.id.localeCompare(b.id)).filter((f) => f.id > after);
+    const until = Date.now() + 10_000;
+    const bad: { name: string; conversationId: string; why: string }[] = [];
+    let last = after;
+    let done = 0;
+    let first = 0;
+    for (const f of todo) {
+      if (Date.now() > until || done >= 40) break;
+      const data = await later(read(f));
+      // Someone may have deleted the chat meanwhile.
+      if (store.get('files', f.id)?.conversationId) {
+        if (!data) bad.push({ name: f.name, conversationId: f.conversationId, why: 'It is not here any more.' });
+        else if (!(await same(f, data))) bad.push({ name: f.name, conversationId: f.conversationId, why: 'It is not the file that was checked.' });
+        else if (!f.sum) first++;
+      }
+      last = f.id;
+      done++;
+    }
+    return { done, first, bad, after: last, left: todo.length - done };
   };
   /** Someone took it off again before sending. */
   const drop = (c: Conversation, id: string, by: ChatFile['by']) => {
@@ -232,7 +301,7 @@ export const createAttach = ({ host, now, settings }: { host: Host; now: () => s
     store.put('settings', { ...settings(), bucket: next });
     return next;
   };
-  return { take, attach, shared, unshare, open, drop, gone, tidy, about, guard, bucket };
+  return { take, attach, shared, unshare, open, facts, block, verify, drop, gone, tidy, about, guard, bucket };
 };
 
 export const sizeOf = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);

@@ -12,6 +12,7 @@ import { ModelsPart } from './models.tsx';
 import { RepliesPart } from './replies.tsx';
 import { SafetyPart } from './safety.tsx';
 import { AsksPart, SlackPart, TeamPart, TeamsPart } from './team.tsx';
+import { freshOne, UpdatesPart } from './updates.tsx';
 
 interface Part { id: string; icon: string; name: string; now: string; on?: boolean; body: ReactNode }
 
@@ -20,8 +21,8 @@ export const Setup = () => {
   // Who you are has a page of its own since 1.7.
   useEffect(() => { if (id === 'you' || id === 'look') go('me'); }, [id, go]);
   // Models, mail, Slack and the help center save themselves. Changing one must not throw away what is half written here.
-  const { models: _, mail: _m, help: _h, slack: _s, seen: _n, brand: _b, hears: _r, guard: _g, bucket: _k, ...saved } = state.settings;
-  const { draft: d, set, setDraft, changed } = useDraft<Omit<Settings, 'models' | 'mail' | 'help' | 'slack' | 'seen' | 'brand' | 'hears' | 'guard' | 'bucket'>>(saved, JSON.stringify(saved));
+  const { models: _, mail: _m, help: _h, slack: _s, seen: _n, brand: _b, hears: _r, guard: _g, bucket: _k, blocked: _x, updates: _u, ...saved } = state.settings;
+  const { draft: d, set, setDraft, changed } = useDraft<Omit<Settings, 'models' | 'mail' | 'help' | 'slack' | 'seen' | 'brand' | 'hears' | 'guard' | 'bucket' | 'blocked' | 'updates'>>(saved, JSON.stringify(saved));
   const [notifyAddress, setAddress] = useState('');
   const [busy, setBusy] = useState('');
   const demo = !base;
@@ -70,6 +71,7 @@ export const Setup = () => {
         <h2>Old chats</h2>
         <Choice label="Delete a chat" hint="Counted from its last message. A visitor who is waiting is never deleted, and your articles stay." value={String(d.keepDays ?? 0)} set={(v) => set('keepDays')(Number(v))} options={[['0', 'Never'], ['30', 'After 30 days'], ['90', 'After 90 days'], ['365', 'After a year']]} />
       </section> },
+      ...(state.version ? [{ id: 'updates', icon: 'get', name: 'Updates', now: state.version.next ? `${state.version.next.version} is out` : `You have ${state.version.current}`, on: !!freshOne(state), body: <UpdatesPart /> }] : []),
       { id: 'account', icon: 'spark', name: account ? 'Your workspace' : 'First steps', now: account ? 'Workspaces and first steps' : 'Go through them again', body: <>
         {account}
         <section className="form"><h2>First steps</h2><p className="hint">Go through the setup again whenever you like. Nothing is lost.</p>
