@@ -1,6 +1,6 @@
 # What changed
 
-## 1.8.2, not released yet
+## 1.8.2, 26 December 2026
 
 ### The cursor stays away from delete and cancel
 
