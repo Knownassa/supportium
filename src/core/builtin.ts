@@ -25,11 +25,13 @@ const fit = (skill: Skill, question: string) => {
   return covered(question, about) * 0.7 + covered(skill.name, question) * 0.3;
 };
 
-const onPage = (items: PageItem[], question: string) => {
+/** `ours` are the names of the bot and of the site. Naming them in a question is not asking for a button. */
+const onPage = (items: PageItem[], question: string, ours: string[]) => {
   const asked = new Set(words(question));
+  const names = new Set(ours.map((n) => words(n).join(' ')));
   return items
     .map((item) => ({ item, label: words(item.label) }))
-    .filter(({ label }) => label.length > 0 && label.length <= 6 && label.every((w) => asked.has(w)))
+    .filter(({ label }) => label.length > 0 && label.length <= 6 && label.every((w) => asked.has(w)) && !names.has(label.join(' ')))
     .sort((a, b) => b.label.length - a.label.length)[0]?.item;
 };
 
@@ -145,8 +147,9 @@ export const runBuiltin = (input: TurnInput): Outcome => {
   }
 
   const answer = known(articles, question);
+  const ours = [bot.name, page?.title ?? '', (page?.title ?? '').split(/\s+[|–—·-]\s+/).at(-1)!];
   // Something on this page that they ask about, and that no cursor should point at.
-  const held = bot.guide && page ? onPage(page.items.filter((i) => i.careful), question) : undefined;
+  const held = bot.guide && page ? onPage(page.items.filter((i) => i.careful), question, ours) : undefined;
   if (held) out.offer = { why: 'careful', thing: held.label };
   if (skill) {
     const { steps, stop } = upTo(skill.walkthrough, page);
@@ -162,7 +165,7 @@ export const runBuiltin = (input: TurnInput): Outcome => {
     return { ...out, basis: 'skill', text: out.guide ? say.follow : out.formSkillId ? say.form : skill.steps };
   if (out.offer?.thing) return { ...out, basis: 'page', text: say.careful(out.offer.thing) };
 
-  const item = bot.guide && page ? onPage(page.items, question) : undefined;
+  const item = bot.guide && page ? onPage(page.items, question, ours) : undefined;
   if (item && page) {
     const where = page.headings[0] || page.title;
     return {

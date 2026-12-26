@@ -110,6 +110,14 @@ test('Done under the word after a guide counts for the answer that solved it', a
   assert.equal(store.list('suggestions')[0].confirmed, 1);
 });
 
+test('without a model: the name of the bot or the site in a question is no button to point at', async () => {
+  const { app } = setup();
+  const b = (await app.handle({ method: 'POST', path: '/api/chat', body: { door: 'main', page: '/' }, owner: false })).body as any;
+  const page = { title: 'Orders | Moon Lamp', path: '/', headings: [], items: [{ ref: 'e1', role: 'link', label: 'Supportium' }, { ref: 'e2', role: 'link', label: 'Moon Lamp' }] };
+  const r = await app.handle({ method: 'POST', path: `/api/chat/${b.conversation.id}/message`, body: { text: 'Would Supportium or Moon Lamp suit my grandmother?', page }, owner: false, token: b.token });
+  assert.equal((r.body as any).messages.at(-1).guide, undefined);
+});
+
 test('solved from the page: the owner gets a draft, and approving it teaches the bot', async () => {
   const { visit, owner, store, app } = setup();
   const door = async () => (await app.handle({ method: 'GET', path: '/api/door/main', owner: false })).body as any;
