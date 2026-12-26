@@ -6,6 +6,7 @@ import { behind, hasSkill, MAIN, mainBot, team } from './crew.ts';
 import { addReply, addToChat, addTokens, analyse, keepCount, priceFor, type Call as Counted, type Listed } from './analytics.ts';
 import { createAttach, gist, inWords, saidIn, scans, takes } from './attach.ts';
 import { brandOf, chatColor } from './brand.ts';
+import { risky } from './careful.ts';
 import { createConsent } from './consent.ts';
 import { called, createAssist } from './assist.ts';
 import { briefOf } from './brief.ts';
@@ -222,6 +223,7 @@ const cleanPage = (v: unknown, yes = false): PageMap | null => {
         ...(PROBLEMS.includes(i.problem) && { problem: i.problem }),
         ...(i.says && { says: short(i.says, 240) }),
         ...(i.menu === true && { menu: true }),
+        ...((i.careful === true || risky(String(i.label ?? ''))) && { careful: true }),
         ...(/^[a-z ]{1,20}$/.test(i.at) && { at: i.at }),
       };
     }).filter((i) => i.ref && i.label),
@@ -354,14 +356,15 @@ export const createApp = (host: Host) => {
       ...(plan && { plan }),
       ...(sources.length && { sources }),
       ...(o.guide && { guide: { ...o.guide, state: 'offered' as const } }),
+      ...(o.offer && { offer: o.offer }),
       ...(o.idea && { idea: o.idea }),
       ...(o.look && { look: { state: 'asking' as const, by: 'bot' as const } }),
       ...(form && { form: { skillId: form.id, name: form.name, fields: form.form, sent: false } }),
       ...(confirm && { confirm: { skillId: confirm.id, name: confirm.name, input: o.confirm!.input, state: 'asking' as const } }),
     });
-    if (needsLearning(o.basis) && o.draft && (o.draft.question || asked) && !c.own) {
+    if ((needsLearning(o.basis) || o.offer?.why === 'unsure') && o.draft && (o.draft.question || asked) && !c.own) {
       const s = learn(store, now(), {
-        kind: o.basis === 'none' ? 'gap' : 'answer',
+        kind: o.basis === 'none' || !o.draft.body ? 'gap' : 'answer',
         ...o.draft,
         question: o.draft.question || asked,
         basis: o.basis,
@@ -514,12 +517,13 @@ export const createApp = (host: Host) => {
       for (const f of files) if (f.kind === 'picture' && f.name === 'screenshot.jpg') consent.write(c, { what: 'screenshot', answer: 'yes', by: '', fileId: f.id });
       const said = saidIn(m);
       if (page?.path) c.page = page.path;
+      live.stir(c, [words, inWords(files)].filter(Boolean).join('\n'));
       const again = live.reopen(c);
       if (c.status === 'solved') c.status = 'bot';
       save(c);
       if (!again) live.tell(c, [words, inWords(files)].filter(Boolean).join('\n'));
       // While a person is in charge the bot stays quiet.
-      if (c.status === 'person') return;
+      if (c.status === 'person' || live.hushed(c)) return;
       const began = c.messages.length;
       const done = await turn(before, said, page, pin, files, wrote);
       finish(c, began, (fresh) => settle(fresh, done, said));
@@ -541,9 +545,10 @@ export const createApp = (host: Host) => {
       if (said.file) say(c, { from: 'visitor', text: '', files: [said.file], shared: true });
       else say(c, { from: 'note', text: said.yes ? speak(c).shared : speak(c).noShare });
       if (page?.path) c.page = page.path;
+      if (said.yes) live.stir(c, '');
       save(c);
       live.tell(c, said.yes ? 'I shared a picture of my screen. Open the chat to see it.' : 'I do not want to share my screen.');
-      if (c.status === 'person' || said.to.look!.by === 'person') return;
+      if (c.status === 'person' || live.hushed(c) || said.to.look!.by === 'person') return;
       const asked = before.messages.findLast((m) => m.from === 'visitor' && m.text)?.text ?? '';
       const began = c.messages.length;
       const words = !said.yes ? 'did not want to share their screen. Help them without it, and do not ask again.' : page?.picture ? 'agreed to share a picture of their screen. Call look_at_page to see it, then answer what they asked.' : 'agreed to share their screen, but their browser could not draw it. Help them without it.';
@@ -620,6 +625,7 @@ export const createApp = (host: Host) => {
       // The form says who they are, so there is nothing more to ask.
       const { name: about, fields } = m.form;
       const by = (is: (f: FormField) => boolean) => String(values[fields.find(is)?.name ?? ''] ?? '').trim().slice(0, 200);
+      live.stir(c, about);
       const was = c.status;
       live.waits(c, { about, email: by((f) => f.type === 'email'), name: by((f) => /\bname\b|নাম/i.test(f.label)).slice(0, 60) });
       say(c, { from: 'note', text: speak(c).ticketMade(c.ticket!.number) });
@@ -970,6 +976,8 @@ export const createApp = (host: Host) => {
     const last = c.messages.findLast((m) => m.from !== 'note' && gist(m) && !m.ticket);
     // Someone who waits is listed by what they need, until they write more.
     const words = (c.status === 'waiting' && last?.from !== 'visitor' && c.ticket?.about) || (last && gist(last));
+    const { woke, why } = c.snooze ?? {};
+    const back = woke && why !== 'person' && (c.status === 'waiting' || c.status === 'person') && !c.messages.some((m) => m.from === 'person' && m.at >= woke) ? why! : '';
     return {
       id: c.id,
       visitor: c.visitor,
@@ -986,7 +994,10 @@ export const createApp = (host: Host) => {
       teamId: live.teamOf(c)?.id ?? '',
       until: live.until(c),
       expired: !!c.expired,
-      calls: called(c),
+      // Whoever put a ticket aside is asked to look when its day has come.
+      calls: [...new Set([...called(c), ...(back === 'time' ? [c.snooze!.by] : [])])],
+      snoozed: live.asleep(c) ? c.snooze!.until : '',
+      back,
     };
   };
   const rows = (sees: (c: Conversation) => boolean = () => true) =>
@@ -1414,7 +1425,16 @@ export const createApp = (host: Host) => {
       } else if (verb === 'unnote') {
         assist.unnote(c, me, body.id);
         save(c);
-      } else if (verb === 'solve') live.solve(c);
+      } else if (verb === 'snooze') {
+        // The time is checked first, so that a note is not left behind by a snooze that failed.
+        live.snooze(c, me, body.until);
+        if (text(body.text, 4000, 'Your note')) {
+          const jot = assist.note(c, me, body, [live.owner(), ...store.list('people').filter((p) => p.id !== OWNER)]);
+          save(c);
+          live.noted(c, me, jot);
+        }
+      } else if (verb === 'wake') live.wake(c);
+      else if (verb === 'solve') live.solve(c);
       else if (verb === 'bot') live.back(c);
       else if (verb === 'team') live.move(c, text(body.teamId, 40, 'Team', true));
       else throw new Refuse(404, 'Nothing here.');
@@ -1514,7 +1534,7 @@ export const createApp = (host: Host) => {
     const days = settings().keepDays;
     if (!days) return 0;
     const old = new Date(Date.parse(now()) - days * 864e5).toISOString();
-    const gone = store.list('conversations').filter((c) => c.updatedAt < old && c.status !== 'waiting' && !busy.has(c.id));
+    const gone = store.list('conversations').filter((c) => c.updatedAt < old && c.status !== 'waiting' && !live.asleep(c) && !busy.has(c.id));
     for (const c of gone) {
       keepCount(store, c);
       attach.gone(c.id);

@@ -3,6 +3,7 @@
 // things on the page. It never makes anything up, because it cannot write.
 
 import type { Outcome, TurnInput } from './agent.ts';
+import { upTo } from './careful.ts';
 import { botSkills, mainBot, team } from './crew.ts';
 import { lines } from './lines.ts';
 import { wish } from './maker.ts';
@@ -39,6 +40,8 @@ const parts = (question: string) =>
     .map((p) => p.trim())
     .filter((p) => words(p).length > 0);
 
+/** An article that has most of the words of a question, but not nearly all of them, may be about something else. */
+const CERTAIN = 0.75;
 const known = (articles: Article[], question: string) => {
   const top = search(articles, question, 1)[0];
   return top && top.match >= 0.55 ? top : undefined;
@@ -54,9 +57,10 @@ const at = (item: PageItem, say: string): WalkStep => ({ target: `${item.ref}|${
 
 /** A tour of the page as it is now: the website's own comments first, then its menu. */
 const tourOf = (page: PageMap, articles: Article[], opens: (label: string) => string) => {
-  const told = page.items.filter((i) => i.says);
-  const menu = page.items.filter((i) => i.menu && !i.says);
-  const rest = page.items.filter((i) => i.role === 'button' && !i.menu && !i.says);
+  const free = page.items.filter((i) => !i.careful);
+  const told = free.filter((i) => i.says);
+  const menu = free.filter((i) => i.menu && !i.says);
+  const rest = free.filter((i) => i.role === 'button' && !i.menu && !i.says);
   const stops = told.length > 1 ? told : [...told, ...menu.slice(0, 4), ...rest.slice(0, 2)];
   return stops.slice(0, 6).map((i) => at(i, i.says || about(articles, i.label) || opens(i.label)));
 };
@@ -108,6 +112,7 @@ export const runBuiltin = (input: TurnInput): Outcome => {
         basis: 'knowledge',
         text: found.map((f) => `**${f.p!.article.title}**\n${f.p!.text}`).join('\n\n'),
         sourceIds: found.map((f) => f.p!.article.id),
+        ...(found.some((f) => f.p!.match < CERTAIN) ? { offer: { why: 'unsure' } } : {}),
         notes: [...helpers].map((b) => say.consulted(bot!.name, b.name)),
       };
     }
@@ -128,7 +133,7 @@ export const runBuiltin = (input: TurnInput): Outcome => {
   // Supportium's own skills step in where the owner wrote none for this.
   if (!skill && page && bot.guide && !pin) {
     if (FORM.test(text) && has(settings, 'form') && page.items.some((i) => i.problem || i.role === 'field' || i.role === 'menu')) {
-      const open = page.items.filter((i) => i.problem).slice(0, 6);
+      const open = page.items.filter((i) => i.problem && !i.careful).slice(0, 6);
       if (open.length) return { ...out, basis: 'skill', text: say.fix(open.length), guide: { goal: say.fixGoal, steps: open.map((i) => at(i, say.problem[i.problem!])), start: true } };
       // Only when the question is plainly about the form: "I can't find where to save" is not.
       if (/\bform\b|submit|missing|ফর্ম|সাবমিট|বাকি/i.test(text)) return { ...out, basis: 'skill', text: say.fine };
@@ -140,13 +145,22 @@ export const runBuiltin = (input: TurnInput): Outcome => {
   }
 
   const answer = known(articles, question);
+  // Something on this page that they ask about, and that no cursor should point at.
+  const held = bot.guide && page ? onPage(page.items.filter((i) => i.careful), question) : undefined;
+  if (held) out.offer = { why: 'careful', thing: held.label };
   if (skill) {
-    if (skill.walkthrough.length && bot.guide) out.guide = { goal: skill.name, steps: skill.walkthrough, start: !answer, skillId: skill.id };
+    const { steps, stop } = upTo(skill.walkthrough, page);
+    if (steps.length && bot.guide) out.guide = { goal: skill.name, steps, start: !answer, skillId: skill.id };
+    if (stop && bot.guide) out.offer = { why: 'careful', thing: stop };
     if (skill.form.length) out.formSkillId = skill.id;
   }
-  if (answer) return { ...out, basis: 'knowledge', text: answer.text, sourceIds: [answer.article.id] };
+  if (answer) {
+    const close = answer.match < CERTAIN && !skill;
+    return { ...out, basis: 'knowledge', text: close ? `${say.close}\n\n${answer.text}` : answer.text, sourceIds: [answer.article.id], ...(close ? { offer: out.offer ?? { why: 'unsure' }, draft: { question, title: question, body: '' } } : {}) };
+  }
   if (skill && (out.guide || out.formSkillId || skill.steps))
     return { ...out, basis: 'skill', text: out.guide ? say.follow : out.formSkillId ? say.form : skill.steps };
+  if (out.offer?.thing) return { ...out, basis: 'page', text: say.careful(out.offer.thing) };
 
   const item = bot.guide && page ? onPage(page.items, question) : undefined;
   if (item && page) {

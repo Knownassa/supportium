@@ -1,5 +1,25 @@
 # What changed
 
+## 1.8.2, not released yet
+
+### The cursor stays away from delete and cancel
+
+- **It never points at something that deletes or cancels.** The bot says in words what the button does, and a button to reach a person stands under the answer. This holds with and without an AI model, on tours, and in walkthroughs you wrote or recorded: those stop before that press, and the skill's page tells you where
+- The chat checks once more in the visitor's own browser, so a button that changes its name while the cursor stands at it counts too
+- It knows the words in English and Bangla, and the usual ones in Spanish, Portuguese, French, Italian, German, Dutch, Turkish, Indonesian, Hindi, Russian, Arabic, Chinese, Japanese and Korean. For a button with other words, add `data-supportium-careful`
+
+### It says when it is not certain
+
+- A bot that only has something close says that it is not certain, and offers a person under its answer. On a guess, its cursor stays where it is
+- An answer that names an article which does not exist is treated as not certain
+- You get a suggestion for what was missing, also when an article came close
+
+### Snooze a ticket
+
+- **Snooze** puts a ticket aside until a time you pick, with a note for your team if you like
+- When the visitor writes before that, it comes back at once for the whole team, with your notes, so a colleague can go on while you are away. No bot steps in between
+- On its day it comes back to you. A snoozed ticket does not expire, and the visitor is not told
+
 ## 1.8.1, 25 December 2026
 
 ### Done, with a little party

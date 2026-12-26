@@ -242,6 +242,9 @@ export interface Ticket {
   at: string;
 }
 
+/** Why a person is offered under an answer: the bot is not certain of it, or the next press deletes or cancels something. */
+export interface Offer { why: 'unsure' | 'careful'; /** What the cursor stays away from. */ thing?: string }
+
 export interface Message {
   id: Id;
   from: 'visitor' | 'bot' | 'person' | 'note';
@@ -261,6 +264,8 @@ export interface Message {
   guide?: GuideCard;
   form?: { skillId: Id; name: string; fields: FormField[]; sent: boolean };
   confirm?: { skillId: Id; name: string; input: Record<string, string>; state: 'asking' | 'yes' | 'no' };
+  /** The bot answered, and offers a person as well. */
+  offer?: Offer;
   /** Written by an AI model, so it counts toward the daily limit. */
   ai?: boolean;
   /** Written on the owner's own subscription, which has its own limits. */
@@ -315,6 +320,16 @@ export interface Saved {
   updatedAt: string;
 }
 
+export interface Snooze {
+  until: string;
+  /** Who put it aside. */
+  by: Id;
+  at: string;
+  /** When it came back. Until then it is out of everyone's way. */
+  woke?: string;
+  why?: 'reply' | 'time' | 'person';
+}
+
 export interface Conversation {
   id: Id;
   /** What the visitor opened: main, or a bot or group that an older script names. */
@@ -334,6 +349,8 @@ export interface Conversation {
   ticket?: Ticket;
   /** When its ticket ran out without a message. It opens again when the visitor writes. */
   expired?: string;
+  /** Put aside until a day. It comes back by itself, or as soon as the visitor writes. */
+  snooze?: Snooze;
   /** Who is, or was last, in charge of this chat. */
   personId?: Id;
   /** The team whose ticket this is. */
@@ -611,6 +628,8 @@ export interface PageItem {
   says?: string;
   /** Part of the site's menu. */
   menu?: boolean;
+  /** A press deletes or cancels something, so no cursor points at it. */
+  careful?: boolean;
   /** Where it stands on the screen, such as "top right". */
   at?: string;
 }

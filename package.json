@@ -1,6 +1,6 @@
 {
   "name": "supportium",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "Open source support bots that answer from your knowledge base, show visitors around your site with a second cursor, and tell you what to write down next.",
   "license": "Apache-2.0",
   "homepage": "https://supportium.itsthesa.com",
@@ -23,7 +23,7 @@
     "build:site": "node --disable-warning=ExperimentalWarning scripts/build-site.ts",
     "start": "node --disable-warning=ExperimentalWarning src/server/index.ts",
     "reset-password": "node --disable-warning=ExperimentalWarning src/server/reset.ts",
-    "test": "node --disable-warning=ExperimentalWarning --test tests/core.test.ts tests/crew.test.ts tests/own.test.ts tests/models.test.ts tests/people.test.ts tests/reach.test.ts tests/analytics.test.ts tests/files.test.ts tests/keep.test.ts tests/assist.test.ts tests/consent.test.ts tests/update.test.ts tests/stream.test.ts tests/paper.test.ts tests/hours.test.ts tests/server.test.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/core.test.ts tests/crew.test.ts tests/own.test.ts tests/models.test.ts tests/people.test.ts tests/reach.test.ts tests/analytics.test.ts tests/files.test.ts tests/keep.test.ts tests/assist.test.ts tests/consent.test.ts tests/careful.test.ts tests/update.test.ts tests/stream.test.ts tests/paper.test.ts tests/hours.test.ts tests/server.test.ts",
     "test:page": "npm run build:site && node --disable-warning=ExperimentalWarning --test tests/page.test.ts",
     "typecheck": "tsc --noEmit"
   },

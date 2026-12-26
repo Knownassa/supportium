@@ -263,6 +263,10 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     }, (i) => {
       // The owner hears about a stop that is not on the page. The visitor's chat stays as it is.
       if (saved) void transport.post(`/api/chat/${saved.id}/lost`, { messageId: m.id, index: i, page: location.pathname }, saved.token).catch(() => {});
+    }, () => {
+      guide.stop(false, true);
+      show(true);
+      void call('person', {});
     });
     show(false);
   };
@@ -695,6 +699,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   /** Questions that were answered by the yes from before. */
   const answered = new Set<string>();
 
+  const done = (m: VisitorMessage, main: boolean) => h('button', { class: `chip${main ? ' main' : ''} did`, type: 'button', onclick: (e: Event) => { party(e.currentTarget as HTMLElement); void call('helped', { messageId: m.id, helped: true }, true); } }, svg(ICONS.check), w.solved);
   const extras = (m: VisitorMessage, last: boolean) => {
     const out: Node[] = [];
     if (m.sources?.length)
@@ -707,10 +712,12 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     if (!last || sending) return out;
     const asking = (m.form && !m.form.sent) || m.ticket === 'asking' || m.confirm?.state === 'asking' || m.look?.state === 'asking';
     const talking = talk?.status === 'bot' || talk?.status === 'solved';
-    if ((m.unsure && !m.ticket) || m.helped === false) {
+    if (((m.unsure || m.offer) && !m.ticket && m.helped !== true) || m.helped === false) {
+      if (talking && m.offer && m.helped === undefined) out.push(h('p', { class: 'offer' }, m.offer.thing ? w.keepsOff(m.offer.thing) : w.mayBeWrong));
       if (talking) out.push(h('button', { class: 'chip main', type: 'button', onclick: () => void call('person', {}) }, w.person));
+      if (talking && m.offer && m.helped === undefined && !asking) out.push(done(m, false));
     } else if (m.helped === undefined && !asking && talking && talk!.messages.some((x) => x.from === 'visitor')) {
-      out.push(h('button', { class: `chip${m.guide?.state === 'offered' ? '' : ' main'} did`, type: 'button', onclick: (e: Event) => { party(e.currentTarget as HTMLElement); void call('helped', { messageId: m.id, helped: true }, true); } }, svg(ICONS.check), w.solved));
+      out.push(done(m, m.guide?.state !== 'offered'));
       out.push(h('button', { class: 'chip', type: 'button', onclick: () => void call('helped', { messageId: m.id, helped: false }, true) }, w.stuck));
     }
     return out;

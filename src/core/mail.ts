@@ -139,6 +139,18 @@ export const createMail = ({ host, settings, now, owner }: Tools) => {
         }));
   };
 
+  /** A ticket that was snoozed is back. */
+  const awake = (c: Conversation, people: Person[], why: string, quote: string[]) => {
+    const m = on();
+    if (!m?.tickets) return;
+    for (const p of people)
+      if (p.email && !p.invited)
+        void quietly(letter(p.email, `Ticket #${c.ticket!.number} from ${c.visitor} is back`, {
+          title: `Ticket #${c.ticket!.number} is back`, words: [why, ...(c.jots?.length ? ['Your team’s notes are in the chat.'] : [])], quote,
+          ...(m.link && { button: { label: 'Open the chat', href: `${m.link}#inbox/${c.id}` } }), company: company(),
+        }));
+  };
+
   /** Someone is named in a note. */
   const named = (c: Conversation, by: Person, note: string, people: Person[]) => {
     const m = on();
@@ -192,5 +204,5 @@ export const createMail = ({ host, settings, now, owner }: Tools) => {
     store.put('conversations', { ...fresh, messages: fresh.messages.map((x) => (ids.has(x.id) ? { ...x, mailed: true } : x)) });
   };
 
-  return { on, manage, invite, reset, ticket, named, seen, replied };
+  return { on, manage, invite, reset, ticket, awake, named, seen, replied };
 };

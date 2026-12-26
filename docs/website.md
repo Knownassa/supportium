@@ -28,6 +28,16 @@ To keep a part of the page out of it, mark that part:
 <section data-supportium-private>...</section>
 ```
 
+## What the cursor never points at
+
+A press on a delete or cancel button cannot always be taken back, and someone who trusts the cursor may press before they read. So the cursor never points at something that deletes or cancels. The bot says in words what it does, and offers a person. A walkthrough of yours stops before such a press too.
+
+It goes by the words on the button, in English, Bangla and the usual words of fourteen more languages. Mark anything else that should be left alone, such as a button that sends money:
+
+```html
+<button data-supportium-careful>Pay everyone now</button>
+```
+
 To turn the guide off, open the bot and switch off **Show visitors around**.
 
 ## The border while a bot guides

@@ -20,6 +20,10 @@ export interface Row {
   until: string;
   /** The ticket ran out without a message. */
   expired: boolean;
+  /** Put aside until then. Empty when it is not. */
+  snoozed: string;
+  /** It was snoozed and came back, and nobody has answered since: the visitor wrote, or its day came. */
+  back: '' | 'reply' | 'time' | 'person';
   /** People who were named in a note and have not looked after it yet. */
   calls: string[];
 }
@@ -106,6 +110,15 @@ export const useDesk = () => useContext(DeskContext);
 export const mainOf = (s: State) => s.bots.find((b) => b.id === s.mainId) ?? s.bots[0];
 /** Groups from before 1.6 that a script may still open. The ones the main bot leads are the whole team now. */
 export const oldGroups = (s: State) => s.groups.filter((g) => g.leadId !== s.mainId);
+/** Waits for a person now. A snoozed ticket does not. */
+export const waits = (c: Row) => c.status === 'waiting' && !c.snoozed;
+/** A moment, such as Friday at 9:00. */
+export const moment = (iso: string) => {
+  const d = new Date(iso);
+  const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+  const day = days === 0 ? 'today' : days === 1 ? 'tomorrow' : d.toLocaleDateString('en', days > 1 && days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' });
+  return `${day} at ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+};
 /** How long until then, such as 3 days. */
 export const left = (iso: string) => {
   const h = Math.max(0, Date.parse(iso) - Date.now()) / 3600e3;

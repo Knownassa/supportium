@@ -12,6 +12,15 @@ The ticket gets a number, and you find it under **Visitors** in the dashboard. P
 - **Mark as solved** closes the ticket, and turns your reply into a draft for the knowledge base
 - When the same visitor asks for a person again, they keep their ticket and its number
 
+### Snooze a ticket
+
+You wait for someone else, such as your supplier? Press the clock in the ticket, or type `/snooze`, and pick when it should come back. You can leave a note for your team on the way.
+
+- A snoozed ticket is out of the way, under **Snoozed** in the list of tickets. It does not expire, and the visitor is not told
+- When the visitor writes, it comes back at once and waits for the whole team, with all its notes. A colleague can go on where you stopped, and the bot stays quiet
+- When its time has come, it is back with you and says **Needs you**. With Slack or your mail service connected, you hear of it there too
+- Your own reply does not end the snooze. **Bring it back now** does, and so does a colleague who joins
+
 ### When a ticket expires
 
 In **Settings**, **Tickets and notices**, choose after how many days without a message a ticket closes: 1, 3, 7, 14 or 30, or never. A new Supportium starts with 7. An older one keeps tickets open until you choose.

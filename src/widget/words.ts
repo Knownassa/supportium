@@ -30,6 +30,7 @@ const en = {
   lookTitle: 'A picture of this page', lookNote: 'This is all that is shared, and only when you press Share. What you typed on the page is left out. The team keeps it with this chat.', lookShare: 'Share', lookFresh: 'Take it again',
   lookAlways: 'Share the next ones in this chat without asking', lookStop: 'Ask me each time', lookNone: 'Your browser cannot draw this page. You can still say yes, and describe what you see.', trayNote: 'Goes out only when you press Send. The team keeps it with this chat.',
   guiding: (n: string) => `${n} is guiding`, askAbout: 'People often ask', site: 'Supportium, opens in a new tab',
+  careful: (t: string) => `“${t}” deletes or cancels something, so I stop here. A person can do it with you.`, keepsOff: (t: string) => `I keep my cursor away from “${t}”. A person can do it with you.`, mayBeWrong: 'This may not be right. A person can check it.',
 };
 const bn: typeof en = {
   open: 'সাপোর্ট চ্যাট খুলুন', close: 'বন্ধ করুন', fresh: 'নতুন চ্যাট শুরু করুন', type: 'আপনার প্রশ্ন লিখুন', send: 'পাঠান',
@@ -53,6 +54,7 @@ const bn: typeof en = {
   lookTitle: 'এই পেজের একটা ছবি', lookNote: 'শুধু এটুকুই শেয়ার হবে, তাও আপনি “শেয়ার করুন” চাপলে। পেজে আপনি যা লিখেছেন, তা ছবিতে নেই। আমাদের দল ছবিটা এই চ্যাটের সাথে রাখবে।', lookShare: 'শেয়ার করুন', lookFresh: 'আবার ছবি নিন',
   lookAlways: 'এই চ্যাটে পরের ছবিগুলো না জিজ্ঞেস করেই শেয়ার করুন', lookStop: 'প্রতিবার জিজ্ঞেস করুন', lookNone: 'আপনার ব্রাউজার এই পেজের ছবি আঁকতে পারছে না। তবুও হ্যাঁ বলে কী দেখছেন লিখতে পারেন।', trayNote: 'আপনি “পাঠান” চাপলে তবেই যাবে। আমাদের দল এটা এই চ্যাটের সাথে রাখবে।',
   guiding: (n) => `${n} পথ দেখাচ্ছে`, askAbout: 'সবাই যা জানতে চান', site: 'Supportium, নতুন ট্যাবে খুলবে',
+  careful: (t) => `“${t}” চাপলে কিছু মুছে যায় বা বাতিল হয়, তাই আমি এখানেই থামছি। একজন মানুষ আপনার সাথে এটা করতে পারেন।`, keepsOff: (t) => `আমার কার্সর “${t}” থেকে দূরে থাকে। একজন মানুষ আপনার সাথে এটা করতে পারেন।`, mayBeWrong: 'এটা ঠিক না-ও হতে পারে। একজন মানুষ দেখে দিতে পারেন।',
 };
 export const speak = () => (document.documentElement.lang.startsWith('bn') ? bn : en);
 export type Words = typeof en;

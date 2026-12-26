@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { fillIn, type Found, type Way } from '../core/assist.ts';
 import { clip } from '../core/text.ts';
 import type { Conversation, Saved } from '../core/types.ts';
-import { count, useDesk, type State } from './client.ts';
+import { count, useDesk, waits, type State } from './client.ts';
 import { sift, type Item, type Panel, type Writing } from './palette.tsx';
 import { Avatar, Face, Icon } from './ui.tsx';
 
@@ -67,7 +67,7 @@ export const useChatTools = (c: (Conversation & { notes: unknown }) | null) => {
 /** The owner's own chat with the main bot: places to go, and things to begin. */
 export const useOwnTools = (door: string, mode: (m: 'ask' | 'teach' | 'make') => void, more: { make?: boolean; clear?: () => void; tryIt: () => void }) => {
   const { state: s, go } = useDesk();
-  const waiting = s.conversations.filter((c) => c.status === 'waiting');
+  const waiting = s.conversations.filter(waits);
   const to = (key: string, icon: string, name: string, about: string, run: () => void, find = ''): Item => ({ key, icon, name, about, run, find });
   const commands: Item[] = [
     ...(waiting.length ? [to('waiting', 'ticket', 'Answer the next visitor', `${count(waiting.length, 'person', 'people')} waiting`, () => go('inbox', waiting.at(-1)!.id), 'ticket inbox chat reply')] : []),

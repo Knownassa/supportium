@@ -28,7 +28,7 @@ before(async () => {
     heard.push({ path: req.url!, auth: String(req.headers.authorization ?? req.headers['x-api-key'] ?? ''), body });
     const first = !JSON.stringify(body.messages ?? []).includes('tool_result') && !(body.messages ?? []).some((m: any) => m.role === 'tool');
     const name = first ? 'search_knowledge' : 'answer';
-    const input = first ? { query: 'paper' } : { text: 'Matte hides fingerprints.', based_on: 'knowledge', article_ids: ['art_paper'] };
+    const input = first ? { query: 'paper' } : { text: 'Matte hides fingerprints.', based_on: 'knowledge', article_ids: ['art_paper'], sure: true };
     res.setHeader('content-type', 'application/json');
     if (req.url!.includes('/v1/messages'))
       return res.end(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'x', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'tool_use', id: `t${heard.length}`, name, input }] }));

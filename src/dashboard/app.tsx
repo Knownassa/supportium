@@ -1,5 +1,5 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DeskContext, ago, broken, count, left, mainOf, oldGroups, type Call, type Desk, type Look, type PageName, type Row, type State } from './client.ts';
+import { DeskContext, ago, broken, count, left, mainOf, moment, oldGroups, waits, type Call, type Desk, type Look, type PageName, type Row, type State } from './client.ts';
 import type { Bot } from '../core/types.ts';
 import { Switcher, type Place } from './switcher.tsx';
 import { Avatar, Button, Empty, Face, Faces, Icon, useGlide } from './ui.tsx';
@@ -186,7 +186,7 @@ const Roster = ({ state: s, go, page, id }: { state: State; go: Desk['go']; page
   useEffect(() => { if (page === 'inbox') setTab((t) => (t === 'team' ? 'visitors' : t)); else if (page === 'bots' || page === 'home') setTab('team'); }, [page]);
   const bot = (b: string) => s.bots.find((x) => x.id === b);
   const who = (p: string) => s.people.find((x) => x.id === p);
-  const waiting = s.conversations.filter((c) => c.status === 'waiting');
+  const waiting = s.conversations.filter(waits);
   const need = waiting.length + s.suggestions.length + broken(s).length;
 
   const line = (b: Bot | undefined, door: string, inGroup?: string[]): Pick<Line, 'text' | 'time' | 'badge'> => {
@@ -195,7 +195,7 @@ const Roster = ({ state: s, go, page, id }: { state: State; go: Desk['go']; page
     return {
       text: now ? `${now.visitor}: ${now.last}` : (b?.role ?? 'No visitors yet'),
       time: now && ago(now.updatedAt),
-      badge: inGroup ? 0 : mine.filter((c) => c.status === 'waiting').length + s.suggestions.filter((d) => d.botId === door).length,
+      badge: inGroup ? 0 : mine.filter(waits).length + s.suggestions.filter((d) => d.botId === door).length,
     };
   };
   const main = mainOf(s);
@@ -203,8 +203,8 @@ const Roster = ({ state: s, go, page, id }: { state: State; go: Desk['go']; page
   const groups: Line[] = oldGroups(s).map((g) => ({ key: g.id, page: 'bots', id: g.id, name: g.name, tag: 'Group', picture: <Faces bots={g.memberIds.map((m) => bot(m)!).filter(Boolean)} />, ...line(undefined, g.id, g.memberIds) }));
   const bots: Line[] = s.bots.filter((b) => b.id !== main?.id).map((b) => ({ key: b.id, page: 'bots', id: b.id, name: b.name, tag: b.off ? 'Resting' : '', picture: <Face color={b.color} size={46} />, ...line(b, b.id) }));
   const rank = { waiting: 0, person: 1, bot: 2, solved: 2 };
-  const visitors: Line[] = [...s.conversations].sort((a, b) => rank[a.status] - rank[b.status] || b.updatedAt.localeCompare(a.updatedAt)).map((c) => ({
-    key: c.id, page: 'inbox', id: c.id, name: c.visitor, picture: c.status === 'person' && who(c.personId) ? <Avatar p={who(c.personId)!} size={46} /> : <Face color={bot(c.botId)?.color ?? '#c6de41'} size={46} />, tag: c.calls.includes(s.me.id) ? 'Needs you' : c.status === 'waiting' ? `Ticket #${c.ticket}${c.until && Date.parse(c.until) - Date.now() < 864e5 ? `, ${left(c.until)} left` : ''}` : c.expired ? 'Expired' : c.status === 'person' ? (c.personId === s.me.id ? 'With you' : `With ${who(c.personId)?.name.split(' ')[0] ?? 'your team'}`) : '', text: c.last, time: ago(c.updatedAt), strong: c.status === 'waiting' || c.calls.includes(s.me.id),
+  const visitors: Line[] = [...s.conversations].sort((a, b) => (a.snoozed ? 2 : rank[a.status]) - (b.snoozed ? 2 : rank[b.status]) || b.updatedAt.localeCompare(a.updatedAt)).map((c) => ({
+    key: c.id, page: 'inbox', id: c.id, name: c.visitor, picture: c.status === 'person' && who(c.personId) ? <Avatar p={who(c.personId)!} size={46} /> : <Face color={bot(c.botId)?.color ?? '#c6de41'} size={46} />, tag: c.snoozed ? 'Snoozed' : c.calls.includes(s.me.id) ? 'Needs you' : c.status === 'waiting' ? `Ticket #${c.ticket}${c.until && Date.parse(c.until) - Date.now() < 864e5 ? `, ${left(c.until)} left` : ''}` : c.expired ? 'Expired' : c.status === 'person' ? (c.personId === s.me.id ? 'With you' : `With ${who(c.personId)?.name.split(' ')[0] ?? 'your team'}`) : '', text: c.last, time: ago(c.updatedAt), strong: waits(c) || c.calls.includes(s.me.id),
   }));
 
   // The same chats, listed by what they are about and who has them.
@@ -212,9 +212,9 @@ const Roster = ({ state: s, go, page, id }: { state: State; go: Desk['go']; page
   const ticket = (c: Row): Line => ({
     key: c.id, page: 'inbox', id: c.id, name: c.about || c.last || 'They asked for a person',
     picture: c.status === 'person' && who(c.personId) ? <Avatar p={who(c.personId)!} size={46} /> : <span className={`sq tick ${c.status}`}><Icon name="ticket" size={22} /></span>,
-    text: [c.calls.includes(s.me.id) && 'Needs you', `#${c.ticket}`, c.visitor, c.status === 'person' && c.personId !== s.me.id && `with ${who(c.personId)?.name.split(' ')[0] ?? 'your team'}`, c.until && `${left(c.until)} left`, c.expired && 'expired'].filter(Boolean).join(', '), time: ago(c.updatedAt),
+    text: [c.snoozed && `Until ${moment(c.snoozed)}`, c.calls.includes(s.me.id) && 'Needs you', c.back && (c.calls.includes(s.me.id) ? 'back from snooze' : 'Back from snooze'), `#${c.ticket}`, c.visitor, c.status === 'person' && c.personId !== s.me.id && `with ${who(c.personId)?.name.split(' ')[0] ?? 'your team'}`, c.until && `${left(c.until)} left`, c.expired && 'expired'].filter(Boolean).join(', '), time: ago(c.updatedAt),
   });
-  const tickets: [string, Row[]][] = [['Waiting for a person', waiting.filter((c) => c.ticket)], ['With you', open.filter((c) => c.status === 'person' && c.personId === s.me.id)], ['With your team', open.filter((c) => c.status === 'person' && c.personId !== s.me.id)], ['Closed', s.conversations.filter((c) => c.ticket && !open.includes(c))]];
+  const tickets: [string, Row[]][] = [['Waiting for a person', waiting.filter((c) => c.ticket)], ['With you', open.filter((c) => !c.snoozed && c.status === 'person' && c.personId === s.me.id)], ['With your team', open.filter((c) => !c.snoozed && c.status === 'person' && c.personId !== s.me.id)], ['Snoozed', open.filter((c) => c.snoozed).sort((a, b) => a.snoozed.localeCompare(b.snoozed))], ['Closed', s.conversations.filter((c) => c.ticket && !open.includes(c))]];
 
   const words = q.trim().toLowerCase();
   const hit = (...t: string[]) => t.some((x) => x.toLowerCase().includes(words));

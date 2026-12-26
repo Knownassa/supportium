@@ -3,7 +3,7 @@ import { isPlan } from '../../core/connect.ts';
 import { BOT_COLORS } from '../../core/seed.ts';
 import type { Bot, Group } from '../../core/types.ts';
 import { hasSkill } from '../../core/crew.ts';
-import { ago, count, mainOf, useDesk } from '../client.ts';
+import { ago, count, mainOf, useDesk, waits } from '../client.ts';
 import { Composer } from '../composer.tsx';
 import { Bubble, Draft, Room, Said, ScriptLine, useTalk, Waiting, Yours } from '../feed.tsx';
 import { useOwnTools } from '../quick.tsx';
@@ -61,7 +61,7 @@ const Channel = ({ bot, group }: { bot?: Bot; group?: Group }) => {
         <p>{group ? 'We' : 'I'} talked with {count(calm.length, 'visitor')} lately.</p>
         <div className="slips">{calm.slice(0, 4).map((c) => <button key={c.id} type="button" className="slip" onClick={() => go('inbox', c.id)}><strong>{c.visitor}</strong><span>{c.last}</span><time>{ago(c.updatedAt)}</time></button>)}</div>
       </Said>}
-      {visits.filter((c) => c.status === 'waiting').map((c) => <Waiting key={c.id} c={c} />)}
+      {visits.filter(waits).map((c) => <Waiting key={c.id} c={c} />)}
       {drafts.map((d) => <Draft key={d.id} s={d} />)}
       {!!own.length && <p className="note">Between you and {door.name} <button type="button" className="link" onClick={clear}>Clear</button></p>}
       {own.map((m) => <Bubble key={m.id} m={m} bots={s.bots} mine />)}

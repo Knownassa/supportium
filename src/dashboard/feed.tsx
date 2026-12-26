@@ -41,11 +41,11 @@ export const Said = ({ bot, wide, after, leaving, children }: { bot?: Bot; wide?
 );
 export const Yours = ({ color, by, children }: { color?: string; by?: Person; children: ReactNode }) => <div className="yours" style={{ '--c': color ?? LIME } as React.CSSProperties}>{by && <p className="name">{by.name}<Avatar p={by} size={24} /></p>}<div className="bubble">{children}</div></div>;
 
-export const basisLine = (m: Pick<Message, 'basis' | 'sources' | 'guide' | 'helped'>) =>
-  m.basis && BASIS[m.basis] ? `${BASIS[m.basis]}${m.sources?.length ? `: ${m.sources.map((x) => x.title).join(', ')}` : ''}${m.guide ? ', with a guide' : ''}${m.helped === true ? '. The visitor pressed Done' : m.helped === false ? '. The visitor was still stuck' : ''}` : '';
+export const basisLine = (m: Pick<Message, 'basis' | 'sources' | 'guide' | 'helped' | 'offer'>) =>
+  m.basis && BASIS[m.basis] ? `${BASIS[m.basis]}${m.sources?.length ? `: ${m.sources.map((x) => x.title).join(', ')}` : ''}${m.guide ? ', with a guide' : ''}${m.offer?.why === 'unsure' ? ', and it said it was not certain' : m.offer ? `. It kept its cursor away from “${m.offer.thing}”` : ''}${m.helped === true ? '. The visitor pressed Done' : m.helped === false ? '. The visitor was still stuck' : ''}` : '';
 
 const HOW: Record<Suggestion['basis'], string> = {
-  page: 'I found this on the page.', general: 'I solved this with general knowledge.', none: 'I had no answer to this.', person: 'Your team answered this.', knowledge: '', skill: '', chat: '',
+  page: 'I found this on the page.', general: 'I solved this with general knowledge.', none: 'I had no answer to this.', person: 'Your team answered this.', knowledge: 'I was not certain about this.', skill: '', chat: '',
 };
 
 /** One thing the knowledge base is missing, ready to approve. */
@@ -84,7 +84,7 @@ export const Waiting = ({ c }: { c: Row }) => {
   const { state, go } = useDesk();
   return (
     <Said wide bot={state.bots.find((b) => b.id === c.botId)}>
-      <p><strong>{c.visitor}</strong> is waiting for a person{c.ticket ? `, ticket #${c.ticket}` : ''}.{c.until && ` It closes by itself in ${left(c.until)}.`}</p>
+      <p><strong>{c.visitor}</strong> is waiting for a person{c.ticket ? `, ticket #${c.ticket}` : ''}.{c.until && ` It closes by itself in ${left(c.until)}.`}{c.back === 'reply' && ' It was snoozed, and they wrote again.'}</p>
       <button type="button" className="slip" onClick={() => go('inbox', c.id)}><span>{c.last}</span><time>{ago(c.updatedAt)}</time><b>Open chat</b></button>
     </Said>
   );

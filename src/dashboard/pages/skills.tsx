@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { OWN, type OwnSkill } from '../../core/own.ts';
+import { upTo } from '../../core/careful.ts';
 import { STARTERS } from '../../core/starters.ts';
 import { hasSkill, MAIN } from '../../core/crew.ts';
 import type { FormField, Skill, WalkStep } from '../../core/types.ts';
@@ -136,6 +137,7 @@ const Editor = ({ saved, only }: { saved: Skill; /** A new skill for this bot al
   const { state, call, act, go } = useDesk();
   const { draft: d, set, setDraft, changed } = useDraft(saved, saved.id + saved.updatedAt);
   const lost = broken(state).filter((l) => l.skill.id === saved.id);
+  const { stop } = upTo(d.walkthrough);
   const [file, setFile] = useState('');
   const isNew = saved.id === 'new';
   const had = only ? [only] : state.bots.filter((b) => (isNew ? !b.picks && !b.skillIds.length : hasSkill(b, saved.id))).map((b) => b.id);
@@ -169,6 +171,7 @@ const Editor = ({ saved, only }: { saved: Skill; /** A new skill for this bot al
           <Rows<WalkStep> rows={d.walkthrough} set={set('walkthrough')} blank={{ target: '', say: '' }} add="Add a stop">
             {(r, change, i) => <><b className="num">{i + 1}</b><input aria-label={`Stop ${i + 1}: what to point at`} placeholder="Point at, such as Settings" value={r.target} onChange={(e) => change({ target: e.target.value })} /><Area rows={1} aria-label={`Stop ${i + 1}: comment`} placeholder="Comment" value={r.say} onChange={(e) => change({ say: e.target.value })} /></>}
           </Rows>
+          {stop && <p className="warn">The cursor stops before “{stop}”, because it deletes or cancels something. The visitor is offered a person there.</p>}
           {owns(state, 'record') && <div className="after"><Record skill={saved} dirty={changed} /></div>}</fieldset>
         <fieldset className="part"><legend><Icon name="form" />Collect details</legend>
           <p className="hint">Shows a short form in the chat. What people send lands in your inbox.</p>

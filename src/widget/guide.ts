@@ -5,7 +5,7 @@ import type { WalkStep } from '../core/types.ts';
 import { faceSvg } from '../core/face.ts';
 import { h, svg, ICONS } from './dom.ts';
 import { canFrame, frame, roomNow } from './frame.ts';
-import { find, problemOf } from './page.ts';
+import { carefulOf, find, labelOf, problemOf } from './page.ts';
 import type { Words } from './words.ts';
 
 const ARROW = '<svg viewBox="0 0 28 30" width="28" height="30"><path d="M3.2 2.6 24 12.1c1.4.6 1.3 2.6-.1 3.1l-8 2.6c-.5.2-.9.5-1.1 1l-3.4 7.7c-.6 1.4-2.6 1.2-3-.2L1.1 4.7c-.4-1.4.9-2.7 2.1-2.1Z" fill="var(--c)" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>';
@@ -40,7 +40,12 @@ export class Guide {
   private said = false;
   /** Called when the visitor leaves a stop that never showed up. */
   private missed: (index: number) => void = () => {};
+  /** Called when the visitor would rather have a person at a stop the cursor stays away from. */
+  private person: () => void = () => {};
   private lost = false;
+  /** The stop now deletes or cancels something. */
+  private held = false;
+  private checked = 0;
   /** Puts the page back to its own size. */
   private unframe: ((atOnce?: boolean) => void) | null = null;
   /** The owner may leave the page as it is, and have the border only. */
@@ -60,9 +65,10 @@ export class Guide {
     return !!this.state;
   }
 
-  start(state: GuideState, who: { name: string; color: string; ink: string; /** The brand's colour, for the border. */ tint: string; on: string }, from: { x: number; y: number }, end: (finished: boolean, pressed: boolean) => void, missed: (index: number) => void = () => {}) {
+  start(state: GuideState, who: { name: string; color: string; ink: string; /** The brand's colour, for the border. */ tint: string; on: string }, from: { x: number; y: number }, end: (finished: boolean, pressed: boolean) => void, missed: (index: number) => void = () => {}, person: () => void = () => {}) {
     this.stop(false, true);
     this.end = end;
+    this.person = person;
     this.missed = missed;
     for (const [el, c, on] of [[this.layer, who.tint, who.on], [this.cursor, who.color, who.ink]] as const) {
       el.style.setProperty('--c', c);
@@ -118,6 +124,7 @@ export class Guide {
     this.save(state);
     this.bar.querySelector('.steps')?.replaceChildren(...(state.steps.length > 1 ? state.steps : []).map((_, i) => h('i', { class: i < state.index ? 'was' : i === state.index ? 'now' : '' })));
     this.target = null;
+    this.held = false;
     this.arrived = false;
     this.lookSince = performance.now();
     this.note.classList.remove('in');
@@ -170,6 +177,26 @@ export class Guide {
     this.note.classList.add('in');
   }
 
+  /** Here the cursor stops. What comes after this press is not for a guide either. */
+  private hold(el: Element) {
+    const { state, words: w } = this;
+    if (!state || this.held) return;
+    this.held = true;
+    this.lost = false;
+    this.target = null;
+    this.ring.classList.remove('in');
+    this.note.replaceChildren(
+      h('p', {}, w.careful(labelOf(el) || state.steps[state.index].target.replace(/^e\d+\|/, ''))),
+      h('div', { class: 'row' },
+        h('span', { class: 'count' }),
+        state.index > 0 && h('button', { type: 'button', onclick: () => this.move(-1) }, w.back),
+        h('button', { type: 'button', class: 'main', onclick: () => this.person() }, w.person),
+        h('button', { type: 'button', class: 'x', 'aria-label': w.end, onclick: () => this.stop(false) }, svg(ICONS.close)),
+      ),
+    );
+    this.note.classList.add('in');
+  }
+
   private tick = (now: number) => {
     if (!this.state) return;
     // A site that swaps its views hides or drops the chat with one of them. The page must not stay in the frame.
@@ -179,9 +206,16 @@ export class Guide {
       return this.stop(false);
     }
     this.frame = requestAnimationFrame(this.tick);
+    if (this.held) return this.place(null);
     const step = this.state.steps[this.state.index];
+    // The page may give a button another name while the cursor stands at it.
+    if (this.target?.isConnected && now - this.checked > 400) {
+      this.checked = now;
+      if (carefulOf(this.target)) return this.hold(this.target);
+    }
     if (!this.target?.isConnected) {
       const el = find(this.scope, step.target);
+      if (el && carefulOf(el)) return this.hold(el);
       if (el) {
         this.target = el;
         this.arrived = false;

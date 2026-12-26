@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MAIN } from '../../core/crew.ts';
 import type { Basis } from '../../core/types.ts';
-import { broken, count, mainOf, useDesk } from '../client.ts';
+import { broken, count, mainOf, useDesk, waits } from '../client.ts';
 import { Composer } from '../composer.tsx';
 import { Bubble, Draft, Proposal, Room, Said, useTalk, Waiting, Yours } from '../feed.tsx';
 import { useOwnTools } from '../quick.tsx';
@@ -37,7 +37,7 @@ export const Home = () => {
   useEffect(() => { if (saying) talking.current = true; if (talking.current) void end.current?.scrollIntoView({ block: 'end' }); }, [own.length, saying]);
   const name = main?.name ?? 'Supportium';
   const paths = broken(s);
-  const waiting = s.conversations.filter((c) => c.status === 'waiting');
+  const waiting = s.conversations.filter(waits);
   const drafts = [...s.suggestions].sort((a, b) => b.confirmed - a.confirmed || b.asked - a.asked);
   const left = s.settings.onboarding && !s.settings.onboarding.hidden ? STEPS.filter((x) => !x.done(s)) : [];
   const need = waiting.length + drafts.length + paths.length;

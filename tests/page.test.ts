@@ -192,6 +192,28 @@ test('the second cursor walks the visitor through, and only the visitor presses'
   await until('the saved address', () => /Address saved/.test(text(shop())));
 });
 
+test('the cursor stays away from what deletes or cancels, also when the page changes under it', async () => {
+  chat().querySelector<HTMLButtonElement>('.note .x')?.click();
+  await press(shop, 'Orders');
+  await until('an open chat', () => { chat().querySelector<HTMLButtonElement>('.launch')!.click(); return !chat().querySelector<HTMLElement>('.panel')!.hidden; });
+  await ask('Cancel order');
+  const offer = () => chat().querySelector('.after:last-of-type .offer, .after .offer');
+  assert.match(text(await until('the offer of a person', offer)), /away from “Cancel order”/);
+  assert.ok(button(offer()!.parentElement!, 'Talk to a person'));
+  assert.ok(chat().querySelector('.guide')!.hasAttribute('hidden'), 'nothing is pointed at');
+  await ask('Where is the gift receipt?');
+  await comment('Gift receipt');
+  const receipt = button(shop(), 'Gift receipt')!;
+  receipt.textContent = 'Delete receipt';
+  await comment('“Delete receipt” deletes or cancels something, so I stop here');
+  assert.equal(button(chat().querySelector('.note')!, 'Done'), undefined);
+  receipt.textContent = 'Gift receipt';
+  await press(() => chat().querySelector('.note')!, 'Talk to a person');
+  await until('the ticket', () => !chat().querySelector<HTMLElement>('.panel')!.hidden && chat().querySelector('form.ticket'));
+  chat().querySelector<HTMLButtonElement>('.top [aria-label="Start a new chat"]')!.click();
+  await until('a new chat', () => !chat().querySelector('.m'));
+});
+
 test('a question solved from the page becomes an article once the owner approves it', async () => {
   await press(shop, 'Orders');
   assert.match(await ask('Where is the gift receipt?'), /right here on this page/);
@@ -553,6 +575,38 @@ test('tickets have a list of their own, and the owner a page of their own', asyn
   d.querySelector<HTMLButtonElement>('.setpage .swatches [aria-label="#6b4fd8"]')!.click();
   await press(() => d.querySelector('.setpage')!, 'Save');
   await until('the chat in the new colour', () => chat().querySelector<HTMLElement>('.wrap')!.style.getPropertyValue('--c') === '#6b4fd8');
+  assert.deepEqual(errors, []);
+});
+
+test('a ticket is snoozed with a note, and comes back when the visitor writes', async () => {
+  await visit('demo');
+  const main = () => desk().querySelector('main')!;
+  const list = () => text(desk().querySelector('.lines'));
+  await press(() => desk().querySelector('.tabs')!, 'Visitors');
+  (await until('Joya in the list', () => [...desk().querySelectorAll<HTMLButtonElement>('.lines .line')].find((b) => /Joya Sen/.test(text(b))))).click();
+  await until('her chat', () => /Joya Sen/.test(text(desk().querySelector('.talk > header'))));
+  await until('the button', () => desk().querySelector<HTMLButtonElement>('.talk > header [aria-label="Snooze"]')).then((b) => b.click());
+  const box = await until('the times', () => desk().querySelector('.snoozer'));
+  const note = box.querySelector('input')!;
+  Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(note, 'Waiting for the lab');
+  note.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  await press(() => box, 'In 3 days');
+  await until('the snoozed chat', () => /Snoozed/.test(text(desk().querySelector('.talk > header'))) && !desk().querySelector('.snoozer'));
+  assert.match(text(main()), /Waiting for the lab/);
+  assert.match(text(main()), /You snoozed this until .* at 9:00/);
+  await press(() => desk().querySelector('.tabs')!, 'Tickets');
+  await until('its own group', () => /Snoozed.*Until .* at 9:00/.test(list()));
+  await visit('shop');
+  await until('an open chat', () => { chat().querySelector<HTMLButtonElement>('.launch')!.click(); return !chat().querySelector<HTMLElement>('.panel')!.hidden; });
+  assert.doesNotMatch(text(chat().querySelector('.panel')), /snooz|the lab/i);
+  const field = chat().querySelector('textarea')!;
+  field.value = 'Any news?';
+  field.dispatchEvent(new dom.window.Event('input'));
+  chat().querySelector('form.bar')!.dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
+  await until('the visitor waiting', () => /Waiting$/.test(text(chat().querySelector('.stub'))));
+  await visit('demo');
+  await until('it back in the queue', () => /Waiting for a person.*Back from snooze/.test(list()) && !/Snoozed/.test(list()));
+  await until('why it is back', () => /Back for the whole team, because Joya Sen wrote/.test(text(main())));
   assert.deepEqual(errors, []);
 });
 

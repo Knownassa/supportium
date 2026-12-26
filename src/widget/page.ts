@@ -3,6 +3,7 @@
 // skips anything inside [data-supportium-private].
 
 import type { PageMap, Problem } from '../core/types.ts';
+import { risky } from '../core/careful.ts';
 import { paint } from './paint.ts';
 
 export const PRESS =
@@ -44,6 +45,11 @@ export const labelOf = (el: Element): string => {
       el.getAttribute('placeholder') || el.getAttribute('title') || el.querySelector('img[alt]')?.getAttribute('alt') || el.getAttribute('name'),
   ).slice(0, 80);
 };
+
+/** Does a press here delete or cancel something? The site can say so with data-supportium-careful. Every name it has counts, also the one a visitor reads when the site gave the bot another. */
+export const carefulOf = (el: Element) =>
+  !!el.closest('[data-supportium-careful]') ||
+  [labelOf(el), el.getAttribute('aria-label'), el.getAttribute('title'), el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement ? '' : ((el as HTMLElement).innerText ?? el.textContent)].some((l) => risky(tidy(l).slice(0, 200)));
 
 const roleOf = (el: Element) => {
   const role = el.getAttribute('role');
@@ -106,7 +112,7 @@ export const readPage = (scope: Element, view?: 'marked' | 'plain'): PageMap => 
     title: tidy(document.title),
     path: location.pathname,
     headings: [...scope.querySelectorAll('h1,h2,h3')].filter(visible).map((e) => tidy(e.textContent)).filter(Boolean).slice(0, 12),
-    items: items.map(({ el, role, label, problem, says }) => ({ ref: refOf(el), role, label, at: placeOf(el), ...(problem && { problem }), ...(says && { says }), ...(el.closest(MENU) && { menu: true }) })),
+    items: items.map(({ el, role, label, problem, says }) => ({ ref: refOf(el), role, label, at: placeOf(el), ...(problem && { problem }), ...(says && { says }), ...(el.closest(MENU) && { menu: true }), ...(carefulOf(el) && { careful: true }) })),
   };
 };
 

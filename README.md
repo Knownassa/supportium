@@ -39,11 +39,11 @@ One small Node.js app, one database file, one line on your website. It works wit
 
 **Answers people can check.** Every question goes to your articles first, and the reply names the one it came from. Give it your website's address and it reads your pages, then looks at them again once a week. Add articles, or PDF, Word, Excel and text files, for the rest.
 
-**A guide on the page.** The bot's cursor moves to the right button and leaves a comment beside it. It points, and the visitor does the pressing. While it guides, a thin border goes around the page, with the bot's name, the steps and a Stop button in a notch at the top.
+**A guide on the page.** The bot's cursor moves to the right button and leaves a comment beside it. It points, and the visitor does the pressing. While it guides, a thin border goes around the page, with the bot's name, the steps and a Stop button in a notch at the top. The cursor never points at something that deletes or cancels: the bot says so and offers a person.
 
 **Learning you approve.** When a bot solves something your articles lack, the visitor presses Done, emoji fly, and a draft waits for you. When it has no answer, you get a draft for that too. Approve it, and every bot uses it from the next question.
 
-**A real person when it matters.** A visitor fills in a short ticket. Someone from your team joins, and the chat shows them: their picture, their name and what they do. Answer from the dashboard, or in the ticket's own thread in Slack. A ticket that nobody writes in closes after the days you choose. [Tickets, teams and Slack](docs/people.md).
+**A real person when it matters.** A visitor fills in a short ticket. Someone from your team joins, and the chat shows them: their picture, their name and what they do. Answer from the dashboard, or in the ticket's own thread in Slack. A ticket that nobody writes in closes after the days you choose. [Tickets, teams and Slack](docs/people.md). Snooze a ticket until a day you pick, and it comes back sooner when the visitor writes.
 
 **A help center from the same articles.** Write in an editor with headings, steps, pictures and tip boxes. Choose who can read each article: everyone, or only your bots.
 
@@ -169,7 +169,7 @@ While `npm run dev` is running, an example shop with the chat on it is at <http:
 
 </details>
 
-This is version 1.8.1. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md). Questions and ideas are welcome on [Discord](https://discord.gg/tCdppKpEgq).
+This is version 1.8.2. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md). Questions and ideas are welcome on [Discord](https://discord.gg/tCdppKpEgq).
 
 Read [SECURITY.md](SECURITY.md) before you put Supportium on a public address.
 

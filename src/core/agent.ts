@@ -1,4 +1,5 @@
 import { inWords } from './attach.ts';
+import { heldBack, namedIn, upTo } from './careful.ts';
 import { botSkills, mainBot, team } from './crew.ts';
 import { lines } from './lines.ts';
 import { botNamed, deskRules, newBot, otherWay } from './maker.ts';
@@ -6,7 +7,7 @@ import { STOP, type Model, type ModelRequest, type Tool, type Turn } from './mod
 import { has, OWN } from './own.ts';
 import type { Store } from './store.ts';
 import { clip, covered, search, type Passage } from './text.ts';
-import type { Attached, Basis, Bot, Conversation, Idea, Message, PageMap, Pin, Problem, Settings, Skill, WalkStep } from './types.ts';
+import type { Attached, Basis, Bot, Conversation, Idea, Message, Offer, PageMap, Pin, Problem, Settings, Skill, WalkStep } from './types.ts';
 
 /** What one turn produced, before it is saved. */
 export interface Outcome {
@@ -19,6 +20,8 @@ export interface Outcome {
   formSkillId?: string;
   confirm?: { skillId: string; input: Record<string, string> };
   wantsPerson?: boolean;
+  /** A person is offered under the answer. */
+  offer?: Offer;
   /** The bot asks to see the visitor's screen. */
   look?: boolean;
   /** A bot the owner can put to work. */
@@ -69,10 +72,12 @@ const systemPrompt = (settings: Settings, bot: Bot, skills: Skill[], teammates: 
     }
 - Finish every turn by calling answer. Say honestly what the answer rested on in based_on: the owner uses it to improve the knowledge base.
 - When based_on is page or general, also write draft_title and draft_body: a short help article the owner could publish, with no names, emails, order numbers or anything else about this visitor.
+- Say in sure whether you are certain. You are when the passages, a skill or the visitor's page plainly say it. When they only come close, say in your first words that you are not certain, and set sure to false: a button to reach a person appears under your reply. A wrong answer that sounds certain is worse than none.
 - If you cannot solve it, or the visitor asks for a person, call ask_person.`,
     bot.guide &&
       `Showing people around
-You have your own cursor on the visitor's page. When the answer is a place to press or a setting to find, call guide with your reply in it: that ends your turn, and your cursor starts at once. It moves to each thing and leaves a comment next to it. Only point at refs listed in visitor_page. The visitor does the pressing, never you. If the next thing only appears after they press something, guide them to that press; you will be told when they have done it.${sees === 'ask' ? `
+You have your own cursor on the visitor's page. When the answer is a place to press or a setting to find, call guide with your reply in it: that ends your turn, and your cursor starts at once. It moves to each thing and leaves a comment next to it. Only point at refs listed in visitor_page. The visitor does the pressing, never you. If the next thing only appears after they press something, guide them to that press; you will be told when they have done it. Never point on a guess: when you are not certain which thing it is, ask what they mean or call answer.
+Items marked careful delete or cancel something, and a wrong press cannot be taken back. Never point at one, and never lead someone to it with your cursor. Say in words what it does and what to know before, and that a person from the team can do it with them.${sees === 'ask' ? `
 You can also ask to see the page: call look_at_page with one short sentence that says why. The visitor sees the picture first, and decides. That takes them a moment, so ask only when the list does not settle it: when two things could be meant, when they ask about something they see, or when something is hidden or in the way.` : sees ? `
 You can also see the page: call look_at_page for a picture of what is on their screen, with each ref written on the thing it belongs to. The list is enough when one thing in it plainly fits, and then the visitor does not have to wait. Look first when two things could be meant, when they ask about something they see, when something is hidden or in the way, or when the list does not settle it.` : ''}`,
     skills.length &&
@@ -99,7 +104,7 @@ export const describePage = (page: PageMap) =>
     `Title: ${page.title}`,
     `Path: ${page.path}`,
     page.headings.length ? `Headings: ${page.headings.join(' | ')}` : '',
-    ...page.items.map((i) => `[${i.ref}] ${i.role}: ${i.label}${i.at ? `, ${i.at}` : ''}${i.problem ? ` (${NEEDS[i.problem]})` : ''}${i.says ? `, says: ${i.says}` : ''}`),
+    ...page.items.map((i) => `[${i.ref}] ${i.role}: ${i.label}${i.at ? `, ${i.at}` : ''}${i.problem ? ` (${NEEDS[i.problem]})` : ''}${i.says ? `, says: ${i.says}` : ''}${i.careful ? ' (careful: deletes or cancels something, never point at it)' : ''}`),
   ]
     .filter(Boolean)
     .join('\n');
@@ -122,9 +127,9 @@ export const history = (messages: Message[], limit = 16): Turn[] => {
 };
 
 /** Steps keep the label beside the ref, so they still resolve after the page redraws. */
-const toSteps = (raw: unknown, page: PageMap | null): WalkStep[] => {
-  if (!Array.isArray(raw) || !page) return [];
-  return raw
+const toSteps = (raw: unknown, page: PageMap | null): { steps: WalkStep[]; stop: string } => {
+  if (!Array.isArray(raw) || !page) return { steps: [], stop: '' };
+  const steps = raw
     .map((s) => {
       const item = page.items.find((i) => i.ref === String((s as WalkStep)?.target ?? '').replace(/[[\]]/g, ''));
       const say = String((s as WalkStep)?.say ?? '').trim();
@@ -132,6 +137,7 @@ const toSteps = (raw: unknown, page: PageMap | null): WalkStep[] => {
     })
     .filter((s): s is WalkStep => !!s)
     .slice(0, 6);
+  return { steps, stop: steps.map((s) => heldBack(s, page)).find(Boolean) ?? '' };
 };
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -161,6 +167,12 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
   let usedSkill = false;
   let answered = false;
   let consults = 0;
+  /** Something the cursor was kept away from. */
+  let kept = '';
+  const offers = () => {
+    const thing = kept || namedIn(out.text, page);
+    if (thing) out.offer = { why: 'careful', thing };
+  };
   // Something happened in another system. A second model must not do it again.
   let acted = false;
   const run = async (bot: Bot, request: ModelRequest, again?: () => void) => {
@@ -210,17 +222,29 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
     const finish = (i: Record<string, unknown>, text: string): typeof STOP => {
       out.text = text;
       const basis = str(i.based_on) as Basis;
+      let sure = i.sure !== false;
       out.basis = ['knowledge', 'skill', 'page', 'general', 'chat'].includes(basis) ? basis : 'general';
       out.sourceIds = (Array.isArray(i.article_ids) ? i.article_ids.map(String) : [])
         .map((id) => id.replace(/[[\]]/g, ''))
         .filter((id) => seen.has(id));
-      if (out.basis === 'knowledge' && !out.sourceIds.length) settleBasis();
+      if (out.basis === 'knowledge' && !out.sourceIds.length) {
+        settleBasis();
+        // It says that an article told it so, and no article does.
+        if ((out.basis as Basis) === 'general') sure = false;
+      }
       if (out.basis === 'page' || out.basis === 'general')
         out.draft = {
           question: str(i.question) || input.text,
           title: str(i.draft_title) || str(i.question) || input.text,
           body: str(i.draft_body) || text,
         };
+      if (!sure && out.basis !== 'chat') {
+        // On a guess, nothing moves on the page and nothing is done.
+        out.guide = out.confirm = undefined;
+        out.offer = { why: 'unsure' };
+        out.draft ??= { question: str(i.question) || input.text, title: str(i.question) || input.text, body: '' };
+      }
+      offers();
       answered = true;
       return STOP;
     };
@@ -241,9 +265,10 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
                 'knowledge: an article. skill: a skill you read. page: what is on their page. general: your own general knowledge. chat: greetings, thanks or a question back to the visitor.',
             },
             article_ids: { type: 'array', items: { type: 'string' }, description: 'Articles you used.' },
+            sure: { type: 'boolean', description: 'true when what you rested on plainly says it. false when it only comes close, or when you filled a gap yourself.' },
             ...DRAFT,
           },
-          required: ['text', 'based_on'],
+          required: ['text', 'based_on', 'sure'],
         },
         run: async (i) => {
           const text = str(i.text);
@@ -329,6 +354,7 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
           type: 'object',
           properties: {
             goal: { type: 'string', description: 'What the visitor will have done at the end.' },
+            sure: { type: 'boolean', description: 'false when you are not certain that these are the right things. Then do not point.' },
             steps: {
               type: 'array',
               items: {
@@ -348,7 +374,12 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
           required: ['goal', 'steps'],
         },
         run: async (i) => {
-          const steps = toSteps(i.steps, page);
+          const { steps, stop } = toSteps(i.steps, page);
+          if (stop) {
+            kept = stop;
+            return `“${stop}” deletes or cancels something, so your cursor stays away from it, and does not lead there either. Call answer: say in one or two sentences what it does and what to know before, and that a person from the team can do it with them. A button to reach a person appears under your reply.`;
+          }
+          if (i.sure === false) return 'Do not point on a guess. Call answer: ask what they mean, or say that you are not certain and set sure to false.';
           if (!steps.length) return 'None of those refs are on the page. Use refs listed in visitor_page.';
           out.guide = { goal: clip(str(i.goal) || input.text, 200), steps, start: true };
           if (str(i.reply)) return finish({ ...i, based_on: str(i.based_on) || 'page' }, str(i.reply));
@@ -411,8 +442,15 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
           usedSkill = true;
           const more: string[] = [];
           if (skill.walkthrough.length && bot.guide) {
-            out.guide = { goal: skill.name, steps: skill.walkthrough, start: true, skillId: skill.id };
-            more.push('This skill has a ready walkthrough. Your cursor will run it when you call answer.');
+            const { steps, stop } = upTo(skill.walkthrough, page);
+            if (steps.length) {
+              out.guide = { goal: skill.name, steps, start: true, skillId: skill.id };
+              more.push('This skill has a ready walkthrough. Your cursor will run it when you call answer.');
+            }
+            if (stop) {
+              kept = stop;
+              more.push(`${steps.length ? 'The walkthrough' : 'Your cursor'} stops before “${stop}”, because a press there deletes or cancels something. Say so, and that a person from the team can do it with them. A button to reach a person appears under your reply.`);
+            }
           }
           if (skill.form.length) {
             out.formSkillId = skill.id;
@@ -509,6 +547,7 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
       input.wrote?.('', bot.id);
       // What the failed model had begun is not part of the answer.
       out.guide = out.formSkillId = out.confirm = out.idea = out.look = undefined;
+      kept = '';
       usedSkill = false;
     });
 
@@ -527,6 +566,7 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
       if (!out.text) throw new Error('The model returned an empty reply.');
       settleBasis();
       if (out.basis === 'general') out.draft = { question: input.text, title: input.text, body: out.text };
+      offers();
       answered = true;
     }
   }

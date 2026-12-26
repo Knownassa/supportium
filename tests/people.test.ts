@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import { createApp, type Host, type VisitorConversation } from '../src/core/api.ts';
+import { createApp, type Host, type Notice, type VisitorConversation } from '../src/core/api.ts';
 import type { SlackWords } from '../src/core/live.ts';
 import { seed } from '../src/core/seed.ts';
 import { MemoryStore } from '../src/core/store.ts';
@@ -220,4 +220,90 @@ test('words that stand side by side on a page stay apart, and its menu is left o
   assert.match(htmlToText(`<body>${menu}</body>`).body, /All articles Getting started Accounts/);
   assert.equal(ownTitle('Send money | nsave Help', 'https://www.nsave.com/help'), 'Send money');
   assert.equal(ownTitle('Returns - 30 days', 'https://www.nsave.com/help'), 'Returns - 30 days');
+});
+
+test('a snoozed ticket is out of the way, and comes back for the whole team when the visitor writes', async () => {
+  let now = '2027-01-05T09:00:00.000Z';
+  const posts: string[] = [];
+  const notices: Notice[] = [];
+  const { visit, owner, as, store } = setup({
+    now: () => now,
+    notify: async (n) => void notices.push(n),
+    slack: { connect: async (_k, name) => ({ channel: 'C1', name, team: 'Nouka' }), forget: () => {}, post: async (_c, text) => (posts.push(text), `${posts.length}.0`), who: async () => ({ name: 'Tanim', photo: '', email: '' }), join: async (name) => ({ channel: name, name }), people: async () => [] },
+  });
+  await owner('PUT', 'slack', { token: 'xoxb-1', secret: 's', channel: '#help' });
+  const { settings } = (await owner('GET', 'state')).body;
+  await owner('PUT', 'settings', { ...settings, ticketDays: 3, notifyAddress: 'https://hooks.example/1' });
+  const nadia = (await owner('POST', 'team', { name: 'Nadia', email: 'nadia@example.com' })).body.person.id;
+  const v = await visit();
+  assert.equal((await owner('POST', `conversations/${v.id}/snooze`, { until: '2027-01-08T03:00:00.000Z' })).status, 409, 'a chat that nobody waits in is not a ticket');
+  await v.post('message', { text: 'Do you print on wood?' });
+  await v.post('ticket', MITU);
+  await as(nadia)('POST', `conversations/${v.id}/reply`, { text: 'I am asking the lab.' });
+  for (const until of ['', 'soon', '2027-01-05T08:00:00.000Z', '2029-01-01T00:00:00.000Z']) assert.equal((await as(nadia)('POST', `conversations/${v.id}/snooze`, { until, text: 'no' })).status, 400, until);
+  assert.equal(store.get('conversations', v.id)!.jots, undefined, 'a snooze that failed leaves no note');
+  const slept = (await as(nadia)('POST', `conversations/${v.id}/snooze`, { until: '2027-01-08T03:00:00.000Z', text: 'Waiting for the lab, they call back on Friday.' })).body;
+  assert.equal(slept.jots[0].text, 'Waiting for the lab, they call back on Friday.');
+  const row = async () => (await owner('GET', 'state')).body.conversations[0];
+  assert.deepEqual([(await row()).snoozed, (await row()).until, (await row()).status], ['2027-01-08T03:00:00.000Z', '', 'person']);
+  const theirs = await v.look();
+  assert.doesNotMatch(JSON.stringify(theirs), /snooz|lab, they/i, 'the visitor is not told');
+  assert.equal(theirs.ticket!.until, '');
+
+  // On Nadia's day off the visitor writes.
+  now = '2027-01-07T10:00:00.000Z';
+  notices.length = 0;
+  const wrote = await v.post('message', { text: 'Any news? I need it by Sunday.' });
+  assert.equal(wrote.status, 'waiting');
+  assert.equal(wrote.messages.at(-1)!.from, 'visitor', 'no bot steps in between');
+  await v.post('message', { text: 'Hello?' });
+  assert.equal((await v.look()).messages.at(-1)!.text, 'Hello?');
+  const back = await row();
+  assert.deepEqual([back.snoozed, back.back, back.status], ['', 'reply', 'waiting']);
+  assert.ok(back.until > '2027-01-09', 'its days count from now on');
+  await new Promise((ok) => setTimeout(ok, 10));
+  assert.ok(posts.some((p) => /Ticket #1 is back:\* Mitu Rahman wrote/.test(p)));
+  assert.match(notices[0].text, /^Ticket #1 is back: Mitu Rahman wrote while it was snoozed\.\nAny news\?/);
+  assert.equal(notices.length, 1, 'one notice, not one for each message');
+
+  // A colleague reads the note and carries on.
+  const joined = (await owner('POST', `conversations/${v.id}/reply`, { text: 'It is ready on Saturday.' })).body;
+  assert.equal(joined.jots.length, 1);
+  assert.equal((await row()).back, '');
+  assert.equal((await v.look()).person, 'per_owner');
+});
+
+test('a snoozed ticket comes back by itself on its day, and is not closed or deleted before', async () => {
+  let now = '2027-01-05T09:00:00.000Z';
+  const { visit, owner, as, store, app } = setup({ now: () => now });
+  const { settings } = (await owner('GET', 'state')).body;
+  await owner('PUT', 'settings', { ...settings, ticketDays: 1, keepDays: 2 });
+  const nadia = (await owner('POST', 'team', { name: 'Nadia', email: 'nadia@example.com' })).body.person.id;
+  const v = await visit();
+  await v.post('message', { text: 'Do you print on wood?' });
+  await v.post('ticket', MITU);
+  await as(nadia)('POST', `conversations/${v.id}/reply`, { text: 'I will look.' });
+  await as(nadia)('POST', `conversations/${v.id}/snooze`, { until: '2027-01-12T03:00:00.000Z' });
+  now = '2027-01-11T09:00:00.000Z';
+  app.tidy();
+  assert.equal(store.get('conversations', v.id)?.status, 'person', 'it is still open, though a day and two days went by');
+  now = '2027-01-12T03:00:00.000Z';
+  app.expire();
+  const row = (await owner('GET', 'state')).body.conversations[0];
+  assert.deepEqual([row.back, row.status, row.personId, row.calls], ['time', 'person', nadia, [nadia]], 'whoever put it aside is asked to look');
+  await as(nadia)('POST', `conversations/${v.id}/reply`, { text: 'Here it is.' });
+  assert.deepEqual((await owner('GET', 'state')).body.conversations[0].calls, []);
+
+  // Someone else takes it, or it is brought back by hand.
+  await as(nadia)('POST', `conversations/${v.id}/snooze`, { until: '2027-01-20T03:00:00.000Z' });
+  await owner('POST', `conversations/${v.id}/join`);
+  assert.equal(store.get('conversations', v.id)!.snooze!.why, 'person');
+  await owner('POST', `conversations/${v.id}/snooze`, { until: '2027-01-20T03:00:00.000Z' });
+  await owner('POST', `conversations/${v.id}/reply`, { text: 'Still on it.' });
+  assert.equal((await owner('GET', 'state')).body.conversations[0].snoozed, '2027-01-20T03:00:00.000Z', 'one’s own reply does not wake it');
+  await owner('POST', `conversations/${v.id}/wake`);
+  assert.equal((await owner('GET', 'state')).body.conversations[0].snoozed, '');
+  await owner('POST', `conversations/${v.id}/snooze`, { until: '2027-01-20T03:00:00.000Z' });
+  await owner('POST', `conversations/${v.id}/solve`);
+  assert.equal((await owner('GET', 'state')).body.conversations[0].snoozed, '');
 });

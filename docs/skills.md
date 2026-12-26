@@ -18,6 +18,8 @@ Every bot has these. Open **Skills** in the dashboard to read what each one does
 
 **Notice when someone is stuck** is off in a new workspace, because it speaks first. It watches in the visitor's own browser: four quick presses on the same button, or a form refused twice. It offers help once in a visit, and nothing is sent unless they accept.
 
+**Show people around**, your own walkthroughs and every other guide leave out what deletes or cancels. See [What the cursor never points at](website.md#what-the-cursor-never-points-at).
+
 **Notice a path that broke** speaks up once two visits could not find the same stop.
 
 Your own skills come first. If you wrote a skill for tours, the built in tour stays out of its way.

@@ -328,6 +328,14 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
     return c.ticket;
   };
 
+  /** Everyone who gets this ticket: its team, or the whole team. */
+  const crowd = (c: Conversation) => {
+    const ids = teamOf(c)?.memberIds ?? [];
+    const all = [owner(), ...store.list('people').filter((p) => p.id !== OWNER)];
+    const inTeam = all.filter((p) => ids.includes(p.id));
+    return inTeam.length ? inTeam : all;
+  };
+
   /** Someone waits for a person: tell the team once, wherever they asked to be told. */
   const waits = (c: Conversation, details?: Partial<Ticket>) => {
     if (c.own) return;
@@ -338,9 +346,7 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
     if (team) c.teamId = team.id;
     slackTicket(c, t);
     const s = settings();
-    const all = [owner(), ...store.list('people').filter((p) => p.id !== OWNER)];
-    const inTeam = team ? all.filter((p) => team.memberIds.includes(p.id)) : [];
-    mail.ticket(c, t, inTeam.length ? inTeam : all, [t.email && `Email: ${t.email}`, c.page && `On the page: ${c.page}`].filter((x): x is string => !!x));
+    mail.ticket(c, t, crowd(c), [t.email && `Email: ${t.email}`, c.page && `On the page: ${c.page}`].filter((x): x is string => !!x));
     if (!s.notify?.on || !host.notify) return;
     const b = has(s, 'brief') ? briefOf(store, c) : null;
     const link = s.notify.link ? `${s.notify.link}#inbox/${c.id}` : '';
@@ -354,19 +360,66 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
     host.notify({ event: 'waiting', visitor: c.visitor, text: words.filter(Boolean).join('\n'), ...(link && { link }) }).catch((e) => host.log?.(`The notice did not go out: ${(e as Error).message}`));
   };
 
-  /** When a ticket closes by itself. It counts from the last message, whoever wrote it. */
+  // A snoozed ticket is out of everyone's way. The visitor is not told, and can write at any time.
+  const asleep = (c: Conversation) => !!c.snooze && !c.snooze.woke && c.status !== 'solved';
+  const rouse = (c: Conversation, why: 'reply' | 'time' | 'person') => {
+    if (c.snooze && !c.snooze.woke) c.snooze = { ...c.snooze, woke: now(), why };
+  };
+  const snooze = (c: Conversation, who: Person, day: unknown) => {
+    const t = Date.parse(String(day ?? ''));
+    const from = Date.parse(now());
+    if (!(t > from)) throw new Refuse(400, 'Pick a time that is still to come.');
+    if (t > from + 366 * 864e5) throw new Refuse(400, 'A year is the longest.');
+    if (c.status !== 'waiting' && c.status !== 'person') throw new Refuse(409, 'Only an open ticket can be snoozed.');
+    ticketOf(c);
+    c.snooze = { until: new Date(t).toISOString(), by: who.id, at: now() };
+    save(c);
+    toSlack(c.id, `_${safe(who.name)} snoozed this ticket. It comes back by itself, or when the visitor writes._`);
+  };
+  const wake = (c: Conversation) => {
+    rouse(c, 'person');
+    save(c);
+  };
+  /** The visitor wrote while their ticket was snoozed. Whoever put it aside may be away, so it goes back to the whole team. */
+  const stir = (c: Conversation, words: string) => {
+    if (!asleep(c)) return;
+    const t = ticketOf(c);
+    rouse(c, 'reply');
+    c.status = 'waiting';
+    toSlack(c.id, `*Ticket #${t.number} is back:* ${safe(c.visitor)} wrote while it was snoozed. Anyone can pick it up.`);
+    mail.awake(c, crowd(c), `${c.visitor} wrote while it was snoozed, so anyone can pick it up.`, words ? [words] : []);
+    const s = settings();
+    if (!s.notify?.on || !host.notify) return;
+    const link = s.notify.link ? `${s.notify.link}#inbox/${c.id}` : '';
+    host.notify({ event: 'waiting', visitor: c.visitor, text: [`Ticket #${t.number} is back: ${c.visitor} wrote while it was snoozed.`, words && clip(words, 300), link].filter(Boolean).join('\n'), ...(link && { link }) }).catch((e) => host.log?.(`The notice did not go out: ${(e as Error).message}`));
+  };
+  /** The day has come. It stays with whoever had it, and they are told. */
+  const rise = (c: Conversation) => {
+    rouse(c, 'time');
+    const by = person(c.snooze!.by);
+    if (c.status === 'person' && !person(c.personId)) c.status = 'waiting';
+    save(c);
+    toSlack(c.id, `*Ticket #${c.ticket!.number} is back:* it was snoozed until now.`);
+    mail.awake(c, by ? [by] : crowd(c), 'It was snoozed until now.', c.ticket!.about ? [c.ticket!.about] : []);
+  };
+  /** A person was on this ticket before it came back, so a bot does not step in between. */
+  const hushed = (c: Conversation) => c.status === 'waiting' && c.snooze?.why === 'reply' && c.messages.some((m) => m.from === 'person');
+
+  /** When a ticket closes by itself. It counts from the last message, whoever wrote it, and from the end of a snooze. */
   const until = (c: Conversation) => {
     const days = settings().ticketDays;
-    if (!days || !c.ticket || (c.status !== 'waiting' && c.status !== 'person')) return '';
-    const last = [c.ticket.at, c.messages.findLast((m) => m.from !== 'note')?.at ?? ''].sort().at(-1)!;
+    if (asleep(c) || !days || !c.ticket || (c.status !== 'waiting' && c.status !== 'person')) return '';
+    const last = [c.ticket.at, c.messages.findLast((m) => m.from !== 'note')?.at ?? '', c.snooze?.woke ?? ''].sort().at(-1)!;
     return new Date(Date.parse(last) + days * 864e5).toISOString();
   };
-  /** Closes the tickets that ran out. */
+  /** Brings back the tickets whose day has come, and closes the ones that ran out. */
   const expire = (only?: string) => {
     const s = settings();
-    if (!s.ticketDays) return 0;
     const at = now();
-    const due = (only ? [store.get('conversations', only)] : store.list('conversations')).filter((c): c is Conversation => !!c && !!until(c) && until(c) <= at);
+    const all = only ? [store.get('conversations', only)] : store.list('conversations');
+    for (const c of all) if (c && asleep(c) && c.snooze!.until <= at) rise(c);
+    if (!s.ticketDays) return 0;
+    const due = all.filter((c): c is Conversation => !!c && !!until(c) && until(c) <= at);
     for (const c of due) {
       c.status = 'solved';
       c.expired = at;
@@ -421,6 +474,7 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
   const join = (c: Conversation, who: Person) => {
     if (c.status === 'person' && c.personId === who.id) return false;
     ticketOf(c);
+    rouse(c, 'person');
     delete c.expired;
     // A form that nobody needs any more.
     for (const m of c.messages) if (m.ticket === 'asking') m.ticket = 'sent';
@@ -451,6 +505,7 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
     if (teamOf(c)?.id === to.id && c.teamId) return;
     const before = c.slack?.channel;
     c.teamId = to.id;
+    rouse(c, 'person');
     say(c, { from: 'note', text: speak(c).moved(to.name) });
     // The one who had it lets go, so that the new team sees it waiting.
     if (c.status === 'person' && !to.memberIds.includes(c.personId ?? '')) c.status = 'waiting';
@@ -481,11 +536,13 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
       });
     }
     if (c.status !== 'solved') toSlack(c.id, 'Marked as solved.');
+    rouse(c, 'person');
     c.status = 'solved';
     save(c);
   };
   const back = (c: Conversation) => {
     const bot = store.get('bots', c.botId)?.name ?? 'The bot';
+    rouse(c, 'person');
     c.status = 'bot';
     say(c, { from: 'note', text: speak(c).back(bot) });
     save(c);
@@ -508,5 +565,5 @@ export const createLive = ({ host, now, settings, say, save, speak }: Tools) => 
     };
   };
 
-  return { mail, until, expire, reopen, sees, teams, teamOf, move, owner, person, nameOwner, saveMe, team, arrived, hear, connectSlack, waits, handOver, ask, fill, ticketOf, writes, join, answer, noted, solve, back, tell, seen };
+  return { mail, asleep, snooze, wake, stir, hushed, until, expire, reopen, sees, teams, teamOf, move, owner, person, nameOwner, saveMe, team, arrived, hear, connectSlack, waits, handOver, ask, fill, ticketOf, writes, join, answer, noted, solve, back, tell, seen };
 };
