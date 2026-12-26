@@ -13,6 +13,8 @@ export const VERSION = '1.8.1';
 export const REPO = 'https://github.com/Knownassa/supportium';
 /** The page on Product Hunt, and the launch that its badge counts votes for. */
 export const HUNT = { page: 'https://www.producthunt.com/products/supportium', launch: 1381731 };
+/** The invite to Supportium's Discord. */
+export const CHAT = 'https://discord.gg/tCdppKpEgq';
 /** The guide for owners. */
 export const DOCS = `${HOME}/docs/`;
 /** Where people sign up for the hosted Supportium. While it is empty, the website speaks only of the open source one. */
@@ -228,9 +230,9 @@ const setup = `
 </section>
 <section class="faq"><h2>Good to know</h2><div>${questions.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>
 <footer>${face(LIME)}<p>Ask the bot in the corner.<br>It knows this page.</p>
-  <nav aria-label="More"><a href="#shop">Example shop</a><a href="#demo">Demo</a><a href="#start">First steps</a><a href="${DOCS}">Docs</a><a href="#get">${HOSTED ? 'Free or hosted' : 'Get it'}</a>${REPO ? `<a href="${REPO}">GitHub</a>` : ''}</nav><small>Supportium ${VERSION}, Apache 2.0</small></footer>`;
+  <nav aria-label="More"><a href="#shop">Example shop</a><a href="#demo">Demo</a><a href="#start">First steps</a><a href="${DOCS}">Docs</a><a href="#get">${HOSTED ? 'Free or hosted' : 'Get it'}</a>${REPO ? `<a href="${REPO}">GitHub</a>` : ''}<a href="${CHAT}">Discord</a></nav><small>Supportium ${VERSION}, Apache 2.0</small></footer>`;
 
 // GitHub and Product Hunt open in a new tab, so the website stays where it was.
-export const newTab = (html: string) => html.replace(/<a (?=[^>]*href="https:\/\/(?:github|www\.producthunt)\.com\/)(?![^>]*target=)/g, '<a target="_blank" rel="noopener" ');
+export const newTab = (html: string) => html.replace(/<a (?=[^>]*href="https:\/\/(?:github\.com|www\.producthunt\.com|discord\.gg)\/)(?![^>]*target=)/g, '<a target="_blank" rel="noopener" ');
 
 export const landing = newTab(`${hero}<main>${how}${teams}${skills}${builtIn}${handover}${around}${doors}${get}${setup}</main>`.replace(/>\n\s*</g, '><'));

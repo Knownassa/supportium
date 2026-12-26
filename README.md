@@ -20,6 +20,7 @@
   <a href="https://supportium.itsthesa.com/docs/"><img src="https://img.shields.io/badge/docs-read%20them-c6de41?labelColor=0b2328" alt="Read the docs"></a>
   <a href="https://supportium.itsthesa.com/roadmap/"><img src="https://img.shields.io/badge/roadmap-what%20comes%20next-c6de41?labelColor=0b2328" alt="Roadmap"></a>
   <a href="https://github.com/Knownassa/supportium/issues"><img src="https://img.shields.io/github/issues/Knownassa/supportium?color=c6de41&amp;labelColor=0b2328" alt="Open issues"></a>
+  <a href="https://discord.gg/tCdppKpEgq"><img src="https://img.shields.io/badge/Discord-join%20the%20chat-c6de41?labelColor=0b2328&amp;logo=discord&amp;logoColor=white" alt="Supportium on Discord"></a>
 </p>
 
 <p align="center">
@@ -168,7 +169,7 @@ While `npm run dev` is running, an example shop with the chat on it is at <http:
 
 </details>
 
-This is version 1.8.1. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md).
+This is version 1.8.1. See [what changed](CHANGELOG.md), [what is tested and what is planned](docs/plan.md), and [how to help](CONTRIBUTING.md). Questions and ideas are welcome on [Discord](https://discord.gg/tCdppKpEgq).
 
 Read [SECURITY.md](SECURITY.md) before you put Supportium on a public address.
 

@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for helping. For anything larger than a fix, open an issue first so we can agree on the shape.
+Thank you for helping. For anything larger than a fix, open an issue first so we can agree on the shape. Questions are welcome on [Discord](https://discord.gg/tCdppKpEgq).
 
 1. `npm install`, then `npm run dev`.
 2. Keep `src/core` free of server and browser code. It runs in both.
