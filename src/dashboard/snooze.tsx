@@ -24,7 +24,7 @@ export const Snoozer = ({ put, close }: { put: (until: string, note: string) => 
       <header><h2>Snooze until</h2><Button icon="x" look="quiet" aria-label="Do not snooze" onClick={close} /></header>
       <p>If they write before then, it comes back at once, for the whole team.</p>
       <label><Icon name="lock" size={17} /><input value={note} maxLength={4000} placeholder="A note for your team, such as what you are waiting for" aria-label="A note for your team" autoComplete="off" onChange={(e) => setNote(e.target.value)} /></label>
-      <div className="whens">{times().map(([name, d]) => <button key={name} type="button" disabled={busy} onClick={() => pick(d)}><b>{name}</b><i>{moment(d.toISOString()).replace(/^(today|tomorrow) at /, '')}</i></button>)}</div>
+      <div className="whens">{times().map(([name, d]) => <button key={name} type="button" disabled={busy} onClick={() => pick(d)}><b>{name}</b><i>{moment(d.toISOString()).replace(/^(today|tomorrow) at /, '').replace(' at ', ', ')}</i></button>)}</div>
       <form onSubmit={(e) => { e.preventDefault(); if (own && own.getTime() > Date.now()) pick(own); }}>
         <input type="datetime-local" value={day} min={typed(new Date())} aria-label="Another day and time" onChange={(e) => setDay(e.target.value)} />
         <Button type="submit" disabled={busy || !own || !(own.getTime() > Date.now())}>Snooze until then</Button>

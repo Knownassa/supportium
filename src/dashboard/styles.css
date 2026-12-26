@@ -61,7 +61,7 @@ body{margin:0}
 .talk>header{display:flex;align-items:center;gap:8px;min-height:66px;padding:10px 14px}
 .who{display:flex;align-items:center;gap:11px;margin-right:auto;padding:5px 15px 5px 7px;border:0;border-radius:24px;background:none;text-align:left}.who:hover:enabled{background:var(--soft)}
 .desk .who h1{font-size:18px;font-weight:680;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.state{flex:none;padding:2px 10px;border-radius:9px;background:var(--soft);color:var(--mute);font-size:13.5px;font-weight:600;white-space:nowrap}.state.waiting{background:light-dark(#ffe3cd,#4a2b14);color:var(--warm)}.state.person{color:var(--ink)}
+.state{flex:none;padding:2px 10px;border-radius:9px;background:var(--soft);color:var(--mute);font-size:13.5px;font-weight:600;white-space:nowrap}.state.waiting{background:light-dark(#ffe3cd,#4a2b14);color:var(--warm)}.state.person{color:var(--ink)}.state.resting{background:var(--soft);color:var(--mute)}
 .feed{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:6px clamp(16px,3vw,34px) 26px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .feed>div{display:flex;flex-direction:column;gap:16px;max-width:800px;min-height:100%;margin:0 auto}
 .intro{display:flex;flex-direction:column;align-items:center;gap:6px;margin:auto 0 10px;padding:26px 0 14px;text-align:center}.desk .intro h2{margin-top:10px;font-size:25px;letter-spacing:-.02em}.intro p{max-width:46ch;color:var(--mute)}

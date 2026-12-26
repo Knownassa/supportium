@@ -36,7 +36,7 @@ const Notes = ({ b, chat }: { b: Brief; chat: Chat }) => {
 
 /** One visitor's chat, and a place to step in. */
 export const Inbox = () => {
-  const { state: s, call, act, go, id, transport } = useDesk();
+  const { state: s, call, act, go, id, transport, setPanel } = useDesk();
   const [chat, setChat] = useState<Chat | null>(null);
   const [aside, setAside] = useState(false);
   /** Picking when this ticket comes back. */
@@ -97,6 +97,8 @@ export const Inbox = () => {
   const open = chat.status !== 'solved';
   const next = s.conversations.filter((c) => waits(c) && c.id !== chat.id).at(-1);
   const solve = () => change('solve', 'Marked as solved');
+  // On a small screen the details lie over the chat, where the times are.
+  const pick = (on: boolean) => { setPicking(on); if (on && innerWidth < 1200) setPanel(false); };
   const wake = () => change('wake', 'It is back');
   const put = (until: string, text: string) => change('snooze', `Snoozed until ${moment(until)}`, { until, text }).then((r) => { if (r) setPicking(false); });
   const does = (key: string, icon: string, name: string, about: string, run: Item['run'], find = ''): Item => ({ key, icon, name, about, run, find });
@@ -110,7 +112,7 @@ export const Inbox = () => {
     ...(open && !aside ? [does('see', 'screen', 'Ask to see their screen', 'They see the picture first, and say yes or no', () => void change('see', 'Asked. You see it here once they agree'), 'screenshot picture share page look privacy')] : []),
     ...(open ? [does('solve', 'check', 'Mark as solved', 'Ctrl and Enter sends your reply and does this too', () => solve(), 'close done finish')] : []),
     ...(open && !(joined && mine) ? [does('join', 'people', joined ? 'Take over' : 'Join the chat', 'The visitor sees you there', () => void change('join'))] : []),
-    ...(live ? [resting ? does('wake', 'clock', 'Bring it back now', `Snoozed until ${moment(z.until)}`, () => void wake(), 'snooze unsnooze open') : does('snooze', 'clock', 'Snooze', 'Until a day you pick, or until they write', () => setPicking(true), 'later wait remind tomorrow pause')] : []),
+    ...(live ? [resting ? does('wake', 'clock', 'Bring it back now', `Snoozed until ${moment(z.until)}`, () => void wake(), 'snooze unsnooze open') : does('snooze', 'clock', 'Snooze', 'Until a day you pick, or until they write', () => pick(true), 'later wait remind tomorrow pause')] : []),
     ...(live ? [does('bot', 'bots', `Give back to ${bot?.name}`, 'It answers again', () => void change('bot', `${bot?.name} is back`), 'return')] : []),
     ...(open && t ? s.teams.filter((g) => g.id !== team?.id).map((g) => does(g.id, 'stack', `Move to ${g.name}`, 'They are told at once', () => void change('team', `${g.name} has it now`, { teamId: g.id }), 'team hand over')) : []),
     ...(next ? [does('next', 'ticket', 'Next visitor who waits', next.visitor, () => go('inbox', next.id), 'ticket')] : []),
@@ -127,13 +129,13 @@ export const Inbox = () => {
   const worth = s.suggestions.findLast((d) => d.conversationIds.includes(id!));
   const join = <Button look={chat.status === 'waiting' ? 'main' : 'plain'} onClick={() => change('join')}>{joined ? 'Take over' : 'Join the chat'}</Button>;
   return <FilesContext.Provider value={files}>
-    <Room picture={<span className="turning" key={joined ? chat.personId : 'bot'}>{joined && who ? <Avatar p={who} size={36} /> : <Face color={bot?.color ?? '#c6de41'} size={36} />}</span>} title={chat.visitor} tag={<span className={`state ${chat.status}`}>{status}</span>}
-      tools={chat.status !== 'solved' && <>{!(joined && mine) && <span className="wide">{join}</span>}<Button className="wide" look={joined && mine ? 'main' : 'plain'} icon="check" onClick={() => change('solve', 'Marked as solved')}>Mark as solved</Button>{live && !resting && <Button className="wide" icon="clock" aria-label="Snooze" title="Snooze" aria-expanded={picking} onClick={() => setPicking(!picking)} />}</>}
+    <Room picture={<span className="turning" key={joined ? chat.personId : 'bot'}>{joined && who ? <Avatar p={who} size={36} /> : <Face color={bot?.color ?? '#c6de41'} size={36} />}</span>} title={chat.visitor} tag={<span className={`state ${chat.status} ${resting ? 'resting' : ''}`}>{status}</span>}
+      tools={chat.status !== 'solved' && <>{!(joined && mine) && <span className="wide">{join}</span>}<Button className="wide" look={joined && mine ? 'main' : 'plain'} icon="check" onClick={() => change('solve', 'Marked as solved')}>Mark as solved</Button>{live && !resting && <Button className="wide" icon="clock" aria-label="Snooze" title="Snooze" aria-expanded={picking} onClick={() => pick(!picking)} />}</>}
       side={<div className="form">
         <dl>{t && <><dt>Ticket</dt><dd>#{t.number}</dd></>}{resting && <><dt>Snoozed</dt><dd>until {moment(z.until)}</dd></>}{until && <><dt>Expires</dt><dd>in {left(until)}</dd></>}{t?.email && <><dt>Email</dt><dd><a href={`mailto:${t.email}?subject=${encodeURIComponent(`Ticket #${t.number}: ${t.about.slice(0, 80)}`)}`}>{t.email}</a></dd></>}<dt>Answered by</dt><dd>{who && chat.status !== 'bot' && chat.status !== 'waiting' ? (mine ? 'You' : who.name) : bot?.name}</dd>{team && <><dt>Team</dt><dd>{team.name}</dd></>}<dt>Page</dt><dd>{chat.page || 'Unknown'}</dd><dt>Started</dt><dd>{new Date(chat.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</dd>{!agent && chat.used && <><dt>AI tokens</dt><dd>{allTokens(chat.used).toLocaleString('en')}</dd></>}</dl>
         {chat.status !== 'solved' && !(joined && mine) && join}
         {chat.status !== 'solved' && <Button icon="check" onClick={() => change('solve', 'Marked as solved')}>Mark as solved</Button>}
-        {live && <Button icon="clock" aria-expanded={resting ? undefined : picking} onClick={() => (resting ? wake() : setPicking(!picking))}>{resting ? 'Bring it back now' : 'Snooze'}</Button>}
+        {live && <Button icon="clock" aria-expanded={resting ? undefined : picking} onClick={() => (resting ? wake() : pick(!picking))}>{resting ? 'Bring it back now' : 'Snooze'}</Button>}
         {!!s.teams.length && chat.status !== 'solved' && t && <Field label="Move to another team" hint="They are told at once. Whoever answered steps back.">{(x) => <select id={x} value={team?.id ?? ''} onChange={(e) => change('team', `${s.teams.find((g) => g.id === e.target.value)?.name} has it now`, { teamId: e.target.value })}>{!team && <option value="">Everyone</option>}{s.teams.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>}</Field>}
         {live && <Button onClick={() => change('bot', `${bot?.name} is back`)}>Give back to {bot?.name}</Button>}
         {chat.messages.some((m) => m.from === 'person') && chat.status !== 'solved' && <p className="hint">Marking it as solved also turns the reply into a draft for the knowledge base.</p>}
