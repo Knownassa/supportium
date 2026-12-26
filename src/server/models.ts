@@ -139,8 +139,11 @@ const gather = async (body: ReadableStream<Uint8Array>, on: ReturnType<typeof fo
   return { usage, choices: [{ message: { content, tool_calls: calls.map(({ at: _, index: __, ...c }: ToolCall & { at: number; index?: number }) => ({ ...c, id: c.id || `call_${calls.length}` })) } }] };
 };
 
-/** Anything that speaks the chat completions format: OpenAI, OpenRouter, Gemini, Groq, Ollama and others. */
-export const openaiModel = (apiKey: string, model: string, baseUrl: string): Model => ({
+/**
+ * Anything that speaks the chat completions format: OpenAI, OpenRouter, Gemini, Groq, Ollama and others.
+ * more goes along with every request, such as the most tokens an answer may take.
+ */
+export const openaiModel = (apiKey: string, model: string, baseUrl: string, more: Record<string, unknown> = {}): Model => ({
   async run({ system, messages, tools, maxSteps, used, wrote }: ModelRequest) {
     const name = `${baseUrl} ${model}`;
     const turns: Record<string, unknown>[] = [{ role: 'system', content: system }, ...messages];
@@ -153,6 +156,7 @@ export const openaiModel = (apiKey: string, model: string, baseUrl: string): Mod
         signal: AbortSignal.timeout(TIMEOUT),
         headers: { 'content-type': 'application/json', ...(apiKey && { authorization: `Bearer ${apiKey}` }) },
         body: JSON.stringify({
+          ...more,
           model,
           messages: turns,
           ...(live && { stream: true, stream_options: { include_usage: true } }),

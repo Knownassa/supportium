@@ -2,6 +2,7 @@
 // follows the pointer, and a real Supportium bot in the corner.
 
 import { mountChat, type Chat } from '../widget/chat.ts';
+import { farAway } from './far.ts';
 import { seedGuide } from './guide-data.ts';
 import { REPO, VERSION, team } from './landing.ts';
 import { openTab } from './tab.ts';
@@ -159,7 +160,9 @@ export const startLanding = (page: HTMLElement) => {
   try { localStorage.removeItem('supportium:bot_guide'); } catch { /* storage may be blocked */ }
   let chat: Chat | undefined;
   const { transport } = openTab(seedGuide);
-  void mountChat({ door: 'bot_guide', transport, scope: page, into: page }).then((c) => (chat = c));
+  // The official website answers with an AI model, from a server of its own. Any other copy answers inside the tab.
+  const server = document.querySelector<HTMLMetaElement>('meta[name="supportium-bot"]')?.content;
+  void mountChat({ door: 'bot_guide', transport: server ? farAway(server, transport) : transport, scope: page, into: page }).then((c) => (chat = c));
   for (const b of $$('[data-tour]')) b.addEventListener('click', () => void chat?.ask('Show me around'));
 
   const example = $<HTMLFormElement>('[data-try]');
