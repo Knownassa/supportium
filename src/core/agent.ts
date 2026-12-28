@@ -1,5 +1,5 @@
 import { inWords } from './attach.ts';
-import { heldBack, namedIn, upTo } from './careful.ts';
+import { heldBack, stepsInWords, namedIn, upTo } from './careful.ts';
 import { botSkills, mainBot, team } from './crew.ts';
 import { lines } from './lines.ts';
 import { botNamed, deskRules, newBot, otherWay } from './maker.ts';
@@ -39,6 +39,8 @@ export interface TurnInput {
   /** What the visitor said, or what happened on the page. */
   text: string;
   page: PageMap | null;
+  /** The chat is a page of its own, as in a mobile app. There is nothing beside it to point at, so bots use words. */
+  alone?: boolean;
   pin?: Pin;
   /** What came with this message. */
   files?: Attached[];
@@ -207,8 +209,9 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
 
   // Each pass is one bot. A hand-off starts another pass with the new bot.
   for (let pass = 0; pass < 3 && !answered; pass++) {
-    const bot = store.get('bots', out.botId);
-    if (!bot) throw new Error('This bot no longer exists.');
+    const found = store.get('bots', out.botId);
+    if (!found) throw new Error('This bot no longer exists.');
+    const bot = input.alone ? { ...found, guide: false } : found;
     const skills = botSkills(store, bot);
     const teammates = members.filter((b) => b.id !== bot.id && !passed.includes(b.id));
     let next: Bot | undefined;
@@ -452,6 +455,7 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
               more.push(`${steps.length ? 'The walkthrough' : 'Your cursor'} stops before “${stop}”, because a press there deletes or cancels something. Say so, and that a person from the team can do it with them. A button to reach a person appears under your reply.`);
             }
           }
+          if (skill.walkthrough.length && !bot.guide) more.push(`You have no cursor here. Tell the visitor these steps in words, all of them, in this order:\n${stepsInWords(upTo(skill.walkthrough, null).steps)}`);
           if (skill.form.length) {
             out.formSkillId = skill.id;
             more.push('This skill has a form. It appears under your reply, so do not ask for those details yourself.');

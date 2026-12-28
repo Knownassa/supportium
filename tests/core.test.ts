@@ -88,6 +88,17 @@ test('without a model: a group passes the question on and runs a walkthrough', a
   assert.equal(c.messages.at(-1)!.guide?.steps.length, 3);
 });
 
+test('a chat that is a page of its own gets the steps in words, and no tour is noted as a gap', async () => {
+  const { visit, store } = setup();
+  const v = await visit();
+  const c = await v.post('message', { text: 'I want to change my delivery address', page: null, alone: true });
+  const m = c.messages.at(-1)!;
+  assert.equal(m.guide, undefined);
+  assert.match(m.text, /^1\. .+\n2\. .+\n3\. .+$/);
+  assert.match((await v.post('message', { text: 'Show me around', page: null, alone: true })).messages.at(-1)!.text, /only our chat/);
+  assert.equal(store.list('suggestions').length, 0);
+});
+
 test('without a model: a damaged print opens the reprint form, and sending it reaches the inbox', async () => {
   const { visit, store } = setup();
   const v = await visit();

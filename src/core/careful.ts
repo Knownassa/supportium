@@ -53,6 +53,11 @@ export const upTo = (steps: WalkStep[], page?: PageMap | null) => {
   const at = steps.findIndex((s) => heldBack(s, page));
   return at < 0 ? { steps, stop: '' } : { steps: steps.slice(0, at), stop: heldBack(steps[at], page) };
 };
+/** A walkthrough for where there is no cursor: its comments, one after the other. */
+export const stepsInWords = (steps: WalkStep[]) => {
+  const said = steps.map((s) => s.say.trim()).filter(Boolean);
+  return said.length > 1 ? said.map((s, i) => `${i + 1}. ${s}`).join('\n') : (said[0] ?? '');
+};
 /** Something on this page that the answer names, and that a cursor stays away from. */
 export const namedIn = (text: string, page?: PageMap | null) => {
   const said = text.toLowerCase();

@@ -379,9 +379,9 @@ export const createApp = (host: Host) => {
     if (o.wantsPerson) live.handOver(c, message);
   };
 
-  const turn = async (c: Conversation, asked: string, page: PageMap | null, pin?: Message['pin'], files?: Attached[], live?: Request['wrote']): Promise<Turned> => {
+  const turn = async (c: Conversation, asked: string, page: PageMap | null, pin?: Message['pin'], files?: Attached[], live?: Request['wrote'], alone = false): Promise<Turned> => {
     const s = settings();
-    const input: TurnInput = { store, settings: s, conversation: c, text: asked, page, pin, files, openFile: async (id) => (await attach.open(c, id)).data, runAction: act, wrote: live, away: inShort(s.hours, new Date(now())) };
+    const input: TurnInput = { store, settings: s, conversation: c, text: asked, page, alone, pin, files, openFile: async (id) => (await attach.open(c, id)).data, runAction: act, wrote: live, away: inShort(s.hours, new Date(now())) };
     // The model that answered runs on the owner's own plan, so it is not on the daily limit.
     let paid = false;
     /** The model whose words the visitor reads. */
@@ -525,7 +525,7 @@ export const createApp = (host: Host) => {
       // While a person is in charge the bot stays quiet.
       if (c.status === 'person' || live.hushed(c)) return;
       const began = c.messages.length;
-      const done = await turn(before, said, page, pin, files, wrote);
+      const done = await turn(before, said, page, pin, files, wrote, body.alone === true);
       finish(c, began, (fresh) => settle(fresh, done, said));
       return;
     }

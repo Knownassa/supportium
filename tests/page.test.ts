@@ -892,6 +892,9 @@ test('the chat can be a page of its own, for a mobile app', async () => {
   box.dispatchEvent(new dom.window.Event('input'));
   page.querySelector('form.bar')!.dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
   await until('an answer', () => !page.querySelector('.think,.draft') && page.querySelector('.m:not(.mine) .b'));
+  // The steps that the cursor would have shown, in words.
+  assert.match(text([...page.querySelectorAll('.m:not(.mine) .b')].at(-1)), /^Your saved addresses|^\S.*Addresses/);
+  assert.doesNotMatch(text(page.querySelector('.log')), /cursor/i);
   assert.equal(button(page, 'Show me'), undefined);
   assert.equal(page.querySelector<HTMLElement>('.cursor')?.closest<HTMLElement>('.guide')?.hidden, true);
   assert.deepEqual(errors, []);

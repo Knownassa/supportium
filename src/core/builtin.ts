@@ -3,7 +3,7 @@
 // things on the page. It never makes anything up, because it cannot write.
 
 import type { Outcome, TurnInput } from './agent.ts';
-import { upTo } from './careful.ts';
+import { stepsInWords, upTo } from './careful.ts';
 import { botSkills, mainBot, team } from './crew.ts';
 import { lines } from './lines.ts';
 import { wish } from './maker.ts';
@@ -74,6 +74,8 @@ export const runBuiltin = (input: TurnInput): Outcome => {
   const out: Outcome = { text: '', basis: 'chat', botId: conversation.botId, sourceIds: [], notes: [] };
   let bot = store.get('bots', out.botId);
   if (!bot) throw new Error('This bot no longer exists.');
+  /** May this bot use its cursor, and is there anything to point at? */
+  const guides = () => bot!.guide && !input.alone;
 
   // The owner may want a new bot, or one that works another way.
   const wanted = conversation.own && members[0]?.id === mainBot(store)?.id ? wish(store, text) : null;
@@ -133,7 +135,7 @@ export const runBuiltin = (input: TurnInput): Outcome => {
     .sort((a, b) => b.score - a.score)[0]?.s;
 
   // Supportium's own skills step in where the owner wrote none for this.
-  if (!skill && page && bot.guide && !pin) {
+  if (!skill && page && guides() && !pin) {
     if (FORM.test(text) && has(settings, 'form') && page.items.some((i) => i.problem || i.role === 'field' || i.role === 'menu')) {
       const open = page.items.filter((i) => i.problem && !i.careful).slice(0, 6);
       if (open.length) return { ...out, basis: 'skill', text: say.fix(open.length), guide: { goal: say.fixGoal, steps: open.map((i) => at(i, say.problem[i.problem!])), start: true } };
@@ -146,26 +148,31 @@ export const runBuiltin = (input: TurnInput): Outcome => {
     }
   }
 
+  // A tour of nothing is not a gap in the knowledge base.
+  if (!skill && input.alone && TOUR.test(text)) return { ...out, text: say.alone };
+
   const answer = known(articles, question);
   const ours = [bot.name, page?.title ?? '', (page?.title ?? '').split(/\s+[|–—·-]\s+/).at(-1)!];
   // Something on this page that they ask about, and that no cursor should point at.
-  const held = bot.guide && page ? onPage(page.items.filter((i) => i.careful), question, ours) : undefined;
+  const held = guides() && page ? onPage(page.items.filter((i) => i.careful), question, ours) : undefined;
+  let told = '';
   if (held) out.offer = { why: 'careful', thing: held.label };
   if (skill) {
     const { steps, stop } = upTo(skill.walkthrough, page);
-    if (steps.length && bot.guide) out.guide = { goal: skill.name, steps, start: !answer, skillId: skill.id };
-    if (stop && bot.guide) out.offer = { why: 'careful', thing: stop };
+    if (!guides()) told = stepsInWords(steps);
+    if (steps.length && guides()) out.guide = { goal: skill.name, steps, start: !answer, skillId: skill.id };
+    if (stop && (guides() || told)) out.offer = { why: 'careful', thing: stop };
     if (skill.form.length) out.formSkillId = skill.id;
   }
   if (answer) {
     const close = answer.match < CERTAIN && !skill;
     return { ...out, basis: 'knowledge', text: close ? `${say.close}\n\n${answer.text}` : answer.text, sourceIds: [answer.article.id], ...(close ? { offer: out.offer ?? { why: 'unsure' }, draft: { question, title: question, body: '' } } : {}) };
   }
-  if (skill && (out.guide || out.formSkillId || skill.steps))
-    return { ...out, basis: 'skill', text: out.guide ? say.follow : out.formSkillId ? say.form : skill.steps };
+  if (skill && (out.guide || out.formSkillId || told || skill.steps))
+    return { ...out, basis: 'skill', text: out.guide ? say.follow : out.formSkillId ? say.form : told || skill.steps };
   if (out.offer?.thing) return { ...out, basis: 'page', text: say.careful(out.offer.thing) };
 
-  const item = bot.guide && page ? onPage(page.items, question, ours) : undefined;
+  const item = guides() && page ? onPage(page.items, question, ours) : undefined;
   if (item && page) {
     const where = page.headings[0] || page.title;
     return {

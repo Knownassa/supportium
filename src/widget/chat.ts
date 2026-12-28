@@ -453,7 +453,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     box.dispatchEvent(new Event('input'));
     talk = talk ?? { id: '', status: 'bot', botId: lead.id, messages: [] };
     talk.messages.push({ id: 'now', from: 'visitor', text: said, at: '', unsure: false, ...(along.length && { files: along }), ...(held && { pin: held }) });
-    const ok = await call('message', { text: said, page: look(), ...(along.length && { files: along.map((f) => f.id) }), ...(held && { pin: held }) });
+    const ok = await call('message', { text: said, page: look(), ...(page && { alone: true }), ...(along.length && { files: along.map((f) => f.id) }), ...(held && { pin: held }) });
     if (!ok) {
       talk.messages = talk.messages.filter((m) => m.id !== 'now');
       if (!box.value) box.value = said;
