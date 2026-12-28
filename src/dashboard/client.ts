@@ -88,6 +88,8 @@ export interface Desk {
   tryBot: (door: string, ask?: string) => void;
   /** Shows the help center, where it has no address of its own. */
   openHelp?: (path?: string) => void;
+  /** Opens the chat as a page. On a real server it has an address of its own. */
+  openChat?: () => void;
   /** Shows the website in the recording state. Only the demo has one of its own. */
   record?: (code: string) => void;
   transport: Transport;

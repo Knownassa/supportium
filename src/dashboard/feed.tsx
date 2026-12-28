@@ -168,11 +168,9 @@ export const useTalk = (door: string) => {
   };
 };
 
-/** The one line that puts the chat on a website, ready to copy. The main bot opens it. Only a group from before 1.6 is still named in it. */
-export const ScriptLine = ({ door = MAIN, children }: { door?: string; children?: ReactNode }) => {
-  const { base } = useDesk();
+/** Code to paste, with a button that copies it. */
+export const Code = ({ code, children }: { code: string; children?: ReactNode }) => {
   const [done, setDone] = useState(false);
-  const code = `<script src="${base || 'https://your-server'}/widget.js"${door === MAIN ? '' : ` data-bot="${door}"`} defer></script>`;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code);
@@ -183,4 +181,10 @@ export const ScriptLine = ({ door = MAIN, children }: { door?: string; children?
     }
   };
   return <><pre tabIndex={0}>{code}</pre><div className="row"><Button icon={done ? 'check' : 'copy'} onClick={copy}>{done ? 'Copied' : 'Copy'}</Button>{children}</div></>;
+};
+
+/** The one line that puts the chat on a website, ready to copy. The main bot opens it. Only a group from before 1.6 is still named in it. */
+export const ScriptLine = ({ door = MAIN, children }: { door?: string; children?: ReactNode }) => {
+  const { base } = useDesk();
+  return <Code code={`<script src="${base || 'https://your-server'}/widget.js"${door === MAIN ? '' : ` data-bot="${door}"`} defer></script>`}>{children}</Code>;
 };

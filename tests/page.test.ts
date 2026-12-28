@@ -870,3 +870,29 @@ test('a new owner signs up and goes through every step to a bot that knows somet
   await until('a calm home page', () => !/steps are done/.test(text(mine())));
   assert.deepEqual(errors, []);
 });
+
+test('the chat can be a page of its own, for a mobile app', async () => {
+  await visit('demo');
+  await press(() => desk().querySelector('.roster')!, 'Settings');
+  const main = () => desk().querySelector('main')!;
+  await press(main, 'Chat on your website');
+  await press(main, 'As a page');
+  await until('the address and the code', () => /your-server\/chat.*data-page="#support" defer/.test(text(main())) && !/before <\/body>/.test(text(main())));
+  await press(main, 'See it');
+  await until('the page', () => at() === 'chat');
+  const page = await until('the chat in it', () => d.querySelector('.phone supportium-chat')?.shadowRoot);
+  await until('it open', () => !page.querySelector<HTMLElement>('.panel')!.hidden);
+  const hidden = (s: string) => page.querySelector<HTMLElement>(s)!.hidden;
+  assert.ok(page.querySelector('.wrap.page') && hidden('.launch') && hidden('.tool.back') && hidden('[aria-label="Close"]') && hidden('[aria-label="Point at something on the page"]'));
+  // Nothing takes it off the screen, and nothing beside it is pointed at.
+  page.querySelector('.panel')!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.equal(hidden('.panel'), false);
+  const box = page.querySelector('textarea')!;
+  box.value = 'How do I change my delivery address?';
+  box.dispatchEvent(new dom.window.Event('input'));
+  page.querySelector('form.bar')!.dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
+  await until('an answer', () => !page.querySelector('.think,.draft') && page.querySelector('.m:not(.mine) .b'));
+  assert.equal(button(page, 'Show me'), undefined);
+  assert.equal(page.querySelector<HTMLElement>('.cursor')?.closest<HTMLElement>('.guide')?.hidden, true);
+  assert.deepEqual(errors, []);
+});

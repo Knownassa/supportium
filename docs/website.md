@@ -16,6 +16,43 @@ Add your site's address in **Settings** first. Other sites are turned away.
 
 If your site sends a Content Security Policy, allow your Supportium address in `script-src` and `connect-src`, and inline styles in `style-src`.
 
+## As a page, for a mobile app
+
+The chat does not have to live in the corner. It can fill a page of its own. In **Settings**, **Chat on your website**, press **As a page** and copy what you need.
+
+**In a mobile app:** open this address in your app's web view, or link to it:
+
+```
+https://support.example.com/chat
+```
+
+It fills the screen, stays above the phone's keyboard, keeps clear of the notch, and speaks the visitor's language. You can add to the address:
+
+- `?back` shows an arrow back at the top. In React Native your web view gets the message `supportium:back`. On iOS the message goes to a handler named `supportium`. Anywhere else the browser goes back
+- `?lang=bn` or `?lang=en` picks the language yourself
+
+Two settings on the app's side: Android web views need DOM storage switched on, or the chat starts new each time. For photos and voice messages, the app has to ask for the camera and the microphone itself.
+
+**In a page of your website or web app:** give the chat an element to fill, of any size:
+
+```html
+<div id="support" style="height: 100dvh"></div>
+<script src="https://support.example.com/widget.js" data-page="#support" defer></script>
+```
+
+`data-page` without a name fills the whole screen.
+
+**From your own menu:** leave the corner empty, and open the chat as a page when someone presses Help:
+
+```html
+<script src="https://support.example.com/widget.js" data-bubble="off" defer></script>
+<button onclick="Supportium.page()">Help</button>
+```
+
+`Supportium.page('#support')` moves the chat into an element, for apps that change pages without loading them. `Supportium.bubble()` takes it out again. It stays the same chat all along.
+
+On a page there is nothing beside the chat, so bots explain in words there and keep their cursor to themselves.
+
 ## What the guide can see
 
 With each question the chat sends the page's title, its headings, and the labels of links, buttons and fields. For a field it also sends whether the browser or your page says that something is missing or wrong, such as "required and still empty". It never sends what a visitor typed into your page.

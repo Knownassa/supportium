@@ -38,6 +38,7 @@ export interface DashboardProps {
   record?: (code: string) => void;
   /** How this place shows the help center. Without it, its own address opens. */
   openHelp?: (path?: string) => void;
+  openChat?: () => void;
   /** Changes when something outside the dashboard changed the data. */
   tick?: number;
   start?: PageName;
@@ -67,7 +68,7 @@ const fromHash = (): [PageName, string?] => {
   return p in VIEWS ? [p as PageName, id] : ['home'];
 };
 
-export const Dashboard = ({ call, transport, base, hash, signOut, places, users, joinAt, notice, account, record, openHelp, tick, start = 'home', away }: DashboardProps) => {
+export const Dashboard = ({ call, transport, base, hash, signOut, places, users, joinAt, notice, account, record, openHelp, openChat, tick, start = 'home', away }: DashboardProps) => {
   const [state, setState] = useState<State | null>(null);
   const [[page, id], setPlace] = useState<[PageName, string?]>(() => (hash ? fromHash() : [start]));
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -135,7 +136,7 @@ export const Dashboard = ({ call, transport, base, hash, signOut, places, users,
   }, [trying, transport, load]);
 
   const desk = useMemo<Desk | null>(() => state && ({
-    state, call, go, id, base, transport, signOut, places, users, notice, account, record, openHelp, panel, joinAt: joinAt ?? ((code) => `${base}/?join=${code}`), setPanel, look,
+    state, call, go, id, base, transport, signOut, places, users, notice, account, record, openHelp, openChat, panel, joinAt: joinAt ?? ((code) => `${base}/?join=${code}`), setPanel, look,
     leave: () => { setInside(false); if (hash) history.replaceState(null, '', location.pathname); },
     setLook: (v) => {
       chooseLook(v);
@@ -153,7 +154,7 @@ export const Dashboard = ({ call, transport, base, hash, signOut, places, users,
         return null;
       }
     },
-  }), [state, call, go, id, base, transport, signOut, places, users, joinAt, notice, account, record, openHelp, load, panel, look, hash]);
+  }), [state, call, go, id, base, transport, signOut, places, users, joinAt, notice, account, record, openHelp, openChat, load, panel, look, hash]);
 
   if (!desk || !state) return <div className="boot">{toast ? toast.text : <Face color="#c6de41" size={72} />}</div>;
   // A teammate has visitors to answer, and a page about themselves.

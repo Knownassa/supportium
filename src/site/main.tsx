@@ -22,8 +22,8 @@ import { findSample, sampleModel, type Sample } from './sample.ts';
 import { mountShop, shopCss } from './shop.ts';
 import { openTab, type Tab } from './tab.ts';
 
-type View = 'home' | 'shop' | 'demo' | 'start' | 'help';
-const view = (): View => (/^#help(\/|$)/.test(location.hash) ? 'help' : (['shop', 'demo', 'start'] as const).find((v) => location.hash === `#${v}`) ?? 'home');
+type View = 'home' | 'shop' | 'demo' | 'start' | 'help' | 'chat';
+const view = (): View => (/^#help(\/|$)/.test(location.hash) ? 'help' : (['shop', 'demo', 'start', 'chat'] as const).find((v) => location.hash === `#${v}`) ?? 'home');
 // The demo was at #dashboard until 1.1. Links from then still work.
 const moved = () => { if (location.hash === '#dashboard') location.replace('#demo'); };
 moved();
@@ -47,7 +47,7 @@ const Example = () => {
 };
 
 const SAID: Record<View, string> = {
-  home: '', shop: 'An example shop, the way its customers see it.', demo: 'The shop owner’s side, with sample data.', start: 'What a new owner sees first.', help: 'The public help center, made from the shop’s articles.',
+  home: '', shop: 'An example shop, the way its customers see it.', demo: 'The shop owner’s side, with sample data.', start: 'What a new owner sees first.', help: 'The public help center, made from the shop’s articles.', chat: 'The shop’s chat as a page, for a mobile app.',
 };
 const NOBODY = { name: 'Rupa Akter', email: 'rupa@nouka.example', password: 'an example password' };
 
@@ -79,6 +79,18 @@ const HelpCenter = ({ tab }: { tab: Tab }) => {
     for (const a of root.querySelectorAll<HTMLAnchorElement>('.toc a')) a.addEventListener('click', (e) => { e.preventDefault(); root.getElementById(decodeURIComponent(a.hash.slice(1)))?.scrollIntoView({ behavior: 'smooth' }); });
   }, [at, q, here, tab]);
   return <div ref={box} className="helpcenter" />;
+};
+
+/** The chat as a page, the way a mobile app of the shop would show it. */
+const ChatPage = ({ tab }: { tab: Tab }) => {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let chat: Chat | undefined;
+    let off = false;
+    void mountChat({ door: 'main', transport: tab.transport, scope: box.current!, into: box.current!, fill: box.current! }).then((c) => { chat = c; if (off) c.destroy(); });
+    return () => { off = true; chat?.destroy(); };
+  }, [tab]);
+  return <div className="phone"><div ref={box} /></div>;
 };
 
 const Stage = ({ again }: { again: () => void }) => {
@@ -119,6 +131,7 @@ const Stage = ({ again }: { again: () => void }) => {
   // On a real website the dashboard opens it in a new tab. Here the shop is next door.
   const record = useCallback((code: string) => { location.hash = 'shop'; void chat.current?.record(code); }, []);
   const openHelp = useCallback((path = '') => { location.hash = `help${path && `/${path}`}`; }, []);
+  const openChat = useCallback(() => { location.hash = 'chat'; }, []);
   // The demo shows what each person of the shop sees. On a real server they log in.
   const [as, setAs] = useState('');
   const [crew, setCrew] = useState<Person[]>([]);
@@ -133,13 +146,14 @@ const Stage = ({ again }: { again: () => void }) => {
         <p>{SAID[at]} Nothing is saved.</p>
         {at !== 'start' && sample && <button type="button" className="ai" aria-pressed={ai} onClick={() => setAi(!ai)}><i />{ai ? 'AI answers on' : 'Turn on AI answers'}</button>}
         {at === 'demo' && <a href="#start">First steps</a>}
-        {at === 'help' && <a href="#demo">Back to the dashboard</a>}
+        {(at === 'help' || at === 'chat') && <a href="#demo">Back to the dashboard</a>}
         {at === 'start' && <a href="#demo">See a full one</a>}
         <button type="button" onClick={again}>Start over</button>
       </div>
       <div className="side" hidden={at !== 'shop'} ref={shop} />
-      <div className="side" hidden={at !== 'demo'}>{tab && owner && <Dashboard key={as} users={users} call={owner} transport={tab.transport} base="" tick={tick} record={record} openHelp={openHelp} away={at !== 'demo'} />}</div>
+      <div className="side" hidden={at !== 'demo'}>{tab && owner && <Dashboard key={as} users={users} call={owner} transport={tab.transport} base="" tick={tick} record={record} openHelp={openHelp} openChat={openChat} away={at !== 'demo'} />}</div>
       <div className="side" hidden={at !== 'help'}>{tab && <HelpCenter tab={tab} />}</div>
+      {at === 'chat' && <div className="side">{tab && <ChatPage tab={tab} />}</div>}
       <div className="side" hidden={at !== 'start'}><Fresh away={at !== 'start'} /></div>
     </div>
   );
@@ -158,7 +172,7 @@ const show = () => {
   landing.hidden = now !== 'home';
   app.hidden = now === 'home';
   document.documentElement.dataset.view = now;
-  document.title = now === 'shop' ? 'Example shop, Supportium' : now === 'demo' ? 'Demo, Supportium' : now === 'start' ? 'First steps, Supportium' : now === 'help' ? 'Example help center, Supportium' : 'Supportium';
+  document.title = now === 'shop' ? 'Example shop, Supportium' : now === 'demo' ? 'Demo, Supportium' : now === 'start' ? 'First steps, Supportium' : now === 'help' ? 'Example help center, Supportium' : now === 'chat' ? 'Example chat page, Supportium' : 'Supportium';
   if (now !== 'home' && !root) {
     root = createRoot(app);
     root.render(<StrictMode><Example /></StrictMode>);

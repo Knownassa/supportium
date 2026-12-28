@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
-import { forgive, https, ip, limited, readBody, sameSite, send, serveApi, serveHelp, servePage, type Who } from './http.ts';
+import { forgive, https, ip, limited, readBody, sameSite, send, serveApi, serveChat, serveHelp, servePage, type Who } from './http.ts';
 import { BackupError, makeBackup, restoreBackup, tidyBackups, type Place } from './backup.ts';
 import { openTeam } from './team.ts';
 import { checkPassword, hashPassword, sha } from './vault.ts';
@@ -244,7 +244,8 @@ export const server = createServer((req, res) => {
         console.error(e);
         if (!res.headersSent) send(res, 500, { error: 'Something went wrong here.' });
       });
-    } else if (path === '/' && env.HELP_HOST && req.headers.host === env.HELP_HOST) {
+    } else if (path === '/chat') serveChat(req, res, url, workspace);
+    else if (path === '/' && env.HELP_HOST && req.headers.host === env.HELP_HOST) {
       res.writeHead(302, { location: '/help' });
       res.end();
     } else servePage(req, res, path, dist, path.startsWith('/example') ? { fallback: 'example.html' } : {});

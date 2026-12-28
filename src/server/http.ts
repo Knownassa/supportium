@@ -1,8 +1,9 @@
 import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
-import { brandOf, letterIcon } from '../core/brand.ts';
+import { brandOf, chatColor, letterIcon } from '../core/brand.ts';
 import { markOf } from '../core/check.ts';
+import { behind, MAIN } from '../core/crew.ts';
 import { MAX_FILE } from '../core/files.ts';
 import { helpHits, helpPage, helpScript, helpStyle, helpVote } from '../core/help.ts';
 import type { Workspace } from './workspace.ts';
@@ -192,6 +193,25 @@ export const servePage = (req: IncomingMessage, res: ServerResponse, path: strin
   });
   if (req.method === 'HEAD') return res.end();
   createReadStream(file).pipe(res);
+};
+
+/** The chat as a page of its own, for a mobile app or a link. The words in it follow the visitor's language. */
+export const serveChat = (req: IncomingMessage, res: ServerResponse, url: URL, { app, store, at }: Workspace) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Not possible.' });
+  const s = app.settings();
+  const { icon } = brandOf(s);
+  // The colour of the chat's own top, so that nothing flashes before it is there.
+  const color = attr(chatColor(s, behind(store, MAIN).bots[0] ?? brandOf(s)));
+  const lang = (url.searchParams.get('lang') ?? req.headers['accept-language'] ?? '').toLowerCase().startsWith('bn') ? 'bn' : 'en';
+  res.writeHead(200, {
+    'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', vary: 'accept-language', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin',
+    'x-frame-options': 'SAMEORIGIN', 'content-security-policy': POLICY,
+  });
+  if (req.method === 'HEAD') return res.end();
+  res.end(`<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>${attr(s.company || 'Support')}</title><meta name="robots" content="noindex"><meta name="theme-color" content="${color}"><link rel="icon" href="${attr(icon || `data:image/svg+xml,${encodeURIComponent(letterIcon(s.company || 'S', color))}`)}">
+<style>html{background:${color};--supportium-top:env(safe-area-inset-top);--supportium-bottom:env(safe-area-inset-bottom)}body{margin:0;height:100dvh;overflow:hidden}</style></head>
+<body><script src="${at}/widget.js" data-page${url.searchParams.has('back') ? ' data-back' : ''} defer></script></body></html>`);
 };
 
 const attr = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');

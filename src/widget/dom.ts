@@ -29,6 +29,7 @@ export const ICONS = {
   point: icon('<path d="M4 4l6.2 15.5 2.2-6.9 6.9-2.2L4 4Z"/>'),
   check: icon('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   close: icon('<path d="M6 6l12 12M18 6L6 18"/>'),
+  back: icon('<path d="M15 5l-7 7 7 7"/>'),
   fresh: icon('<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4.5V8h3.5"/>'),
   next: icon('<path d="m9 5 7 7-7 7"/>'),
   book: icon('<path d="M12 6.5C10 5 7.5 4.6 4 4.8v13.4c3.5-.2 6 .2 8 1.7 2-1.5 4.5-1.9 8-1.7V4.8c-3.5-.2-6 .2-8 1.7Zm0 0v13.4"/>'),

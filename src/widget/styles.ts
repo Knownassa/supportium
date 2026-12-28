@@ -123,5 +123,11 @@ form.ask .chip.main{min-height:46px;justify-content:center;border-radius:23px}fo
 .aim .ring{opacity:1;border-radius:10px}
 .hint{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);padding:11px 18px;border-radius:14px;background:#071c21;color:#fff;font-weight:600;box-shadow:0 10px 30px rgba(7,28,33,.35);max-width:calc(100vw - 32px)}
 @media(max-width:520px){.wrap{right:14px;bottom:14px}.wrap.open{right:0;bottom:0;left:0}.panel{position:static;width:100%;height:min(90dvh,740px);border-radius:28px 28px 0 0}}
+:host([page]){display:block;position:relative;width:100%;height:100%;min-height:min(420px,100dvh)}
+.wrap.page.page{--in:max(0px,calc(50% - 380px));position:absolute;z-index:auto;inset:0}
+.page .panel{position:absolute;inset:0;width:100%;height:100%;border-radius:0;box-shadow:none;animation:none}
+.page .top{padding:calc(12px + var(--supportium-top,0px)) calc(10px + var(--in)) 8px calc(16px + var(--in))}.page .top:has(.back:not([hidden])){padding-left:calc(6px + var(--in))}.back{margin-right:-6px}
+.page .hello .rich{padding-inline:calc(22px + var(--in))}.page .crew{padding-right:calc(22px + var(--in))}.page .log{padding-inline:calc(18px + var(--in))}
+.page .stub{margin-inline:calc(14px + var(--in))}.page .bar{margin-inline:calc(12px + var(--in))}.page .held{margin-inline:calc(16px + var(--in))}.page .foot{margin-bottom:calc(6px + var(--supportium-bottom,0px))}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 `;

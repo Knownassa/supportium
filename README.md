@@ -131,6 +131,8 @@ The last of the six steps does this with you. For another website later:
 <script src="https://support.example.com/widget.js" defer></script>
 ```
 
+For a mobile app, open `https://support.example.com/chat` instead: there the chat fills the screen. [More ways to use it as a page](docs/website.md#as-a-page-for-a-mobile-app)
+
 [What the guide can see, and how to keep parts of a page private](docs/website.md)
 
 ## Connect an AI model

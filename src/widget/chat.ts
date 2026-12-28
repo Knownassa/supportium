@@ -30,6 +30,12 @@ export interface Options {
   scope?: Element;
   /** Where the chat is added. */
   into?: Element;
+  /** The chat fills this from the start, in place of the bubble in the corner. */
+  fill?: Element;
+  /** Off for an app that opens the chat from its own menu, as a page. */
+  bubble?: boolean;
+  /** Shows a way back at the top of the page. */
+  back?: () => void;
   /** Fired after every change, for the live demo. */
   onChange?: (c: VisitorConversation) => void;
 }
@@ -42,7 +48,7 @@ interface Saved {
 
 const JOY = ['🎉', '✨', '💚', '🥳', '⭐', '🙌', '🎊'];
 
-export const mountChat = async ({ door: doorId, transport, scope = document.body, into = document.body, onChange }: Options) => {
+export const mountChat = async ({ door: doorId, transport, scope = document.body, into = document.body, fill, bubble: corner = true, back, onChange }: Options) => {
   const w = speak();
   const door: Door = await transport.get(`/api/door/${doorId}`);
   const host = document.createElement('supportium-chat');
@@ -71,6 +77,9 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
 
   let talk: VisitorConversation | null = null;
   let open = false;
+  /** The chat fills a place of its own. There is nothing beside it to show or to point at then. */
+  let page = false;
+  let leave: (() => void) | undefined;
   let sending = false;
   let hushed = false;
   let problem = '';
@@ -129,7 +138,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   };
   const known = (id?: string | null) => talk?.people?.find((x) => x.id === id);
   const dot = h('span', { class: 'dot', hidden: true });
-  const launch = h('button', { class: 'launch', type: 'button', 'aria-label': w.open, onclick: () => show(true) }, svg(faceSvg(lead.color), 'is'), dot);
+  const launch = h('button', { class: 'launch', type: 'button', hidden: !corner, 'aria-label': w.open, onclick: () => show(true) }, svg(faceSvg(lead.color), 'is'), dot);
   const log = h('div', { class: 'log', role: 'log', 'aria-live': 'polite' });
   const status = h('span', {}, w.online);
   const box = h('textarea', { rows: '1', placeholder: w.type, 'aria-label': w.type, maxlength: '2000' });
@@ -156,25 +165,30 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   /** A line in the input box: what went wrong with it just now. */
   const tellOff = (words = '') => { oops.textContent = words; oops.hidden = !words; };
   const talkbar = h('div', { class: 'talkbar', hidden: true });
+  /** What only makes sense with a page around the chat. */
+  const beside = [
+    takes.pictures && canShoot() && tool(ICONS.shot, w.shot, () => void snap()),
+    door.guide && tool(ICONS.point, w.point, () => aim()),
+  ].filter((x) => x !== false);
   const bar = h('form', { class: 'bar', onsubmit: (e: Event) => { e.preventDefault(); void send(box.value); } },
     oops, files && tray.el, files && kept, box,
     h('div', { class: 'tools' },
       files && picker, files && tool(ICONS.clip, w.attach, () => picker.click()),
-      takes.pictures && canShoot() && tool(ICONS.shot, w.shot, () => void snap()),
-      door.guide && tool(ICONS.point, w.point, () => aim()), h('span', { class: 'gap' }), mic, go),
+      ...beside, h('span', { class: 'gap' }), mic, go),
     talkbar);
   const head = h('div', { class: 'headpic' }, svg(faceSvg(lead.color), 'pic'));
   const title = h('b', {}, door.name);
   const reach = h('button', { class: 'tool', type: 'button', title: w.person, 'aria-label': w.person, onclick: () => void call('person', {}) }, svg(ICONS.person));
   const stub = h('div', { class: 'stub', hidden: true });
   const again = h('button', { class: 'tool', type: 'button', title: w.fresh, 'aria-label': w.fresh, onclick: () => fresh() }, svg(ICONS.fresh));
+  const close = h('button', { class: 'tool', type: 'button', title: w.close, 'aria-label': w.close, onclick: () => show(false) }, svg(ICONS.close));
+  const goBack = h('button', { class: 'tool back', type: 'button', title: w.back, 'aria-label': w.back, hidden: true, onclick: () => leave?.() }, svg(ICONS.back));
   const welcome = door.welcome || w.type;
   const panel = h('section', { class: 'panel', role: 'dialog', 'aria-label': door.name, hidden: true },
     h('div', { class: 'hat' },
-      h('header', { class: 'top' }, head,
+      h('header', { class: 'top' }, goBack, head,
         h('div', { class: 'who' }, title, status),
-        reach, again,
-        h('button', { class: 'tool', type: 'button', title: w.close, 'aria-label': w.close, onclick: () => show(false) }, svg(ICONS.close))),
+        reach, again, close),
       h('div', { class: `hello${welcome.length > 110 ? ' long' : ''}` }, h('div', {}, richText(welcome), crew))),
     h('div', { class: 'sheet' }, stub, log, held, bar, h('div', { class: 'drop', 'aria-hidden': 'true' }, svg(ICONS.file), w.dropHere),
       h('a', { class: 'foot', href: HOME, target: '_blank', rel: 'noopener', 'aria-label': `${w.by} ${w.site}` }, w.by, svg(faceSvg('#3fb6c9')), h('b', {}, 'Supportium'))));
@@ -244,7 +258,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     keep();
   }, door.shrink);
   const showGuide = (m: VisitorMessage, index = 0) => {
-    if (!m.guide || !saved) return;
+    if (!m.guide || !saved || page) return;
     saved.guide = { steps: m.guide.steps, index, messageId: m.id };
     const r = launch.hidden ? panel.getBoundingClientRect() : launch.getBoundingClientRect();
     const b = bot(m.botId);
@@ -293,7 +307,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
   };
   if (door.stuck && !nudged())
     unwatch = watchStuck(scope, (s) => {
-      if (open || guide.running) return;
+      if (open || !corner || guide.running) return;
       try {
         sessionStorage.setItem(NUDGED, '1');
       } catch {
@@ -416,7 +430,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     return a && h('p', { class: 'away' }, a.until ? w.backThen(new Date(a.until)) : w.away, a.note && h('span', {}, a.note));
   };
   /** What is on the page, in words. A picture of it only goes out after a yes. */
-  const look = () => readPage(scope);
+  const look = () => (page ? null : readPage(scope));
   const send = async (words: string, voice?: Attached) => {
     const said = words.trim();
     const typed = said === box.value.trim();
@@ -572,22 +586,39 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
 
   // ------------------------------------------------------------- drawing
   const show = (want: boolean) => {
-    if (open === want) return;
+    // A page has no bubble to go back into.
+    if (open === want || (page && !want)) return;
     open = want;
     panel.hidden = !want;
-    launch.hidden = want;
+    launch.hidden = want || !corner;
     wrap.classList.toggle('open', want);
     if (want) {
       nudge(null);
       dot.hidden = true;
       guide.stop(false);
       draw();
-      if (matchMedia('(hover: hover)').matches) box.focus();
+      if (!page && matchMedia('(hover: hover)').matches) box.focus();
       if (saved && talk) void refresh();
     } else {
       hush();
-      if (!guide.running) launch.focus({ preventScroll: true });
+      if (!guide.running && corner) launch.focus({ preventScroll: true });
     }
+  };
+  /** The same chat, as a page that fills a place, or back in the corner. */
+  const place = (where: Element | null, back?: () => void) => {
+    guide.stop(false, true);
+    nudge(null);
+    page = !!where;
+    leave = back;
+    goBack.hidden = !page || !back;
+    close.hidden = page;
+    for (const b of beside) b.hidden = page;
+    host.toggleAttribute('page', page);
+    wrap.classList.toggle('page', page);
+    panel.setAttribute('role', page ? 'region' : 'dialog');
+    (where ?? into).append(host);
+    if (page && open) draw();
+    show(page);
   };
 
   /** The ticket a visitor fills in to reach a person. */
@@ -704,7 +735,7 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     const out: Node[] = [];
     if (m.sources?.length)
       out.push(h('span', { class: 'src' }, h('span', { class: 'mark', role: 'img', 'aria-label': w.from }, svg(ICONS.book)), ...m.sources.map((s) => (/^https?:\/\//.test(s.url) ? h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.title) : h('span', {}, s.title)))));
-    if (m.guide) out.push(h('button', { class: `chip${m.guide.state === 'offered' ? ' main' : ''}`, type: 'button', onclick: () => showGuide(m) }, svg(ICONS.point), m.guide.state === 'offered' ? w.show : w.again));
+    if (m.guide && !page) out.push(h('button', { class: `chip${m.guide.state === 'offered' ? ' main' : ''}`, type: 'button', onclick: () => showGuide(m) }, svg(ICONS.point), m.guide.state === 'offered' ? w.show : w.again));
     if (m.confirm?.state === 'asking') {
       out.push(h('button', { class: 'chip main', type: 'button', onclick: () => void call('confirm', { messageId: m.id, yes: true }) }, w.yes));
       out.push(h('button', { class: 'chip', type: 'button', onclick: () => void call('confirm', { messageId: m.id, yes: false }) }, w.no));
@@ -783,6 +814,8 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
     ready();
   };
 
+  if (fill) place(fill, back);
+
   // Pick up where the last page left off, including half-way through a guide.
   if (saved) {
     const was = saved.guide;
@@ -807,6 +840,8 @@ export const mountChat = async ({ door: doorId, transport, scope = document.body
       return send(words);
     },
     reset: fresh,
+    /** Fills a place with the chat, such as the Support page of an app. Nothing puts it back in the corner. */
+    page: place,
     /** Another main colour, at once. A website gets it with the next page. */
     dye,
     destroy() {

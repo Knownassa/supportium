@@ -307,6 +307,18 @@ test('the help center is a public page of its own, and only once the owner switc
   for (const email of [rupa.email, 'nobody@nouka.example']) assert.deepEqual((await send('POST', '/api/auth/forgot', { email }, { cookie: '' })).body, {});
 });
 
+test('the chat has a page of its own, for a mobile app', async () => {
+  const get = async (path: string, headers: Record<string, string> = {}) => { const r = await fetch(at + path, { headers }); return { status: r.status, csp: r.headers.get('content-security-policy') ?? '', text: await r.text() }; };
+  const page = await get('/chat');
+  assert.equal(page.status, 200);
+  assert.match(page.text, /<html lang="en">[\s\S]*viewport-fit=cover[\s\S]*<title>Nouka Prints<\/title>[\s\S]*theme-color" content="#1f3fd1"[\s\S]*<script src="\/widget\.js" data-page defer>/);
+  assert.match(page.csp, /default-src 'self'/);
+  assert.match((await get('/chat?back')).text, /data-page data-back defer/);
+  assert.match((await get('/chat', { 'accept-language': 'bn-BD,bn;q=0.9' })).text, /<html lang="bn">/);
+  assert.match((await get('/chat?lang=en', { 'accept-language': 'bn-BD' })).text, /<html lang="en">/);
+  assert.equal((await send('POST', '/chat', {})).status, 405);
+});
+
 test('an owner from before 1.2 logs in with the password alone, until they add an email', async () => {
   const db = new DatabaseSync(join(dir, 'supportium.sqlite'));
   const was = db.prepare("SELECT value FROM vault WHERE name = 'account'").get()!.value;

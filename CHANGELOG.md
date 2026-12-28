@@ -1,5 +1,18 @@
 # What changed
 
+## 1.8.3, 28 December 2026
+
+### The chat as a page, for mobile apps
+
+- **The chat can fill a page of its own.** It no longer has to be the bubble in the corner. Your server has the address `/chat` for an app's web view or a link: it fills the screen, stays above the keyboard, keeps clear of the notch, and speaks the visitor's language
+- On a website or in a web app, `data-page="#support"` fills an element of yours, and `Supportium.page()` opens the chat as a page from your own menu. `data-bubble="off"` leaves the corner empty
+- In **Settings**, **Chat on your website**, choose **In the corner** or **As a page** and copy what you need
+- On a page there is nothing beside the chat to point at, so bots explain in words there
+
+### Also
+
+- The cursor no longer points at a button only because a question names the bot or the website
+
 ## 1.8.2, 26 December 2026
 
 ### The cursor stays away from delete and cancel

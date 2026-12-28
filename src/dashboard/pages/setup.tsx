@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { chatColor, NO_BRAND } from '../../core/brand.ts';
 import { MAIN } from '../../core/crew.ts';
 import type { Settings } from '../../core/types.ts';
 import { readPage } from '../../widget/page.ts';
 import { count, DOCS, mainOf, useDesk } from '../client.ts';
 import { Button, Choice, Face, Field, Icon, Switch, Text, Top, useDraft, useGlide } from '../ui.tsx';
-import { ScriptLine } from '../feed.tsx';
+import { Code, ScriptLine } from '../feed.tsx';
 import { BackupPart } from './backup.tsx';
 import { BrandPart } from './brand.tsx';
 import { HoursPart, hoursNow } from './hours.tsx';
@@ -103,16 +104,51 @@ export const Setup = () => {
   );
 };
 
+type Shape = 'corner' | 'page';
+/** The two ways the chat can stand on a screen. */
+const Phone = ({ shape, color }: { shape: Shape; color: string }) => (
+  <svg viewBox="0 0 54 92" width="54" height="92" aria-hidden="true">
+    <rect x="1.5" y="1.5" width="51" height="89" rx="11" fill="var(--sheet)" stroke="currentColor" strokeWidth="2.4" />
+    {shape === 'corner' ? <>
+      <path d="M10 16h20M10 25h33M10 34h33M10 43h24" stroke="currentColor" strokeOpacity=".28" strokeWidth="4" strokeLinecap="round" />
+      <path d="M35 65h6a5.5 5.5 0 0 1 5.5 5.5v11a2 2 0 0 1-2 2H35a5.5 5.5 0 0 1-5.5-5.5v-7.5A5.5 5.5 0 0 1 35 65Z" fill={color} stroke="currentColor" strokeWidth="1.6" />
+    </> : <>
+      <path d="M2.7 24V12.5A9.8 9.8 0 0 1 12.5 2.7h29a9.8 9.8 0 0 1 9.8 9.8V24Z" fill={color} />
+      <path d="M10 37h22M10 45h15" stroke="currentColor" strokeOpacity=".28" strokeWidth="4" strokeLinecap="round" />
+      <path d="M26 57h18" stroke="currentColor" strokeWidth="6" strokeLinecap="round" />
+      <rect x="8" y="73" width="38" height="10" rx="5" fill="none" stroke="currentColor" strokeOpacity=".5" strokeWidth="1.8" />
+    </>}
+  </svg>
+);
+
+/** The chat as a page: an address for a mobile app, or a place inside a page of the website. */
+const AsPage = () => {
+  const { base, openChat } = useDesk();
+  const at = base || 'https://your-server';
+  return <>
+    <h3>For a mobile app</h3>
+    <p className="hint">Open this address in your app’s web view, or link to it. The chat fills the screen and follows the visitor’s language. For an arrow back at the top, add <code>?back</code>.</p>
+    <Code code={`${at}/chat`}>{openChat ? <Button look="quiet" icon="eye" onClick={openChat}>See it</Button> : base && <a className="btn quiet" href={`${base}/chat`} target="_blank" rel="noopener noreferrer"><Icon name="eye" size={19} />See it</a>}</Code>
+    <h3>For a page of your website or web app</h3>
+    <p className="hint">The chat fills this element, such as the Support page of your app. Give it any size you like.</p>
+    <Code code={`<div id="support" style="height: 100dvh"></div>\n<script src="${at}/widget.js" data-page="#support" defer></script>`}><a className="btn quiet" href={`${DOCS}website/#as-a-page-for-a-mobile-app`} target="_blank" rel="noopener noreferrer">More ways</a></Code>
+  </>;
+};
+
 /** The one line for the whole website. */
 const OnSite = () => {
   const { state: s, tryBot, base, go } = useDesk();
+  const [shape, setShape] = useState<Shape>('corner');
   const others = s.bots.filter((b) => b.id !== s.mainId && !b.off);
   const main = mainOf(s);
   return (
     <section className="form">
       <h2>Chat on your website</h2>
-      <p className="hint under-title">Paste this line into your website, just before <b>&lt;/body&gt;</b>. It is the same line for every page. {main?.name} opens each chat, and brings in your other bots or a person when they are needed.</p>
-      <ScriptLine><Button look="quiet" icon="inbox" onClick={() => tryBot(MAIN)}>Try it here</Button></ScriptLine>
+      <div className="shapes" role="group" aria-label="How the chat stands on the screen">
+        {([['corner', 'In the corner', 'For websites'], ['page', 'As a page', 'For mobile apps']] as const).map(([k, name, about]) => <button key={k} type="button" aria-pressed={shape === k} onClick={() => setShape(k)}><Phone shape={k} color={chatColor(s.settings, main ?? NO_BRAND)} /><span><b>{name}</b><i>{about}</i></span></button>)}
+      </div>
+      {shape === 'page' ? <AsPage /> : <><p className="hint">Paste this line into your website, just before <b>&lt;/body&gt;</b>. It is the same line for every page. {main?.name} opens each chat, and brings in your other bots or a person when they are needed.</p>
+      <ScriptLine><Button look="quiet" icon="inbox" onClick={() => tryBot(MAIN)}>Try it here</Button></ScriptLine></>}
       <div className="opens"><Face color={main?.color ?? '#c6de41'} size={40} /><span><b>{main?.name} opens every chat</b><i>{others.length ? `Then ${others.slice(0, 3).map((b) => b.name).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''} when it is their job` : 'It is your only bot for now'}</i></span><Button onClick={() => go('home')}>Open it</Button></div>
       <p className="hint">A line with <code>data-bot</code> in it, from an older version, keeps working.</p>
       {!base && <p className="hint">Your own server’s address stands here once you run Supportium.</p>}

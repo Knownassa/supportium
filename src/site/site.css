@@ -14,3 +14,5 @@ html:not([data-view=home]) body,#app{height:100%}
 .side{position:relative;overflow:hidden}.side>.gate{height:100%;overflow:auto}.side[hidden]{display:none}.shoppage{height:100%;overflow:auto;background:#fff}.shoppage>.shop{min-height:100%}
 @media(max-width:640px){.strip p{order:9;flex:1 0 100%;padding:0 7px 2px;font-size:13px}.strip .tag{margin-right:auto}}
 .helpcenter{height:100%;overflow:auto}
+.phone{display:grid;place-items:center;height:100%;box-sizing:border-box;background:#0b2328}.phone>div{width:100%;height:100%;overflow:hidden}
+@media(min-width:641px){.phone{padding:22px}.phone>div{width:min(400px,100%);height:min(820px,100%);border-radius:44px;box-shadow:0 0 0 9px #071c21,0 0 0 10.5px #2d6e7e}}
