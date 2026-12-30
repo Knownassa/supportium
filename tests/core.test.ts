@@ -571,3 +571,41 @@ test('a guide, an offer or a request to look at the page never teaches a shared 
   await (await visit()).ask(q);
   assert.equal(seen.length, 4);
 });
+
+test('memory accepts a paraphrase at 80 percent coverage but rejects one below it', async () => {
+  // Four source stems (refund, card, 5, days) and one new stem (reach).
+  for (const [text, calls] of [['Refunds reach your card in 5 days.', 1], ['Refunds reach your card in 5 business days.', 2]] as const) {
+    const { model, seen } = scripted([['answer', { ...refundAnswer[1], text }]], [refundAnswer]);
+    const { visit } = setup(model);
+    await (await visit()).ask('Refund turnaround?');
+    const next = await (await visit()).ask('Turnaround refunds?');
+    assert.equal(seen.length, calls, text);
+    if (calls === 1) assert.equal(next.messages.at(-1)!.text, text);
+  }
+});
+
+test('memory rejects names, numbers and order IDs from page fields or visitor messages', async () => {
+  for (const detail of ['Amira', '37', 'NX37', 'QXZRT']) {
+    for (const fromPage of [true, false]) {
+      const text = detail + ': ' + refundAnswer[1].text;
+      const { model, seen } = scripted([['answer', { ...refundAnswer[1], text }]], [refundAnswer]);
+      const { visit } = setup(model);
+      const question = fromPage ? 'Refund turnaround?' : 'Refund turnaround ' + detail + '?';
+      const page = fromPage ? { ...PAGE, items: [{ ...PAGE.items[0], says: detail.toLowerCase() }] } : PAGE;
+      await (await visit()).ask(question, page);
+      const next = await (await visit()).ask(question);
+      assert.equal(seen.length, 2, question + ' / ' + detail);
+      assert.equal(next.messages.at(-1)!.text, refundAnswer[1].text);
+    }
+  }
+});
+
+test('numbers must match whole source values even when absent from the page and question', async () => {
+  for (const value of ['7', '5.5', '55', '৭']) {
+    const text = 'Refunds usually go back to your card or wallet within ' + value + ' working days.';
+    const { model, seen } = scripted([['answer', { ...refundAnswer[1], text }]], [refundAnswer]);
+    const { visit } = setup(model);
+    for (let i = 0; i < 2; i++) await (await visit()).ask('Refund turnaround?');
+    assert.equal(seen.length, 2, value);
+  }
+});

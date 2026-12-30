@@ -2,15 +2,31 @@ import type { Outcome, TurnInput } from './agent.ts';
 import { fit, FORM, HELLO, PERSON, TOUR } from './builtin.ts';
 import { markOf } from './check.ts';
 import { lines } from './lines.ts';
-import { covered, quickEnabled, search, words, type Passage } from './text.ts';
+import { quickEnabled, search, words, type Passage } from './text.ts';
 import type { Article } from './types.ts';
 
 const thanks = /^(thanks?|thank you|thx|ধন্যবাদ)( so much| a lot)?[!., ]*$/i;
-const unsafe = /@|\p{N}|[_=]|[a-z]{20}|\b(key|token|password|secret|bearer|otp|passcode)\b/iu;
+const unsafe = /@|[\p{L}\p{M}]\p{N}|\p{N}[\p{L}\p{M}]|[_=]|[a-z]{20}|\b(key|token|password|secret|bearer|otp|passcode)\b/iu;
 const personal = /\b(my|mine|our|name|address|account|phone|email is|i am|i[’']m)\b/i;
 const context = /\b(it|its|that|this|those|these|there|here|they|them|same|again|else|instead|then|also|and|or|but|plus|not|no|never|without|except|cannot|neither|nor|unless|if|why|person|someone|agent|staff|operator|manager|talk|speak|connect|support team|anyone|another|more|too|still|yet|ok|okay|cool)\b|\b(do|does|did|is|are|was|were|ca|wo|should|would|could|has|have)n['’]?t\b|এটা|সেটা|ওটা|এটি|এই | এবং | আর | না|মানুষ/i;
 const keyFor = (bot: string, text: string) => JSON.stringify([bot, words(text).sort()]);
 const fingerprint = (a: Article) => markOf(JSON.stringify([a.title, a.body]));
+
+// Check whole values separately. Splitting into words would let "2.5" match "2" and "5".
+const numbers = (text: string) => text.match(/(?<![\p{L}\p{M}\p{N}])[+-]?\p{N}+(?:[.,]\p{N}+)*/gu) ?? [];
+
+const grounded = (reply: string, evidence: string, input: TurnInput) => {
+  const source = new Set(words(evidence));
+  const terms = new Set(words(reply));
+  const extra = [...terms].filter((w) => !source.has(w));
+  if (!terms.size || (terms.size - extra.length) / terms.size < 0.8) return false;
+  if (extra.length) {
+    const visitor = new Set(words(input.text + ' ' + (input.page ? JSON.stringify(input.page) : '')));
+    if (extra.some((w) => visitor.has(w))) return false;
+  }
+  const values = new Set(numbers(evidence));
+  return numbers(reply).every((n) => values.has(n));
+};
 
 const quote = (p: Passage, terms: string[]) => {
   // A split could have cut a list, a fence or a long paragraph in half.
@@ -96,10 +112,9 @@ export const quickAnswers = () => {
       const started = generation;
       input.remember = (answer, sources) => {
         if (started !== generation || !answer.text || !sources.length || answer.botId !== botId || answer.text.length > 3000) return;
-        if (unsafe.test(answer.text.replace(/\b\d{1,3}\b/g, '')) || /(?:\d[ ().+-]*){7}/.test(answer.text)) return;
-        // Even one unmatched word could be a visitor name or a number from the page.
+        if (unsafe.test(answer.text) || /(?:\p{N}[ ().+-]*){7}/u.test(answer.text)) return;
         const evidence = sources.map((a) => a.title + ' ' + a.body).join(' ');
-        if (covered(answer.text, evidence) !== 1) return;
+        if (!grounded(answer.text, evidence, input)) return;
         if (memory.size >= 500) memory.delete(memory.keys().next().value!);
         memory.set(key, { terms, text: answer.text, sources: sources.map((a) => [a.id, fingerprint(a)]) });
       };

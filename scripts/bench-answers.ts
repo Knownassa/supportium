@@ -43,6 +43,21 @@ const traps = [
   "Doesn't matte hide fingerprints?", 'No tracking link?', 'ডেলিভারি কত দিনে হবে?', 'এটা কি ফেরত দিতে পারি?',
 ];
 
+// Short scripted replies keyed by the fact each case checks. None is a passage quote.
+const replies: Record<string, string> = {
+  '1 to 3 days': 'Allow 1 to 3 days for post inside Bangladesh and 7 to 14 days elsewhere.',
+  'by email': 'Your tracking link arrives by email when the parcel leaves.',
+  '1200': 'For a sharp 4 × 6 print, use at least 1200 × 1800 pixels.',
+  '3000': 'An album page needs at least 3000 pixels on its long side.',
+  'original file': 'Yes, upload the original file for a sharp print.',
+  'until your order is printed': 'You can claim a full refund by cancelling until your order is printed.',
+  '5 working days': 'Refunds usually reach your card or wallet within 5 working days.',
+  'hides fingerprints': 'Yes, the soft matte surface hides fingerprints.',
+  'behind glass': 'Yes, glossy paper shows glare behind glass.',
+  'colours stronger': 'Glossy paper makes colours stronger.',
+  'Matte': 'Matte paper has a soft surface that helps hide fingerprints.',
+};
+const sent = new Set<string>();
 const page = {
   title: 'Orders', path: '/orders', headings: ['Your orders'],
   items: [{ ref: 'e1', role: 'link', label: 'Addresses' }, { ref: 'e2', role: 'button', label: 'Gift receipt' }],
@@ -59,8 +74,8 @@ let wrong = 0;
 for (const [text, source, expected] of [...cases, ...traps.map((q) => [q, '-', ''])]) {
   const before = calls;
   const article = shop.find((a) => a.id === 'art_' + source);
-  // Distinct formatting lets us identify a replay even when a passage quotes the entire article.
-  const modelReply = article && '**' + article.body + '**';
+  const modelReply = replies[expected];
+  if (article) assert.ok(modelReply?.includes(expected) && !article.body.includes(modelReply));
   current = {
     async run(request) {
       calls++;
@@ -68,6 +83,7 @@ for (const [text, source, expected] of [...cases, ...traps.map((q) => [q, '-', '
       const kb = request.messages.at(-1)!.content.match(/<knowledge_base>\n([\s\S]*?)\n<\/knowledge_base>/)![1];
       if (kb.startsWith('[')) chars += kb.length;
       const known = article && kb.includes('[' + article.id + ']');
+      if (known) sent.add(modelReply);
       await request.tools.find((t) => t.name === 'answer')!.run(known
         ? { text: modelReply, based_on: 'knowledge', sure: true, article_ids: [article.id] }
         : { text: 'Ask the team.', based_on: 'chat', sure: false });
@@ -81,7 +97,7 @@ for (const [text, source, expected] of [...cases, ...traps.map((q) => [q, '-', '
   const m = store.get('conversations', conversation.id)!.messages.at(-1)!;
   if (before === calls) {
     if (m.basis === 'chat') chat++;
-    else if (m.text === modelReply) memory++;
+    else if (sent.has(m.text)) memory++;
     else passages++;
   }
   if (before === calls && (source === '-' || (source ? m.sources?.[0].id !== article?.id ||
