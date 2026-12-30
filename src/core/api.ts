@@ -232,8 +232,24 @@ const cleanPage = (v: unknown, yes = false): PageMap | null => {
 };
 
 export const createApp = (host: Host) => {
-  const { store } = host;
   const quick = quickAnswers();
+  // Configuration can also change through imports, the recorder and the owner's chat.
+  const changed = (table: string) => {
+    if (['bots', 'skills', 'groups', 'settings'].includes(table)) quick.clear();
+  };
+  const store: Store = {
+    get: host.store.get.bind(host.store),
+    list: host.store.list.bind(host.store),
+    put(table, doc) {
+      const saved = host.store.put(table, doc);
+      changed(table);
+      return saved;
+    },
+    remove(table, id) {
+      host.store.remove(table, id);
+      changed(table);
+    },
+  };
   const now = () => host.now?.() ?? new Date().toISOString();
   const settings = (): Settings => {
     const { provider, ...saved } = (store.get('settings', 'settings') ?? {}) as Partial<Settings> & { provider?: OldProvider };
@@ -312,9 +328,10 @@ export const createApp = (host: Host) => {
   const speak = (c: Conversation) => lines(c.messages.filter((m) => m.from === 'visitor').map((m) => m.text).join(' '));
   const save = (c: Conversation) => store.put('conversations', { ...c, updatedAt: now() });
 
-  const attach = createAttach({ host, now, settings });
-  const consent = createConsent({ host, now, attach });
-  const live = createLive({ host, now, settings, say, save, speak });
+  const services = { ...host, store };
+  const attach = createAttach({ host: services, now, settings });
+  const consent = createConsent({ host: services, now, attach });
+  const live = createLive({ host: services, now, settings, say, save, speak });
 
   const act = async (skill: Skill, input: Record<string, string>) => {
     if (!host.callAction) return 'This skill cannot reach its address from here.';
@@ -928,7 +945,7 @@ export const createApp = (host: Host) => {
       `Title: ${text(body.title, 160, 'Title')}\n\n${words}`,
     ) };
   };
-  const assist = createAssist({ host, now, settings, write });
+  const assist = createAssist({ host: services, now, settings, write });
 
   const report = () => {
     const since = new Date(Date.parse(now()) - 30 * 864e5).toISOString();
@@ -1363,7 +1380,6 @@ export const createApp = (host: Host) => {
       const s = settings();
       const models = { ...s.models, main: readPick(body.main, 'visitors'), backup: readPick(body.backup, 'visitors'), desk: readPick(body.desk, 'owner') };
       store.put('settings', { ...s, models });
-      quick.clear();
       return models;
     }
     if (table === 'plans') return plans(method, id, home);

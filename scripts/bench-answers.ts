@@ -30,6 +30,9 @@ const cases: [string, string, string][] = [
   ['Does glossy make colours stronger?', 'paper', 'colours stronger'],
   ['Which paper hides fingerprints?', 'paper', 'Matte'],
   ['Which paper hides fingerprints?', 'paper', 'Matte'],
+  // Ask again after unrelated turns, with a fresh visitor and page map.
+  ['How many days does post take inside Bangladesh?', 'delivery', '1 to 3 days'],
+  ['How long do refunds take?', 'refund', '5 working days'],
 ];
 const traps = [
   'What about it?', 'Does that hide fingerprints?', 'Does this show glare?', 'And the tracking link?',
@@ -40,6 +43,14 @@ const traps = [
   "Doesn't matte hide fingerprints?", 'No tracking link?', 'ডেলিভারি কত দিনে হবে?', 'এটা কি ফেরত দিতে পারি?',
 ];
 
+const page = {
+  title: 'Orders', path: '/orders', headings: ['Your orders'],
+  items: [{ ref: 'e1', role: 'link', label: 'Addresses' }, { ref: 'e2', role: 'button', label: 'Gift receipt' }],
+};
+let withPage = 0;
+let memory = 0;
+let passages = 0;
+let chat = 0;
 let current: Model;
 const app = createApp({ store, model: () => current });
 let calls = 0;
@@ -48,30 +59,39 @@ let wrong = 0;
 for (const [text, source, expected] of [...cases, ...traps.map((q) => [q, '-', ''])]) {
   const before = calls;
   const article = shop.find((a) => a.id === 'art_' + source);
+  // Distinct formatting lets us identify a replay even when a passage quotes the entire article.
+  const modelReply = article && '**' + article.body + '**';
   current = {
     async run(request) {
       calls++;
+      if (request.messages.at(-1)!.content.includes('<visitor_page>')) withPage++;
       const kb = request.messages.at(-1)!.content.match(/<knowledge_base>\n([\s\S]*?)\n<\/knowledge_base>/)![1];
       if (kb.startsWith('[')) chars += kb.length;
       const known = article && kb.includes('[' + article.id + ']');
       await request.tools.find((t) => t.name === 'answer')!.run(known
-        ? { text: article.body, based_on: 'knowledge', sure: true, article_ids: [article.id] }
+        ? { text: modelReply, based_on: 'knowledge', sure: true, article_ids: [article.id] }
         : { text: 'Ask the team.', based_on: 'chat', sure: false });
       return '';
     },
   };
   const start = await app.handle({ method: 'POST', path: '/api/chat', owner: false });
   const { conversation, token } = start.body as { conversation: VisitorConversation; token: string };
-  const res = await app.handle({ method: 'POST', path: '/api/chat/' + conversation.id + '/message', token, owner: false, body: { text } });
+  const res = await app.handle({ method: 'POST', path: '/api/chat/' + conversation.id + '/message', token, owner: false, body: { text, page } });
   assert.equal(res.status, 200);
   const m = store.get('conversations', conversation.id)!.messages.at(-1)!;
+  if (before === calls) {
+    if (m.basis === 'chat') chat++;
+    else if (m.text === modelReply) memory++;
+    else passages++;
+  }
   if (before === calls && (source === '-' || (source ? m.sources?.[0].id !== article?.id ||
     m.basis !== 'knowledge' || !m.text.includes(expected) : m.basis !== 'chat'))) {
     console.error('Wrong quick answer:', text, m.text);
     wrong++;
   }
 }
-console.log({ calls, chars, wrong });
+assert.equal(withPage, calls, 'Every model call should receive a page map');
+console.log({ calls, chars, memory, passages, chat, wrong });
 for (const size of [10, 200, 2000]) {
   const articles = Array.from({ length: size }, (_, i) => ({ ...shop[i % shop.length], id: String(i) }));
   search(articles, 'warm up');

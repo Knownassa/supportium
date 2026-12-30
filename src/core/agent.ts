@@ -584,7 +584,7 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
     }
   }
   if (!answered) throw new Error('The bots kept passing this to each other.');
-  if (certain && !usedSkill && !acted && !consults && !out.offer && !out.guide && out.basis === 'knowledge')
+  if (certain && !usedSkill && !acted && !consults && !out.offer && !out.guide && !out.look && out.basis === 'knowledge')
     input.remember?.(out, out.sourceIds.map((id) => seen.get(id)!.article));
   return out;
 };

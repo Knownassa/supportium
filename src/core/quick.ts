@@ -2,7 +2,7 @@ import type { Outcome, TurnInput } from './agent.ts';
 import { fit, FORM, HELLO, PERSON, TOUR } from './builtin.ts';
 import { markOf } from './check.ts';
 import { lines } from './lines.ts';
-import { quickEnabled, search, words, type Passage } from './text.ts';
+import { covered, quickEnabled, search, words, type Passage } from './text.ts';
 import type { Article } from './types.ts';
 
 const thanks = /^(thanks?|thank you|thx|ধন্যবাদ)( so much| a lot)?[!., ]*$/i;
@@ -37,6 +37,7 @@ interface Entry {
 
 // One bounded memory per app. Hints are derived from it so they expire together.
 export const quickAnswers = () => {
+  let generation = 0;
   const memory = new Map<string, Entry>();
   const forget = (bot: string, text: string) => memory.delete(keyFor(bot, text));
 
@@ -51,7 +52,11 @@ export const quickAnswers = () => {
     const botId = c.botId;
     const out: Outcome = { botId, text: '', notes: [], sourceIds: [], basis: 'chat' };
     if (!c.messages.length && HELLO.test(text)) return { ...out, text: lines(text).hello };
-    if ((!c.messages.length || !page?.items.length) && thanks.test(text)) return { ...out, text: lines(text).welcome };
+    if (thanks.test(text)) {
+      const last = c.messages.findLast((m) => m.from === 'bot');
+      if (last && (/[?？؟]/.test(last.text) || last.offer || last.look || last.form || last.confirm || last.guide || last.ticket)) return;
+      return { ...out, text: lines(text).welcome };
+    }
 
     const articles = store.list('articles');
     input.articles = articles;
@@ -87,10 +92,14 @@ export const quickAnswers = () => {
     if (hit) return { ...out, basis: 'knowledge', text: hit.text, sourceIds: hit.sources.map(([id]) => id) };
 
     // Earlier turns may contain personal context even when this question doesn't.
-    if (!page && !c.messages.length && !c.ticket && !personal.test(text)) {
+    if (!page?.picture && !c.messages.length && !c.ticket && !personal.test(text)) {
+      const started = generation;
       input.remember = (answer, sources) => {
-        if (!answer.text || !sources.length || answer.botId !== botId || answer.text.length > 3000) return;
+        if (started !== generation || !answer.text || !sources.length || answer.botId !== botId || answer.text.length > 3000) return;
         if (unsafe.test(answer.text.replace(/\b\d{1,3}\b/g, '')) || /(?:\d[ ().+-]*){7}/.test(answer.text)) return;
+        // Even one unmatched word could be a visitor name or a number from the page.
+        const evidence = sources.map((a) => a.title + ' ' + a.body).join(' ');
+        if (covered(answer.text, evidence) !== 1) return;
         if (memory.size >= 500) memory.delete(memory.keys().next().value!);
         memory.set(key, { terms, text: answer.text, sources: sources.map((a) => [a.id, fingerprint(a)]) });
       };
@@ -101,5 +110,9 @@ export const quickAnswers = () => {
     const reply = quote(top, terms);
     if (reply) return { ...out, text: reply, basis: 'knowledge', sourceIds: [top.article.id] };
   };
-  return { tryAnswer, forget, invalidate, clear: () => memory.clear() };
+  const clear = () => {
+    generation++;
+    memory.clear();
+  };
+  return { tryAnswer, forget, invalidate, clear };
 };
