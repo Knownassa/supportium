@@ -392,3 +392,104 @@ test('a page from your website is followed once a week, until you change the wor
   assert.equal(store.get('articles', a.id)!.body, 'Ask us.');
   assert.equal(store.list('articles').filter((x) => x.url === url).length, 1);
 });
+
+test('quick quotes keep the source, sentences and lists, but skip traps and competing articles', async () => {
+  const { model, seen } = scripted();
+  const { store, visit } = setup(model);
+  const ask = async (q: string) => (await (await visit()).ask(q, null)).messages.at(-1)!;
+  assert.match((await ask('Hello')).text, /help/i);
+  assert.ok((await ask('ধন্যবাদ')).text);
+  const m = await ask('Does glossy show glare?');
+  assert.equal(m.sources?.[0].id, 'art_paper');
+  assert.match(m.text, /^Glossy/);
+  assert.doesNotMatch(m.text, /Matte/);
+  assert.match((await ask('What photo size to upload?')).text, /1200[\s\S]*3000/);
+  const paper = store.get('articles', 'art_paper')!;
+  const body = 'Install drivers:\n1. Open Terminal\n2. Run\n```sh\ninstall drivers\n```';
+  store.put('articles', { ...paper, id: 'steps', title: 'Install drivers', body });
+  assert.equal((await ask('How to install drivers?')).text, body);
+  assert.equal(seen.length, 0);
+  store.put('articles', { ...paper, id: 'other' });
+  const traps = ['Does glossy show glare?', 'Does it hide fingerprints?', 'ok', 'cool', 'No tracking link?',
+    'Can I get a full refund and a tracking link?', 'Can I change my delivery address?', 'Can I talk to someone?'];
+  for (const q of traps) await ask(q);
+  assert.equal(seen.length, traps.length);
+});
+
+test('sure answers teach stems and search hints, feedback and article edits forget them', async () => {
+  const answer: [string, Record<string, unknown>] = ['answer', { based_on: 'knowledge', sure: true, text: 'Five days.', article_ids: ['art_refund'] }];
+  const { model, seen } = scripted([answer], [answer], [answer], [answer]);
+  const { store, visit } = setup(model);
+  const ask = async (q = 'Refund turnaround?') => (await visit()).ask(q, null);
+  await ask();
+  const v = await visit();
+  const hit = (await v.ask('Turnaround refunds?', null)).messages.at(-1)!;
+  assert.equal(hit.text, 'Five days.');
+  assert.equal(seen.length, 1);
+  await v.post('helped', { messageId: hit.id, helped: false });
+  await ask();
+  assert.equal(seen.length, 2);
+  await ask('Typical turnaround?');
+  assert.match(seen[2].messages.at(-1)!.content, /art_refund/);
+  const a = store.get('articles', 'art_refund')!;
+  store.put('articles', { ...a, body: 'Refunds take longer.' });
+  await ask();
+  assert.equal(seen.length, 4);
+  store.put('articles', { ...a, live: false });
+  await ask();
+  assert.doesNotMatch(seen[4].messages.at(-1)!.content, /art_refund/);
+});
+
+test('private, uncertain and page-dependent replies do not teach other visitors', async () => {
+  const { model, seen } = scripted(...Array.from({ length: 14 }, () => [
+    ['answer', { based_on: 'knowledge', sure: true, text: 'Five days.', article_ids: ['art_refund'] }] as [string, Record<string, unknown>],
+  ]));
+  const { visit } = setup(model);
+  for (const q of ['Refund a@b.com?', 'Refund +880 111 222 333?', 'Refund 123456?', 'Refund key abcdef?']) {
+    for (let i = 0; i < 2; i++) await (await visit()).ask(q, null);
+  }
+  await (await visit()).ask('Refund turnaround?', PAGE);
+  await (await visit()).ask('Refund turnaround?', null);
+  assert.equal(seen.length, 10);
+  const unsure = scripted([['answer', { based_on: 'knowledge', sure: false, text: 'Maybe.', article_ids: ['art_refund'] }]]);
+  const other = setup(unsure.model);
+  for (let i = 0; i < 2; i++) await (await other.visit()).ask('Refund turnaround?', null);
+  assert.equal(unsure.seen.length, 2);
+});
+
+test('off sends even greetings and clear matches to the model', async (t) => {
+  const old = process.env.SUPPORTIUM_QUICK;
+  t.after(() => {
+    if (old === undefined) delete process.env.SUPPORTIUM_QUICK;
+    else process.env.SUPPORTIUM_QUICK = old;
+  });
+  process.env.SUPPORTIUM_QUICK = 'off';
+  const { model, seen } = scripted();
+  const { visit } = setup(model);
+  for (const q of ['Hello', 'Does glossy show glare?']) await (await visit()).ask(q, null);
+  assert.equal(seen.length, 2);
+});
+
+test('indexed search uses current metadata and rebuilds after title and body changes', () => {
+  const { store } = setup();
+  const a = store.get('articles', 'art_refund')!;
+  const first = search([a], 'refund')[0];
+  const again = search([{ ...a, used: 42 }], 'refund')[0];
+  assert.equal(first.score, again.score);
+  assert.equal(again.article.used, 42);
+  assert.equal(search([{ ...a, title: 'Turnaround' }], 'turnaround').length, 1);
+  assert.equal(search([{ ...a, body: 'Card reversal' }], 'reversal')[0].text, 'Card reversal');
+  assert.deepEqual(search([{ ...a, live: false }], 'refund'), []);
+});
+
+test('a weak passage is left out of the initial prompt and can still be searched', async () => {
+  const { model, seen, results } = scripted([['search_knowledge', { query: 'other' }]]);
+  const { store, visit } = setup(model);
+  const a = store.get('articles', 'art_refund')!;
+  store.put('articles', { ...a, id: 'other', title: 'Other', body: 'Refund.' });
+  await (await visit()).ask('Refund card wallet printed cancel, please?', null);
+  const prompt = seen[0].messages.at(-1)!.content;
+  assert.match(prompt, /art_refund/);
+  assert.doesNotMatch(prompt, /\[other\]/);
+  assert.match(results[0], /\[other\]/);
+});

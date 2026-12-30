@@ -6,8 +6,8 @@ import { botNamed, deskRules, newBot, otherWay } from './maker.ts';
 import { STOP, type Model, type ModelRequest, type Tool, type Turn } from './model.ts';
 import { has, OWN } from './own.ts';
 import type { Store } from './store.ts';
-import { clip, covered, search, type Passage } from './text.ts';
-import type { Attached, Basis, Bot, Conversation, Idea, Message, Offer, PageMap, Pin, Problem, Settings, Skill, WalkStep } from './types.ts';
+import { clip, covered, quickEnabled, search, type Passage } from './text.ts';
+import type { Article, Attached, Basis, Bot, Conversation, Idea, Message, Offer, PageMap, Pin, Problem, Settings, Skill, WalkStep } from './types.ts';
 
 /** What one turn produced, before it is saved. */
 export interface Outcome {
@@ -33,6 +33,9 @@ export interface Outcome {
 }
 
 export interface TurnInput {
+  articles?: Article[];
+  hints?: Map<string, Set<string>>;
+  remember?(answer: Outcome, sources: Article[]): void;
   store: Store;
   settings: Settings;
   conversation: Conversation;
@@ -156,8 +159,10 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
   const passed: string[] = [];
   const out: Outcome = { text: '', basis: 'none', botId: conversation.botId, sourceIds: [], notes: [] };
   const seen = new Map<string, Passage>();
-  const recall = (query: string) => {
-    const found = search(store.list('articles'), query, 5);
+  const recall = (query: string, initial = false) => {
+    const ranked = search((initial && input.articles) || store.list('articles'), query, 5, input.hints);
+    const found = initial && quickEnabled()
+      ? ranked.filter((p) => p.score >= ranked[0].score * 0.35) : ranked;
     for (const p of found) seen.set(p.article.id, p);
     return found;
   };
@@ -165,7 +170,8 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
   // The knowledge base is always searched first, with the last question for context when this one is short.
   const past = history(conversation.messages);
   const before = past.filter((t) => t.role === 'user').at(-1)?.content ?? '';
-  const found = recall(input.text.length < 40 ? `${input.text} ${before}` : input.text);
+  const found = recall(input.text.length < 40 ? `${input.text} ${before}` : input.text, true);
+  let certain = false;
   let usedSkill = false;
   let answered = false;
   let consults = 0;
@@ -230,6 +236,8 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
       out.sourceIds = (Array.isArray(i.article_ids) ? i.article_ids.map(String) : [])
         .map((id) => id.replace(/[[\]]/g, ''))
         .filter((id) => seen.has(id));
+      certain = basis === 'knowledge' && i.sure === true && out.sourceIds.length > 0 &&
+        Array.isArray(i.article_ids) && out.sourceIds.length === i.article_ids.length;
       if (out.basis === 'knowledge' && !out.sourceIds.length) {
         settleBasis();
         // It says that an article told it so, and no article does.
@@ -552,6 +560,7 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
       // What the failed model had begun is not part of the answer.
       out.guide = out.formSkillId = out.confirm = out.idea = out.look = undefined;
       kept = '';
+      certain = false;
       usedSkill = false;
     });
 
@@ -575,5 +584,7 @@ export const runAgent = async (models: ModelsOf, input: TurnInput): Promise<Outc
     }
   }
   if (!answered) throw new Error('The bots kept passing this to each other.');
+  if (certain && !usedSkill && !acted && !consults && !out.offer && !out.guide && out.basis === 'knowledge')
+    input.remember?.(out, out.sourceIds.map((id) => seen.get(id)!.article));
   return out;
 };

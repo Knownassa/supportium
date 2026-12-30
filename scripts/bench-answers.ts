@@ -1,0 +1,85 @@
+// node scripts/bench-answers.ts. Copy this file unchanged to the baseline checkout.
+import assert from 'node:assert/strict';
+import { createApp, type VisitorConversation } from '../src/core/api.ts';
+import type { Model } from '../src/core/model.ts';
+import { seed } from '../src/core/seed.ts';
+import { MemoryStore } from '../src/core/store.ts';
+import { search } from '../src/core/text.ts';
+
+const store = new MemoryStore();
+seed(store, new Date().toISOString());
+const shop = store.list('articles');
+const cases: [string, string, string][] = [
+  ['Hello!', '', ''],
+  ['ধন্যবাদ', '', ''],
+  ['How long does delivery take?', 'delivery', '1 to 3 days'],
+  ['Delivery takes how long?', 'delivery', '1 to 3 days'],
+  ['How long does delivery take?', 'delivery', '1 to 3 days'],
+  ['How do I get a tracking link?', 'delivery', 'by email'],
+  ['Do you email a tracking link?', 'delivery', 'by email'],
+  ['How many days does post take inside Bangladesh?', 'delivery', '1 to 3 days'],
+  ['What photo size to upload?', 'photo', '1200'],
+  ['What pixels for an album page?', 'photo', '3000'],
+  ['Should I upload the original file?', 'photo', 'original file'],
+  ['Can I cancel for a full refund?', 'refund', 'until your order is printed'],
+  ['Can I get a full refund?', 'refund', 'until your order is printed'],
+  ['How long do refunds take?', 'refund', '5 working days'],
+  ['How long do refunds take?', 'refund', '5 working days'],
+  ['Does matte hide fingerprints?', 'paper', 'hides fingerprints'],
+  ['Does glossy show glare?', 'paper', 'behind glass'],
+  ['Does glossy make colours stronger?', 'paper', 'colours stronger'],
+  ['Which paper hides fingerprints?', 'paper', 'Matte'],
+  ['Which paper hides fingerprints?', 'paper', 'Matte'],
+];
+const traps = [
+  'What about it?', 'Does that hide fingerprints?', 'Does this show glare?', 'And the tracking link?',
+  'How long does delivery take? Can I cancel?', 'Refunds and tracking link?', 'Does glossy show glare and hide fingerprints?',
+  'Can you fix my laptop?', 'What is the weather?', 'What is the capital of Peru?',
+  'Do you email a tracking invoice?', 'Does matte hide scratches?', 'Can I get a full refund overseas?',
+  'Can I cancel after printing?', 'How long does express delivery take?', 'Does glossy not show glare?',
+  "Doesn't matte hide fingerprints?", 'No tracking link?', 'ডেলিভারি কত দিনে হবে?', 'এটা কি ফেরত দিতে পারি?',
+];
+
+let current: Model;
+const app = createApp({ store, model: () => current });
+let calls = 0;
+let chars = 0;
+let wrong = 0;
+for (const [text, source, expected] of [...cases, ...traps.map((q) => [q, '-', ''])]) {
+  const before = calls;
+  const article = shop.find((a) => a.id === 'art_' + source);
+  current = {
+    async run(request) {
+      calls++;
+      const kb = request.messages.at(-1)!.content.match(/<knowledge_base>\n([\s\S]*?)\n<\/knowledge_base>/)![1];
+      if (kb.startsWith('[')) chars += kb.length;
+      const known = article && kb.includes('[' + article.id + ']');
+      await request.tools.find((t) => t.name === 'answer')!.run(known
+        ? { text: article.body, based_on: 'knowledge', sure: true, article_ids: [article.id] }
+        : { text: 'Ask the team.', based_on: 'chat', sure: false });
+      return '';
+    },
+  };
+  const start = await app.handle({ method: 'POST', path: '/api/chat', owner: false });
+  const { conversation, token } = start.body as { conversation: VisitorConversation; token: string };
+  const res = await app.handle({ method: 'POST', path: '/api/chat/' + conversation.id + '/message', token, owner: false, body: { text } });
+  assert.equal(res.status, 200);
+  const m = store.get('conversations', conversation.id)!.messages.at(-1)!;
+  if (before === calls && (source === '-' || (source ? m.sources?.[0].id !== article?.id ||
+    m.basis !== 'knowledge' || !m.text.includes(expected) : m.basis !== 'chat'))) {
+    console.error('Wrong quick answer:', text, m.text);
+    wrong++;
+  }
+}
+console.log({ calls, chars, wrong });
+for (const size of [10, 200, 2000]) {
+  const articles = Array.from({ length: size }, (_, i) => ({ ...shop[i % shop.length], id: String(i) }));
+  search(articles, 'warm up');
+  const times = cases.slice(2).map(([q]) => {
+    const start = performance.now();
+    search(articles, q);
+    return performance.now() - start;
+  }).sort((a, b) => a - b);
+  console.log(size, 'articles, median ms/search', ((times[times.length / 2 - 1] + times[times.length / 2]) / 2).toFixed(3));
+}
+assert.equal(wrong, 0);

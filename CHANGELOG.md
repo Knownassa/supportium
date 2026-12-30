@@ -1,5 +1,9 @@
 # What changed
 
+## Unreleased
+
+- Simple questions can now get an instant knowledge base answer, and repeated searches reuse indexed passages.
+
 ## 1.8.3, 28 December 2026
 
 ### The chat as a page, for mobile apps

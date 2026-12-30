@@ -1,6 +1,7 @@
 // Every request the widget and the dashboard make lands here. It knows nothing
 // about HTTP servers or databases, so the same code runs in Node and in a browser tab.
 
+import { quickAnswers } from './quick.ts';
 import { runAgent, type Outcome, type TurnInput } from './agent.ts';
 import { behind, hasSkill, MAIN, mainBot, team } from './crew.ts';
 import { addReply, addToChat, addTokens, analyse, keepCount, priceFor, type Call as Counted, type Listed } from './analytics.ts';
@@ -232,6 +233,7 @@ const cleanPage = (v: unknown, yes = false): PageMap | null => {
 
 export const createApp = (host: Host) => {
   const { store } = host;
+  const quick = quickAnswers();
   const now = () => host.now?.() ?? new Date().toISOString();
   const settings = (): Settings => {
     const { provider, ...saved } = (store.get('settings', 'settings') ?? {}) as Partial<Settings> & { provider?: OldProvider };
@@ -412,6 +414,8 @@ export const createApp = (host: Host) => {
     };
     if (!store.get('bots', c.botId)) c.botId = input.conversation.botId = door(c.door).bot.id;
     if (models(door(c.door).bot).length) {
+      const answer = quick.tryAnswer(input);
+      if (answer) return { o: answer, ai: false, plan: false };
       try {
         const o = await runAgent(models, input);
         if (paid) today().count++;
@@ -595,6 +599,7 @@ export const createApp = (host: Host) => {
       m.helped = helped;
       // After a guide the bot may add a word of its own. Done under that one still counts for the answer before it.
       const upTo = c.messages.slice(0, c.messages.indexOf(m) + 1);
+      if (!helped && m.botId && m.basis === 'knowledge') quick.forget(m.botId, upTo.findLast((x) => x.from === 'visitor')?.text ?? '');
       const taught = upTo.slice(upTo.findLastIndex((x) => x.from === 'visitor') + 1).findLast((x) => x.suggestionId);
       if (taught) confirmLearned(store, taught.suggestionId!, helped, now());
       if (helped) c.status = 'solved';
@@ -1358,6 +1363,7 @@ export const createApp = (host: Host) => {
       const s = settings();
       const models = { ...s.models, main: readPick(body.main, 'visitors'), backup: readPick(body.backup, 'visitors'), desk: readPick(body.desk, 'owner') };
       store.put('settings', { ...s, models });
+      quick.clear();
       return models;
     }
     if (table === 'plans') return plans(method, id, home);
@@ -1506,7 +1512,11 @@ export const createApp = (host: Host) => {
       if (method === 'POST' && !id) return store.put(t, read(body));
       const old = store.get(t, id ?? '');
       if (!old) throw new Refuse(404, 'That is not here any more.');
-      if (method === 'PUT') return store.put(t, read({ ...old, ...body }, old));
+      if (method === 'PUT') {
+        const next = read({ ...old, ...body }, old);
+        if (t === 'articles' && 'body' in old && (!next.live || next.title !== old.title || next.body !== old.body)) quick.invalidate(id);
+        return store.put(t, next);
+      }
       if (method === 'DELETE') {
         if (t === 'bots') {
           if (store.list('bots').length === 1) throw new Refuse(409, 'Keep at least one bot.');
@@ -1514,6 +1524,7 @@ export const createApp = (host: Host) => {
           for (const g of store.list('groups')) if (g.memberIds.includes(id)) store.put('groups', { ...g, memberIds: g.memberIds.filter((m) => m !== id) });
         }
         if (t === 'collections') for (const a of store.list('articles')) if (a.collectionId === id) store.put('articles', { ...a, collectionId: '' });
+        if (t === 'articles') quick.invalidate(id);
         store.remove(t, id);
         return {};
       }

@@ -11,16 +11,16 @@ import { has } from './own.ts';
 import { clip, covered, likeness, search, words } from './text.ts';
 import type { Article, Bot, PageItem, PageMap, Skill, WalkStep } from './types.ts';
 
-const HELLO = /^\s*(hi+|hey+|hello+|yo|salam|assalamu ?alaikum|good (morning|afternoon|evening)|হাই|হ্যালো|সালাম|আসসালামু আলাইকুম)[\s!.,?]*$/i;
+export const HELLO = /^\s*(hi+|hey+|hello+|yo|salam|assalamu ?alaikum|good (morning|afternoon|evening)|হাই|হ্যালো|সালাম|আসসালামু আলাইকুম)[\s!.,?]*$/i;
 const THANKS = /^\s*(thanks?|thank you|thx|great|perfect|ok(ay)?|cool|ধন্যবাদ)( so much| a lot| you)?[\s!.,]*$/i;
-const PERSON = /\b(human|real person|a person|someone real|talk to (a |an )?(person|human|agent|someone)|support agent|representative)\b|মানুষের সাথে|কারো সাথে কথা/i;
-const TOUR = /\b(show|walk|take) me (around|round|through)\b|\btour\b|\blook around\b|\bwhat can i do (here|on this)|\bhow does this (page|site) work|ঘুরে দেখ|ঘুরিয়ে দেখ|এখানে কী করা যায়|এখানে কি করা যায়/i;
-const FORM =
+export const PERSON = /\b(human|real person|a person|someone real|talk to (a |an )?(person|human|agent|someone)|support agent|representative)\b|মানুষের সাথে|কারো সাথে কথা/i;
+export const TOUR = /\b(show|walk|take) me (around|round|through)\b|\btour\b|\blook around\b|\bwhat can i do (here|on this)|\bhow does this (page|site) work|ঘুরে দেখ|ঘুরিয়ে দেখ|এখানে কী করা যায়|এখানে কি করা যায়/i;
+export const FORM =
   /\bwhat('?s| is| am i| did i)? ?(missing|wrong|miss)\b|\b(can'?t|cannot|can not|won'?t|will not|doesn'?t|does not|unable to|not able to)\b.{0,24}\b(submit|continue|go through|check ?out|save|send|finish)\b|\bcheck (this|the|my) form\b|\b(error|problem|stuck) (on|in|with) (this|the|my) form\b|\bform\b.{0,20}\b(not work|stuck|error)|ফর্ম.{0,20}(হচ্ছে না|যাচ্ছে না|সমস্যা|আটকে)|(সাবমিট|সেভ) (হচ্ছে|করতে পারছি|করা যাচ্ছে) না|কী বাকি|কি বাকি/i;
 /** Asking about the thing itself, with nothing else to go on. */
 const WHAT = /^\W*(what('?s| is| does| are)?|explain|tell me about|help( me)? with)?\W*(this|that|it|these|those)?\W*(for|do|does|mean|button|thing|here)?\W*$|^\W*(এটা|এইটা|ওটা)?\s*(কী|কি)(সের জন্য)?\s*(কাজ করে|করে)?\W*$/i;
 
-const fit = (skill: Skill, question: string) => {
+export const fit = (skill: Skill, question: string) => {
   const about = `${skill.name} ${skill.when}`;
   return covered(question, about) * 0.7 + covered(skill.name, question) * 0.3;
 };
