@@ -79,21 +79,38 @@ export const passages = (article: Article) => {
   return out.length ? out : [article.title];
 };
 
-export const search = (articles: Article[], query: string, limit = 5): Passage[] => {
+export const quickEnabled = () => typeof process === 'undefined' || process.env.SUPPORTIUM_QUICK !== 'off';
+
+const index = (article: Article) => {
+  const title = words(article.title);
+  return passages(article).map((text) => {
+    const body = words(text);
+    const count = new Map<string, number>();
+    for (const w of title) count.set(w, (count.get(w) ?? 0) + 3);
+    for (const w of body) count.set(w, (count.get(w) ?? 0) + 1);
+    return { text, count, length: body.length + title.length * 3 };
+  });
+};
+
+// Stores return fresh copies, including after a change to the usage counter.
+const cache = new Map<string, { title: string; body: string; docs: ReturnType<typeof index> }>();
+const indexed = (article: Article) => {
+  const { id, title, body } = article;
+  const old = cache.get(id);
+  if (old && old.title === title && old.body === body) return old.docs;
+  const docs = index(article);
+  if (!old && cache.size >= 4096) cache.delete(cache.keys().next().value!);
+  cache.set(id, { title, body, docs });
+  return docs;
+};
+
+export const search = (articles: Article[], query: string, limit = 5, hints?: Map<string, Set<string>>): Passage[] => {
   const q = [...new Set(words(query))];
   if (!q.length) return [];
-  const docs = articles
-    .filter((a) => a.live)
-    .flatMap((article) =>
-      passages(article).map((text) => {
-        const title = words(article.title);
-        const body = words(text);
-        const count = new Map<string, number>();
-        // A word in the title counts three times.
-        for (const w of [...title, ...title, ...title, ...body]) count.set(w, (count.get(w) ?? 0) + 1);
-        return { article, text, count, length: body.length + title.length * 3 };
-      }),
-    );
+  const prepare = quickEnabled() ? indexed : index;
+  const docs = articles.filter((a) => a.live).flatMap((article) =>
+    prepare(article).map((d) => ({ ...d, article })),
+  );
   if (!docs.length) return [];
   const average = docs.reduce((n, d) => n + d.length, 0) / docs.length;
   const idf = new Map(
@@ -109,7 +126,10 @@ export const search = (articles: Article[], query: string, limit = 5): Passage[]
       let match = 0;
       for (const w of q) {
         const f = d.count.get(w) ?? 0;
-        if (!f) continue;
+        if (!f) {
+          if (hints?.get(d.article.id)?.has(w)) score += 0.15;
+          continue;
+        }
         const rare = idf.get(w)!;
         score += (rare * f * 2.2) / (f + 1.2 * (0.25 + (0.75 * d.length) / average));
         match += rare;

@@ -1,6 +1,7 @@
 // Every request the widget and the dashboard make lands here. It knows nothing
 // about HTTP servers or databases, so the same code runs in Node and in a browser tab.
 
+import { quickAnswers } from './quick.ts';
 import { runAgent, type Outcome, type TurnInput } from './agent.ts';
 import { behind, hasSkill, MAIN, mainBot, team } from './crew.ts';
 import { addReply, addToChat, addTokens, analyse, keepCount, priceFor, type Call as Counted, type Listed } from './analytics.ts';
@@ -231,7 +232,24 @@ const cleanPage = (v: unknown, yes = false): PageMap | null => {
 };
 
 export const createApp = (host: Host) => {
-  const { store } = host;
+  const quick = quickAnswers();
+  // Configuration can also change through imports, the recorder and the owner's chat.
+  const changed = (table: string) => {
+    if (['bots', 'skills', 'groups', 'settings'].includes(table)) quick.clear();
+  };
+  const store: Store = {
+    get: host.store.get.bind(host.store),
+    list: host.store.list.bind(host.store),
+    put(table, doc) {
+      const saved = host.store.put(table, doc);
+      changed(table);
+      return saved;
+    },
+    remove(table, id) {
+      host.store.remove(table, id);
+      changed(table);
+    },
+  };
   const now = () => host.now?.() ?? new Date().toISOString();
   const settings = (): Settings => {
     const { provider, ...saved } = (store.get('settings', 'settings') ?? {}) as Partial<Settings> & { provider?: OldProvider };
@@ -310,9 +328,10 @@ export const createApp = (host: Host) => {
   const speak = (c: Conversation) => lines(c.messages.filter((m) => m.from === 'visitor').map((m) => m.text).join(' '));
   const save = (c: Conversation) => store.put('conversations', { ...c, updatedAt: now() });
 
-  const attach = createAttach({ host, now, settings });
-  const consent = createConsent({ host, now, attach });
-  const live = createLive({ host, now, settings, say, save, speak });
+  const services = { ...host, store };
+  const attach = createAttach({ host: services, now, settings });
+  const consent = createConsent({ host: services, now, attach });
+  const live = createLive({ host: services, now, settings, say, save, speak });
 
   const act = async (skill: Skill, input: Record<string, string>) => {
     if (!host.callAction) return 'This skill cannot reach its address from here.';
@@ -412,6 +431,8 @@ export const createApp = (host: Host) => {
     };
     if (!store.get('bots', c.botId)) c.botId = input.conversation.botId = door(c.door).bot.id;
     if (models(door(c.door).bot).length) {
+      const answer = quick.tryAnswer(input);
+      if (answer) return { o: answer, ai: false, plan: false };
       try {
         const o = await runAgent(models, input);
         if (paid) today().count++;
@@ -595,6 +616,7 @@ export const createApp = (host: Host) => {
       m.helped = helped;
       // After a guide the bot may add a word of its own. Done under that one still counts for the answer before it.
       const upTo = c.messages.slice(0, c.messages.indexOf(m) + 1);
+      if (!helped && m.botId && m.basis === 'knowledge') quick.forget(m.botId, upTo.findLast((x) => x.from === 'visitor')?.text ?? '');
       const taught = upTo.slice(upTo.findLastIndex((x) => x.from === 'visitor') + 1).findLast((x) => x.suggestionId);
       if (taught) confirmLearned(store, taught.suggestionId!, helped, now());
       if (helped) c.status = 'solved';
@@ -923,7 +945,7 @@ export const createApp = (host: Host) => {
       `Title: ${text(body.title, 160, 'Title')}\n\n${words}`,
     ) };
   };
-  const assist = createAssist({ host, now, settings, write });
+  const assist = createAssist({ host: services, now, settings, write });
 
   const report = () => {
     const since = new Date(Date.parse(now()) - 30 * 864e5).toISOString();
@@ -1506,7 +1528,11 @@ export const createApp = (host: Host) => {
       if (method === 'POST' && !id) return store.put(t, read(body));
       const old = store.get(t, id ?? '');
       if (!old) throw new Refuse(404, 'That is not here any more.');
-      if (method === 'PUT') return store.put(t, read({ ...old, ...body }, old));
+      if (method === 'PUT') {
+        const next = read({ ...old, ...body }, old);
+        if (t === 'articles' && 'body' in old && (!next.live || next.title !== old.title || next.body !== old.body)) quick.invalidate(id);
+        return store.put(t, next);
+      }
       if (method === 'DELETE') {
         if (t === 'bots') {
           if (store.list('bots').length === 1) throw new Refuse(409, 'Keep at least one bot.');
@@ -1514,6 +1540,7 @@ export const createApp = (host: Host) => {
           for (const g of store.list('groups')) if (g.memberIds.includes(id)) store.put('groups', { ...g, memberIds: g.memberIds.filter((m) => m !== id) });
         }
         if (t === 'collections') for (const a of store.list('articles')) if (a.collectionId === id) store.put('articles', { ...a, collectionId: '' });
+        if (t === 'articles') quick.invalidate(id);
         store.remove(t, id);
         return {};
       }
